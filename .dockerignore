@@ -1,0 +1,13 @@
+# Für backend/Dockerfile. Liegt hier, weil Docker ohne Buildx nur die Datei im Bauverzeichnis beachtet.
+# Alles ausschließen, nur Nötiges zulassen: Originalanleitung, .env und Datenbank kommen nie ins Image.
+*
+!backend/package.json
+!backend/package-lock.json
+!backend/tsconfig.json
+!backend/src
+!backend/admin
+backend/admin/dist
+!assets/images/ui/logo.svg
+!assets/images/szenen/titel.svg
+# Ganze Ordner, denn ohne Buildx greifen Muster unterhalb eines Platzhalters nicht.
+!assets/images/figuren/feluke-*

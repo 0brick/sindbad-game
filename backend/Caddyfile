@@ -1,0 +1,4 @@
+{$PUBLIC_URL} {
+	encode
+	reverse_proxy backend:8080
+}

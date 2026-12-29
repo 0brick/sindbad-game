@@ -1,0 +1,50 @@
+name: sindbad
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      ADMIN_USER: ${ADMIN_USER:?in .env setzen}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?in .env setzen}
+      PUBLIC_URL: ${PUBLIC_URL:?in .env setzen}
+      PORT: 8080
+      DB_PATH: /data/sindbad.sqlite
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
+    volumes:
+      - data:/data
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Läuft nur mit COMPOSE_PROFILES=proxy und holt sich das Zertifikat für PUBLIC_URL selbst.
+  proxy:
+    image: caddy:2.11-alpine
+    profiles: [proxy]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?in .env setzen}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:
+  caddy-data:
+  caddy-config:

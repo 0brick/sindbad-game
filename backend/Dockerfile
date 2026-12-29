@@ -1,0 +1,23 @@
+# Bauverzeichnis ist das Repo, denn das Dashboard benutzt Bilder aus assets/.
+# Welche Dateien hineindürfen, regelt .dockerignore im Repo-Stamm.
+FROM node:26-alpine AS build
+WORKDIR /app/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY backend ./
+COPY assets/images /app/assets/images
+RUN npm run build && npm prune --omit=dev
+
+FROM node:26-alpine
+ENV NODE_ENV=production
+WORKDIR /app
+RUN mkdir /data && chown node:node /data
+COPY --from=build /app/backend/package.json ./
+COPY --from=build /app/backend/node_modules ./node_modules
+COPY --from=build /app/backend/admin/dist ./admin/dist
+COPY backend/src ./src
+USER node
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --start-interval=1s \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+CMD ["node", "src/server/main.ts"]
