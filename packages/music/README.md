@@ -1,0 +1,73 @@
+# @sindbad/music
+
+Adaptive Musik für das Spiel, ohne Abhängigkeiten. Themenliste und Zuordnung zu Spielmomenten: [docs/07-musik.md](../../docs/07-musik.md).
+
+## Einbinden
+
+Der Server liefert `packages/music/assets` unter `/music/` aus. Die Adressen enthalten eine Versionskennung, die Dateien dürfen daher dauerhaft im Cache liegen.
+
+```ts
+app.register(fastifyStatic, { root: musicAssets, prefix: '/music/', immutable: true, maxAge: '1y', decorateReply: false })
+```
+
+Im Spiel gibt es genau ein `Music`-Objekt:
+
+```ts
+import { Music } from '@sindbad/music'
+
+const music = new Music({ baseUrl: '/music/' })
+
+music.play('unknown-sea', 'calm')     // Thema und Stimmung
+music.setMood('normal')               // sofort, ohne Themenwechsel
+
+music.sting('danger')                 // Überfall: Einwurf sofort …
+music.play('spider', 'danger')        // … Gegnerthema am nächsten Taktstrich
+
+music.preload('spider', 'nhill')      // erreichbare Felder vorab laden
+music.volume = 0                      // stumm, 0 bis 1
+```
+
+- `play`, `setMood` und `sting` dürfen jederzeit und beliebig oft aufgerufen werden, auch vor dem ersten Klick. Bei schnellen Wechseln gewinnt der letzte Aufruf.
+- Kein Aufruf wirft einen Fehler. Fehlt eine Datei, läuft die bisherige Musik weiter und die Konsole zeigt eine Warnung.
+- Browser erlauben Ton erst nach einer Eingabe. Das Modul startet von selbst beim ersten Klick oder Tastendruck. Nach einem Neuladen bleibt es also bis dahin still.
+- `ThemeId`, `StingId` und `Mood` sind Typen, Tippfehler fallen beim Kompilieren auf.
+- Die Content-Security-Policy braucht `connect-src 'self'`, weil die Dateien per `fetch` geladen werden.
+- Geräusche können denselben AudioContext nutzen: `music.context`.
+
+## Größe
+
+| | |
+|---|---|
+| Alle Dateien | rund 42 MB, geladen wird nur das gerade Nötige |
+| Je Thema | 1,7 bis 2,9 MB Download, dekodiert 60 bis 95 MB Arbeitsspeicher |
+| Gleichzeitig im Speicher | 3 Themen, einstellbar mit `cache`. Für schwache Handys `cache: 1`. |
+
+Format ist Opus in WebM. Geprüft in Chromium und Firefox. **Safari ist nicht getestet.** Laut [WebKit-Fehlerbericht 238546](https://bugs.webkit.org/show_bug.cgi?id=238546) dekodiert es das Format ab macOS 12.3 und iOS 15.4.
+
+## Ordner
+
+| | |
+|---|---|
+| `src/` | Abspielmodul. `manifest.ts` wird erzeugt. |
+| `assets/` | Fertige Audiodateien, `<thema>.<spur>.webm` |
+| `score/` | Partitur: Noten, Instrumente, Lautstärken |
+| `render/` | Macht aus der Partitur Audiodateien |
+| `demo/` | Hörprobe, `npm run demo` |
+
+## Musik ändern
+
+Die Noten stehen als Kurzschrift in `score/`, erklärt in `render/notation.ts`. Gebraucht werden Node ab 22.18 und ffmpeg.
+
+```bash
+npm run samples               # einmalig, lädt Instrumente nach .samples/ (rund 3 GB inklusive Zwischendateien)
+npm run render -- basra duel  # nur diese Stücke, ohne Namen alle
+npm test
+```
+
+Das Ergebnis ist reproduzierbar, jede Zufallsabweichung hat einen festen Startwert. Ein neues Thema braucht einen Eintrag in `score/`, danach kennt das Abspielmodul es automatisch.
+
+## Herkunft
+
+Alle Melodien sind für dieses Projekt geschrieben. Die Instrumentenaufnahmen stehen unter CC0 1.0 und verlangen keine Namensnennung: [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE), [VCSL](https://github.com/sgossner/VCSL), [Erhu](https://github.com/sfzinstruments/aliexpress-erhu), [Cithara](https://github.com/sfzinstruments/cithara-barbarica), [Zither](https://github.com/sfzinstruments/hungarian_zither), [Stimme](https://github.com/sfzinstruments/legato_vocal_tutorial), [Akkordeon](https://github.com/freepats/button-accordion-HN), [Dudelsack](https://github.com/freepats/bagpipe), [Gitarre](https://github.com/freepats/spanish-classical-guitar), [Schlagwerk](https://github.com/freepats/world-percussion). Die genauen Stände stehen in `render/instruments.ts`.
+
+Einige Instrumente sind Nachbildungen: Die Oud ist eine doppelt gesetzte Gitarre, die Ney eine Bassblockflöte, Qanun und Santur sind Zither und Psalter, die Fidel ist eine Erhu.

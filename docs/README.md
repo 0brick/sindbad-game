@@ -10,9 +10,10 @@
 | [04-schnittstellen.md](04-schnittstellen.md) | Abläufe, HTTP-API, WebSocket-Protokoll |
 | [05-sicherheit.md](05-sicherheit.md) | Anmeldung, Einladungscode, Schummelschutz, Datenschutz |
 | [06-umsetzungsplan.md](06-umsetzungsplan.md) | Schritte mit Abnahmekriterien |
+| [07-musik.md](07-musik.md) | Themen, Stimmungswechsel, Zuordnung zu Spielmomenten |
 | [original/spielanleitung-de.pdf](original/spielanleitung-de.pdf) | Scan der deutschen Originalanleitung, 16 Seiten |
 
-Grafik, Ton und Atmosphäre sind hier bewusst noch nicht ausgearbeitet. Gesetzt ist: 2D-Pixelgrafik, professionell, passend zum Spiel.
+Grafik und Geräusche sind hier bewusst noch nicht ausgearbeitet. Gesetzt ist: 2D-Pixelgrafik, professionell, passend zum Spiel.
 
 ## Begriffe
 

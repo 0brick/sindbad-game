@@ -38,6 +38,7 @@ flowchart LR
 ```
 sindbad/
   packages/rules/   Regel-Engine, Spielplan- und Kartendaten, Typen des Protokolls
+  packages/music/   Themen, Einwürfe und Abspielmodul, siehe 07-musik.md
   apps/server/      HTTP, WebSocket, Datenbank
   apps/game/        Spiel-Frontend
   apps/admin/       Backend-Oberfläche
