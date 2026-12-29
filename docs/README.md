@@ -11,9 +11,10 @@
 | [05-sicherheit.md](05-sicherheit.md) | Anmeldung, Einladungscode, Schummelschutz, Datenschutz |
 | [06-umsetzungsplan.md](06-umsetzungsplan.md) | Schritte mit Abnahmekriterien |
 | [07-musik.md](07-musik.md) | Themen, Stimmungswechsel, Zuordnung zu Spielmomenten |
+| [08-grafik.md](08-grafik.md) | Stil, Bildliste, welche Grafik zu welcher Regel gehört |
 | [original/spielanleitung-de.pdf](original/spielanleitung-de.pdf) | Scan der deutschen Originalanleitung, 16 Seiten |
 
-Grafik und Geräusche sind hier bewusst noch nicht ausgearbeitet. Gesetzt ist: 2D-Pixelgrafik, professionell, passend zum Spiel.
+Geräusche sind hier bewusst noch nicht ausgearbeitet.
 
 ## Begriffe
 
