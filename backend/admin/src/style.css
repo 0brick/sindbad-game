@@ -1,0 +1,55 @@
+/* 1rem = 10px (civic-ui) */
+.mono { font-family: var(--cui-font-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--cui-text-muted); }
+.fleet img, .seat img, .bar__logo img, .login img { image-rendering: pixelated; }
+
+.bar { background: var(--cui-color-navy); }
+.bar__inner { display: flex; align-items: center; justify-content: space-between; min-height: 6.4rem; }
+.bar__logo { display: block; }
+.bar__logo img { display: block; }
+.bar .cui-btn { color: #fff; border-color: rgb(255 255 255 / 0.4); }
+
+/* Etwas kräftiger als die Palette, sonst verfehlen die Tabellenköpfe 4,5:1. */
+.page { --cui-text-muted: color-mix(in srgb, var(--cui-text) 78%, transparent); padding-block: 3.2rem 6.4rem; outline: none; }
+.page section { margin-top: 4rem; }
+.page h2 { margin: 0 0 1.2rem; font-size: 2rem; }
+.page p { margin: 0; }
+.back { margin-bottom: 1.6rem !important; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1.6rem; margin-bottom: 2.4rem; }
+.head h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; margin: 0 0 0.4rem; font-size: 3.2rem; }
+
+.login { display: grid; align-items: center; justify-items: end; min-height: 100dvh; padding: 2.4rem clamp(2.4rem, 8vw, 12rem); background: #4b7f86 20% center / cover; image-rendering: pixelated; }
+.login__panel { display: grid; gap: 2rem; width: min(100%, 38rem); padding: 3.2rem; background: var(--cui-surface); color: var(--cui-on-surface); border-radius: var(--cui-radius-lg); }
+.login__panel h1 { margin: 0; font-size: 2.2rem; }
+
+.fleet { display: inline-flex; align-items: center; gap: 0.4rem; }
+.fleet span { margin-left: 0.8rem; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.6rem; }
+
+/* Der Einladungscode ist das Wichtigste vor dem Start, deshalb als Fahrschein mit Abriss. */
+.ticket { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2.4rem 3.2rem; padding: 2.4rem; background: var(--cui-surface); border: 1px solid var(--cui-border); border-left: 0.8rem solid var(--cui-color-yellow); border-radius: var(--cui-radius-lg); }
+.ticket h2 { margin: 0; font-size: 1.6rem; }
+.ticket__code { font-size: clamp(2.8rem, 6vw, 4.4rem); line-height: 1.2; white-space: nowrap; }
+.ticket__hint { padding-left: 3.2rem; border-left: 2px dashed var(--cui-border-control); max-width: 44rem; }
+
+.result { margin-top: 2.4rem !important; font-size: 1.8rem; }
+
+.seats { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--cui-border); }
+.seat { display: grid; grid-template-columns: 5.6rem minmax(16rem, 1fr) 2fr auto; align-items: center; gap: 0.8rem 2rem; padding: 1.2rem 1.2rem 1.2rem 0.8rem; border-bottom: 1px solid var(--cui-border); border-left: 4px solid transparent; }
+.seat--turn { border-left-color: var(--cui-color-yellow); background: var(--cui-surface); }
+.seat--out img { opacity: 0.35; }
+.seat h3 { margin: 0; font-size: 1.7rem; overflow-wrap: anywhere; }
+.seat__has { font-variant-numeric: tabular-nums; }
+.seat__do { grid-column: 4; justify-content: flex-end; }
+
+.log { max-height: 42rem; margin: 0; padding: 1.2rem 1.6rem; overflow-y: auto; list-style: none; background: var(--cui-surface); border: 1px solid var(--cui-border); border-radius: var(--cui-radius-lg); }
+.log li { padding: 0.4rem 0; }
+.log time { margin-right: 1.2rem; }
+
+@media (max-width: 760px) {
+  .ticket { grid-template-columns: 1fr; gap: 1.6rem; }
+  .ticket__hint { padding: 1.6rem 0 0; border-left: 0; border-top: 2px dashed var(--cui-border-control); }
+  .seat { grid-template-columns: 5.6rem minmax(0, 1fr); }
+  .seat__has, .seat__do { grid-column: 2; justify-content: flex-start; }
+  .login { justify-items: center; align-items: end; }
+}

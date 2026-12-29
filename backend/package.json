@@ -11,8 +11,11 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server/main.ts",
-    "typecheck": "tsc",
-    "test": "node --test 'test/*.test.ts'"
+    "dev": "vite admin",
+    "build": "vite build admin",
+    "typecheck": "tsc && vue-tsc -p admin",
+    "test": "node --test 'test/*.test.ts'",
+    "test:civic": "cd admin && civic-ui audit"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.6",
