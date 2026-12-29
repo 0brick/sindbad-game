@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sindbad Hörprobe</title>
+<style>
+  :root { --sea: #12343b; --deep: #0c2429; --sand: #f3e6c9; --brass: #d9a441; --danger: #ff8a66; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--sea); color: var(--sand); font: 1rem/1.5 "Trebuchet MS", "DejaVu Sans", sans-serif; }
+  main { max-width: 62rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { font-size: 1.6rem; margin: 0; }
+  h2 { font-size: 1rem; margin: 0 0 .5rem; color: var(--brass); }
+  p { margin: .25rem 0 0; max-width: 60ch; }
+  .deck { position: sticky; top: 0; z-index: 1; background: var(--deep); padding: 1rem; margin: 1.25rem 0; border: 3px solid var(--brass); }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .deck .bars + .row { margin-top: .75rem; }
+  #now { font-size: 1.25rem; font-weight: 700; margin-right: auto; }
+  .bars { display: grid; grid-template-columns: repeat(var(--n, 24), 1fr); gap: 3px; margin-top: .75rem; }
+  .bars i { height: 12px; background: #2c5a63; }
+  .bars i.on { background: var(--brass); }
+  .danger .bars i.on { background: var(--danger); }
+  section { margin-top: 1.5rem; }
+  button { font: inherit; color: inherit; background: #1d4a53; border: 2px solid #4f8791; padding: .5rem .85rem; min-height: 44px; cursor: pointer; }
+  button:hover { background: #28606b; }
+  button[aria-pressed="true"] { background: var(--sand); color: var(--deep); border-color: var(--sand); }
+  button.danger[aria-pressed="true"] { background: var(--danger); border-color: var(--danger); }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  label { display: flex; align-items: center; gap: .5rem; }
+  input { accent-color: var(--brass); min-height: 44px; }
+</style>
+<main>
+  <h1>Sindbad: Hörprobe</h1>
+  <p>Ein Thema wählen, dann die Stimmung umschalten. Themen wechseln am nächsten Taktstrich, Stimmungen sofort.</p>
+
+  <div class="deck" id="deck">
+    <div class="row">
+      <span id="now" role="status">Noch keine Musik</span>
+      <span class="row" id="moods" role="group" aria-label="Stimmung"></span>
+    </div>
+    <div class="bars" id="bars" aria-hidden="true"></div>
+    <div class="row">
+      <button id="voyage" aria-pressed="false">Probefahrt abspielen (2 min)</button>
+      <button id="stop">Anhalten</button>
+      <label>Lautstärke <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+    </div>
+  </div>
+
+  <div id="groups"></div>
+  <section>
+    <h2>Einwürfe</h2>
+    <div class="row" id="stings"></div>
+  </section>
+</main>
+<script type="module" src="/demo/demo.ts"></script>
+</html>

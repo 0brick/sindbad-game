@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, test } from 'node:test'
+import { Music } from '../src/player.ts'
+
+/** Minimaler AudioContext, der mitschreibt, was wann geplant wurde. */
+class Param {
+  value = 1
+  events: [string, number, number][] = []
+  setValueAtTime(v: number, t: number) { this.events.push(['set', v, t]) }
+  linearRampToValueAtTime(v: number, t: number) { this.events.push(['ramp', v, t]) }
+  setTargetAtTime(v: number, t: number) { this.events.push(['target', v, t]) }
+  cancelScheduledValues(t: number) { this.events = this.events.filter((e) => e[2] < t) }
+}
+class Node { gain = new Param(); connect(n: unknown) { return n } disconnect() {} }
+class Source extends Node {
+  buffer: unknown; loop = false; loopStart = 0; loopEnd = 0; started: [number, number] | undefined; stopped: number | undefined
+  onended: (() => void) | undefined
+  start(at: number, offset = 0) { this.started = [at, offset] }
+  stop(at: number) { this.stopped = at }
+}
+class Context {
+  currentTime = 0
+  destination = new Node()
+  sources: Source[] = []
+  createGain() { return new Node() }
+  createBufferSource() { const s = new Source(); this.sources.push(s); return s }
+  async decodeAudioData() {
+    return { sampleRate: 1000, duration: 4, numberOfChannels: 1, getChannelData: () => new Float32Array(61000) }
+  }
+}
+
+const realFetch = globalThis.fetch
+let requests: string[] = []
+let fail = false
+beforeEach(() => {
+  requests = []; fail = false
+  globalThis.fetch = (async (url: string) => { requests.push(url); return new Response(new Uint8Array(1), { status: fail ? 404 : 200 }) }) as typeof fetch
+})
+afterEach(() => { globalThis.fetch = realFetch })
+
+const make = (cache?: number) => {
+  const ctx = new Context()
+  return { ctx, music: new Music({ baseUrl: '/music', context: ctx as unknown as BaseAudioContext, cache }) }
+}
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} statt ${b}`)
+
+test('Vier Spuren starten zugleich und schleifen exakt', async () => {
+  const { ctx, music } = make()
+  await music.play('basra')
+  assert.equal(ctx.sources.length, 4)
+  assert.equal(new Set(ctx.sources.map((s) => s.started!.join())).size, 1)
+  for (const s of ctx.sources) { assert.equal(s.loop, true); near(s.loopEnd - s.loopStart, 60) }
+})
+
+test('Themenwechsel fällt auf den nächsten Taktstrich, altes und neues Thema überlappen', async () => {
+  const { ctx, music } = make()
+  await music.play('known-sea')
+  const first = ctx.sources[0].started![0]
+  ctx.currentTime = 7
+  await music.play('spider', 'danger')
+  const [start] = ctx.sources[4].started!
+  near(Math.round((start - first) / 2.5) * 2.5, start - first)
+  assert.ok(start > 6.9 && start <= 9.6, String(start))
+  assert.ok(ctx.sources[0].stopped! > start + 1)
+})
+
+test('Rückkehr setzt am verlassenen Takt fort, nach langer Pause von vorn', async () => {
+  const { ctx, music } = make()
+  await music.play('known-sea')
+  ctx.currentTime = 11
+  await music.play('pirates')
+  ctx.currentTime = 31
+  await music.play('known-sea')
+  near(ctx.sources[8].started![1], 0.25 - 0.03 + 12.5)
+  ctx.currentTime = 40
+  await music.play('pirates')
+  ctx.currentTime = 400
+  await music.play('known-sea')
+  near(ctx.sources[16].started![1], 0.25 - 0.03)
+})
+
+test('Schnelle Wechsel während des Ladens: nur das letzte Thema startet', async () => {
+  const { ctx, music } = make()
+  await Promise.all([music.play('basra'), music.play('spider'), music.play('genie')])
+  assert.equal(ctx.sources.length, 4)
+  assert.equal(music.position!.theme, 'genie')
+})
+
+test('Fehlende Datei lässt die laufende Musik weiterspielen und ist später erneut ladbar', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const { ctx, music } = make()
+  await music.play('basra')
+  fail = true
+  await music.play('ayr')
+  assert.equal(music.theme, 'basra')
+  assert.equal(ctx.sources[0].stopped, undefined)
+  fail = false
+  await music.play('ayr')
+  assert.equal(music.theme, 'ayr')
+})
+
+test('Dasselbe Thema erneut startet nicht neu, ändert aber die Stimmung', async () => {
+  const { ctx, music } = make()
+  await music.play('basra', 'calm')
+  await music.play('basra', 'danger')
+  assert.equal(ctx.sources.length, 4)
+  assert.equal(music.mood, 'danger')
+})
+
+test('Speicher bleibt begrenzt, das laufende Thema wird nie verdrängt', async () => {
+  const { music } = make(2)
+  await music.play('basra')
+  await music.preload('ayr', 'bur', 'nhill')
+  requests = []
+  await music.preload('basra')
+  assert.equal(requests.length, 0)
+  await music.preload('ayr')
+  assert.equal(requests.length, 4)
+})
+
+test('Stoppen und neu beginnen', async () => {
+  const { ctx, music } = make()
+  await music.play('basra')
+  ctx.currentTime = 5
+  music.stop()
+  assert.equal(music.position, undefined)
+  await music.play('basra')
+  assert.equal(ctx.sources.length, 8)
+})
