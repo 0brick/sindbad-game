@@ -37,14 +37,15 @@ flowchart LR
 
 ```
 sindbad/
-  packages/rules/   Regel-Engine, Spielplan- und Kartendaten, Typen des Protokolls
+  backend/
+    src/rules/      Regel-Engine, Spielplan- und Kartendaten, Typen des Protokolls
+    src/server/     HTTP, WebSocket, Datenbank
+    admin/          Backend-Oberfläche (Dashboard)
   packages/music/   Themen, Einwürfe und Abspielmodul, siehe 07-musik.md
-  apps/server/      HTTP, WebSocket, Datenbank
-  apps/game/        Spiel-Frontend
-  apps/admin/       Backend-Oberfläche
+  packages/art/     erzeugt die Grafiken, siehe 08-grafik.md
 ```
 
-npm-Workspaces genügen, ein zusätzliches Monorepo-Werkzeug ist nicht nötig.
+Das Spiel-Frontend kommt später dazu und bezieht die Typen des Protokolls aus `@sindbad/backend/rules`.
 
 ## Technik
 
@@ -52,8 +53,8 @@ Versionen am 29.12.2026 in der npm-Registry geprüft, alle MIT- oder Apache-2.0-
 
 | Zweck | Wahl | Begründung |
 |---|---|---|
-| Sprache | TypeScript 7.1 | Eine Sprache für alles, die Typen des Protokolls gelten auf beiden Seiten |
-| Laufzeit | Node.js, ab 22.12 | Von Vite 8 und Vitest 5 verlangt, lokal läuft 26.9 |
+| Sprache | TypeScript 6.0 | Eine Sprache für alles, die Typen des Protokolls gelten auf beiden Seiten. `vue-tsc` 3.4 bricht mit TypeScript 7.1 ab. |
+| Laufzeit | Node.js 26, ab 24 | Führt TypeScript direkt aus, der Server braucht keinen Build |
 | HTTP | Fastify 5.12 mit `cookie`, `static`, `rate-limit` | Kleiner Kern, die drei Erweiterungen decken den Bedarf |
 | Echtzeit | `@fastify/websocket` 11.3 | Zugriff auf dieselben Cookies und Prüfungen wie HTTP |
 | Eingabeprüfung | Zod 4.6 | Ein Schema je Nachricht, daraus folgt der Typ |
@@ -61,19 +62,20 @@ Versionen am 29.12.2026 in der npm-Registry geprüft, alle MIT- oder Apache-2.0-
 | Oberflächen | Vue 3.5, Vite 8.4 | Hausstandard |
 | Backend-Bausteine | civic-ui 1.3 | Bringt unter anderem `AppShell`, `DataTable`, `Modal` und Formulare mit |
 | Spielplan | Canvas 2D, ohne Spiele-Engine | Rundenbasiert, wenige bewegte Bilder. PixiJS oder Phaser lohnen sich hier nicht. |
-| Tests | Vitest 5.1, Playwright 1.66 | Regeln und Server, dazu ein Durchlauf mit mehreren Browsern |
+| Tests | `node --test`, später Playwright 1.66 | In Node eingebaut und schon in `packages/music` benutzt. Playwright kommt mit dem Spiel-Frontend für den Durchlauf mit mehreren Browsern. |
 
 **Abweichung vom Hausstandard:** Das Spiel selbst nutzt Vue, aber nicht civic-ui. Dessen ruhige Behörden-Optik passt nicht zu einem Pixel-Spiel. Menüs, Karten und Dialoge sind trotzdem HTML und kein Canvas, damit Tastatur, Screenreader und Zoom funktionieren.
 
-**Noch zu prüfen `[ASSUMED]`:** ob die Vue-Typprüfung (`vue-tsc`) mit TypeScript 7 zusammenarbeitet. Falls nicht, nehmen wir die letzte TypeScript-Version, die sie unterstützt.
-
 ## Regel-Engine
 
-Drei reine Funktionen bilden die ganze Schnittstelle:
+Diese reinen Funktionen bilden die Schnittstelle:
 
 ```ts
+createGame(seats, variants, random): { state, events }
 apply(state, seat, action, random): { state, events }  // wirft bei unerlaubter Aktion
-legalActions(state, seat): Action[]
+removePlayer(state, seat, random): { state, events }
+legalActions(state, seat): Option[]                    // erlaubte Aktionen mit ihren Grenzen
+autoAction(state): Action                              // vorsichtige Ersatzaktion beim Zeitlimit
 viewFor(state, seat): View                             // ohne fremde Handkarten und Stapel
 ```
 
@@ -115,11 +117,11 @@ Der Zustand speichert immer, **wer gerade was entscheiden muss**. Das ist nicht 
 
 | Tabelle | Wichtige Spalten |
 |---|---|
-| `admins` | `id`, `name` (eindeutig), `password_hash` |
-| `logins` | `token_hash`, `admin_id`, `expires_at` |
-| `games` | `id`, `admin_id`, `title`, `code` (eindeutig), `status`, `max_seats`, `variants`, `version`, `state` (JSON), `updated_at` |
-| `seats` | `game_id`, `seat`, `name`, `color`, `token_hash`, `released` |
-| `journal` | `game_id`, `version`, `seat`, `action` (JSON), `events` (JSON) |
+| `games` | `id`, `title`, `code` (eindeutig), `status`, `max_seats`, `variants`, `turn_minutes`, `version`, `state` (JSON), `created_at`, `updated_at` |
+| `seats` | `game_id`, `seat`, `name`, `color`, `ready`, `token_hash` (leer: Platz ist freigegeben) |
+| `journal` | `game_id`, `version`, `at`, `seat`, `action` (JSON), `events` (JSON) |
+
+Die Zugangsdaten der Spielleitung stehen in der `.env`, ihre Anmeldungen nur im Arbeitsspeicher.
 
 - `status`: `lobby` → `running` → `finished`; Abbruch durch die Spielleitung führt zu `aborted`.
 - Jede Aktion speichert Zustand, Version und Journal in **einer** Transaktion. Erst danach erfahren die Spieler davon. Nach einem Absturz geht höchstens eine unbestätigte Aktion verloren.
@@ -129,14 +131,15 @@ Der Zustand speichert immer, **wer gerade was entscheiden muss**. Das ist nicht 
 
 - Aktionen einer Partie werden streng nacheinander verarbeitet. Da Engine und `node:sqlite` synchron arbeiten, genügt dafür der eine Prozess.
 - Jede Aktion nennt die Version, auf die sie sich bezieht. Veraltete Aktionen lehnt der Server ab.
+- **Zeitlimit je Zug**, wahlweise je Partie: Läuft es ab, handelt der Server für den Säumigen. Die Uhr läuft nur, solange jemand verbunden ist, und beginnt nach einem Neustart von vorn.
 - Bei Verbindungsabbruch verbindet sich das Frontend mit wachsendem Abstand neu und erhält die vollständige Ansicht. Die Partie wartet so lange.
 - **Grenze:** Ein Prozess auf einem Server. Für einige Dutzend gleichzeitige Partien sollte das reichen `[ASSUMED]`, gemessen ist es nicht. Mehrere Server bräuchten eine andere Datenbank und eine Zuordnung der Partien.
 
 ## Betrieb
 
-- Ein Docker-Image enthält Server und beide gebauten Oberflächen, die Datenbank liegt in einem Volume.
-- Davor steht ein Reverse-Proxy für TLS, der WebSockets durchleitet: `[[PLATZHALTER: Server und Domain für den Betrieb – Projektinhaber]]`
-- Tägliche Sicherung mit `VACUUM INTO`, nicht durch Kopieren der offenen Datei
+- `docker compose up -d` in `backend/` startet alles. Das Image enthält Server und Dashboard, die Datenbank liegt in einem Volume.
+- Davor steht ein Reverse-Proxy für TLS: der eigene oder das mitgelieferte Caddy (`COMPOSE_PROFILES=proxy`). Adresse: `[[PLATZHALTER: Server und Domain für den Betrieb – Projektinhaber]]`
+- Sicherung mit `VACUUM INTO`, nicht durch Kopieren der offenen Datei. Der Befehl steht in der [Anleitung](../backend/README.md), täglich ausführen muss ihn der Betreiber.
 - `GET /healthz` für die Überwachung, strukturierte Logs von Fastify ohne Codes, Tokens und Passwörter
-- Konfiguration über Umgebungsvariablen: Port, Datenbankpfad, öffentliche Adresse, vertrauenswürdiger Proxy
+- Konfiguration über Umgebungsvariablen in `backend/.env`: Zugangsdaten, öffentliche Adresse, Port, Proxy
 - Ein Neustart unterbricht laufende Partien nur kurz, der Stand liegt in der Datenbank

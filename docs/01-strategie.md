@@ -44,7 +44,6 @@ Die Rezensionen nennen dieselben Schwächen. Sie lassen sich digital lösen, ohn
 | Computergegner | Großer Aufwand, für eine feste Runde nicht nötig |
 | Spielerkonten, Ranglisten, Statistik | Der Einladungscode reicht |
 | Chat, Sprache | Die Gruppe hat dafür bereits Werkzeuge |
-| Zugzeitlimit | Unter Bekannten unnötig, die Spielleitung kann eingreifen |
 | Zuschauer | Niemand hat danach gefragt |
 | App-Store-Fassung, Offline-Modus | Der Browser reicht |
 

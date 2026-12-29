@@ -6,16 +6,19 @@
 |---|---|
 | Schummeln über die Entwicklerwerkzeuge | Der Server würfelt, prüft jede Aktion und verschickt keine fremden Handkarten |
 | Einladungscodes erraten | Großer Coderaum und begrenzte Versuche |
-| Passwörter erraten | Langsame Prüfsumme und begrenzte Versuche |
-| Zugriff auf fremde Partien | Prüfung des Eigentümers bei jedem Aufruf, nicht nur der Anmeldung |
+| Passwörter erraten | Mindestlänge und begrenzte Versuche |
+| Zugriff auf fremde Partien | Der Platz folgt allein aus dem Zugang im Cookie, nie aus einer Angabe des Browsers |
+| Partie durch Nichtstun blockieren | Zeitlimit je Partie, Hin und Her im Hafen verlängert es nicht, höchstens drei Tauschangebote je Besuch; die Spielleitung kann Plätze freigeben und Spieler entfernen |
+| Server mit Anfragen fluten | Grenzen je IP, Nachricht und Verbindung, siehe unten |
+| Entfernte Spieler machen weiter | Zugang und Verbindung enden sofort |
 | Fremde Webseiten lösen Aktionen aus | `SameSite=Strict` und Prüfung des `Origin`, auch beim WebSocket |
 
 ## Anmeldung im Backend
 
-- Konten legt nur ein Kommando auf dem Server an. Es gibt keine offene Registrierung und kein „Passwort vergessen“, ein neues Passwort setzt dasselbe Kommando.
-- Passwörter: mindestens 12 Zeichen, gespeichert mit `scrypt` aus `node:crypto` (N = 2^17, r = 8, p = 1, eigenes Salt). Nodes Speichergrenze `maxmem` muss dafür erhöht werden.
-- Nach der Anmeldung entsteht ein zufälliges Token mit 256 Bit. Die Datenbank kennt nur dessen SHA-256-Wert.
-- Cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, Präfix `__Host-`, gültig 12 Stunden. Abmelden löscht das Token serverseitig.
+- Es gibt genau ein Konto, Name und Passwort stehen in `backend/.env`. Die Datei ist von Git und vom Image ausgeschlossen und sollte nur für ihren Besitzer lesbar sein (`chmod 600`).
+- Das Passwort hat mindestens 12 Zeichen, sonst startet der Server nicht. Es liegt dort im Klartext, eine langsame Prüfsumme brächte deshalb nichts. Gegen Raten schützt die Versuchsgrenze.
+- Nach der Anmeldung entsteht ein zufälliges Token mit 256 Bit. Der Server merkt sich nur dessen SHA-256-Wert im Arbeitsspeicher. Ein Neustart, etwa nach einem Passwortwechsel, beendet alle Anmeldungen.
+- Cookie: `HttpOnly`, `SameSite=Strict`, gültig 12 Stunden, bei einer `https://`-Adresse zusätzlich `Secure` und Präfix `__Host-`. Ohne HTTPS gehen Passwort und Cookies lesbar durchs Netz, das ist nur zum Testen gedacht. Abmelden löscht das Token serverseitig.
 - Falscher Name und falsches Passwort ergeben dieselbe Meldung und brauchen gleich lange.
 
 ## Einladungscode
@@ -33,10 +36,12 @@
 |---|---|
 | Anmeldung | 5 Fehlversuche je 15 Minuten und IP |
 | Code prüfen und beitreten | 10 Fehlversuche je 15 Minuten und IP |
-| WebSocket-Nachricht | höchstens 4 KB, 10 je Sekunde |
+| Alle Anfragen | 300 je Minute und IP |
+| WebSocket-Nachricht | höchstens 4 KB, 10 je Sekunde, sonst wird getrennt |
+| Verbindungen | 3 je Platz, die älteste weicht |
 | Name und Titel | 1–20 und 1–60 Zeichen, reine Textausgabe |
 
-Die IP stammt nur dann aus dem Proxy-Header, wenn der Proxy als vertrauenswürdig eingetragen ist. Sonst ließe sich die Grenze umgehen, oder alle Spieler teilten sich eine.
+Die IP stammt nur dann aus dem Proxy-Header, wenn `PUBLIC_URL` mit `https://` beginnt und der direkte Absender aus einem privaten Netz kommt. Es zählt nur der letzte Eintrag. Der eigene Proxy muss `X-Forwarded-For` deshalb setzen, sonst teilen sich alle Spieler eine Grenze.
 
 ## Antworten und Inhalte
 
@@ -49,7 +54,7 @@ Die IP stammt nur dann aus dem Proxy-Header, wenn der Proxy als vertrauenswürdi
 | Daten | Zweck | Löschung |
 |---|---|---|
 | Frei gewählter Spielername | Anzeige in der Partie | mit der Partie |
-| Name und Passwort-Prüfsumme der Spielleitung | Anmeldung | mit dem Konto |
+| Name und Passwort der Spielleitung | Anmeldung | mit der `.env` |
 | IP-Adresse | Versuchsgrenze, nur im Arbeitsspeicher | nach 15 Minuten |
 | Spielstand und Journal | Fortsetzen, Logbuch | 30 Tage nach Ende, 90 Tage nach letzter Aktivität |
 

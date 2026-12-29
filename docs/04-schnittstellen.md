@@ -15,20 +15,20 @@ sequenceDiagram
   B-->>S: Platz und Spieler-Cookie
   S->>B: WebSocket verbinden
   S->>B: bereit
-  Note over B: ab 2 Spielern, wenn alle bereit sind
+  L->>B: Partie starten, ab 2 Spielern
   B-->>S: Partie beginnt
 ```
 
-Die Spielleitung muss zum Start nicht online sein. Wer selbst mitspielt, tritt wie alle anderen mit dem Code bei.
+Nur die Spielleitung startet. „Bereit“ zeigt ihr, ob alle so weit sind, löst aber nichts aus. Wer selbst mitspielt, tritt wie alle anderen mit dem Code bei.
 
 ## Oberflächen
 
 **Backend (`/admin`)**
 
 1. Anmeldung
-2. Liste der eigenen Partien: Titel, Status, Spieler, letzte Aktivität
-3. Partie erstellen: Titel, 2–5 Plätze, zwei Varianten
-4. Partie im Detail: Code kopieren oder erneuern, Verbindungsstatus, Platz freigeben, Spieler entfernen, Partie abbrechen oder löschen
+2. Liste der Partien: Titel, Status, Spieler, Code, letzte Aktivität
+3. Partie erstellen: Titel, 2–5 Plätze, Zeitlimit, zwei Varianten
+4. Partie im Detail: starten, Code kopieren oder erneuern, Verbindungsstatus, wer gerade überlegt, Logbuch, Platz freigeben, Spieler entfernen, Partie abbrechen oder löschen
 
 Die Spielleitung sieht keine Handkarten, denn sie spielt oft selbst mit.
 
@@ -49,29 +49,32 @@ Alle Antworten sind JSON. Fehler haben immer die Form `{ "error": "<kennung>" }`
 | `POST /api/admin/login` | offen, begrenzt | anmelden, setzt Cookie |
 | `POST /api/admin/logout` | Spielleitung | abmelden |
 | `GET /api/admin/me` | Spielleitung | aktuelle Anmeldung |
-| `GET /api/admin/games` | Spielleitung | eigene Partien |
+| `GET /api/admin/games` | Spielleitung | alle Partien |
 | `POST /api/admin/games` | Spielleitung | Partie erstellen |
-| `GET /api/admin/games/:id` | Eigentümer | Details |
-| `POST /api/admin/games/:id/code` | Eigentümer | neuen Code erzeugen, der alte verfällt |
-| `POST /api/admin/games/:id/seats/:seat/release` | Eigentümer | Platz freigeben, alter Zugang verfällt |
-| `DELETE /api/admin/games/:id/seats/:seat` | Eigentümer | Spieler endgültig entfernen |
-| `POST /api/admin/games/:id/abort` | Eigentümer | Partie abbrechen |
-| `DELETE /api/admin/games/:id` | Eigentümer | Partie mit allen Daten löschen |
+| `GET /api/admin/games/:id` | Spielleitung | Details |
+| `POST /api/admin/games/:id/start` | Spielleitung | Partie ab 2 Spielern starten |
+| `POST /api/admin/games/:id/code` | Spielleitung | neuen Code erzeugen, der alte verfällt |
+| `POST /api/admin/games/:id/seats/:seat/release` | Spielleitung | Platz freigeben, alter Zugang verfällt |
+| `DELETE /api/admin/games/:id/seats/:seat` | Spielleitung | Spieler endgültig entfernen |
+| `POST /api/admin/games/:id/abort` | Spielleitung | Partie abbrechen |
+| `DELETE /api/admin/games/:id` | Spielleitung | Partie mit allen Daten löschen |
 | `POST /api/join/check` | offen, begrenzt | Code prüfen, freie Plätze und Farben liefern |
 | `POST /api/join` | offen, begrenzt | Platz belegen, setzt Spieler-Cookie |
 | `GET /api/play/ws` | Spieler | WebSocket öffnen |
 | `GET /healthz` | offen | Zustand des Servers |
 
-Fremde Partien antworten mit `404`, nicht mit `403`. So verrät der Server nicht, dass es sie gibt.
+Kennungen: `invalid`, `login_required`, `login_failed`, `rate_limited`, `origin`, `not_found`, `too_few_players`, `not_in_lobby`, `not_running`, `game_over`, beim Beitritt `code_invalid`, `name_taken`, `color_taken`, `seat_taken`, `already_joined`.
+
+`POST /api/join` nimmt im Wartebereich `{ code, name, color }`, nach dem Start `{ code, seat }` für einen freigegebenen Platz. Farben: `rot`, `blau`, `gelb`, `gruen`, `weiss`. Vorher liefert `/api/join/check` die freien `colors` oder `seats`.
 
 Beispiel:
 
 ```http
 POST /api/admin/games
-{ "title": "Freitagsrunde", "maxSeats": 5, "variants": { "mutualChallenge": false, "strictAdventures": false } }
+{ "title": "Freitagsrunde", "maxSeats": 5, "turnMinutes": 10, "variants": { "mutualChallenge": false, "strictAdventures": false } }
 
 201
-{ "id": 12, "code": "K7MP4XQT", "status": "lobby" }
+{ "id": 12, "code": "K7MP4XQT", "status": "lobby", … }
 ```
 
 ## Rückkehr in eine Partie
@@ -94,26 +97,28 @@ Nach dem Start lässt der Code nur noch auf freigegebene Plätze. Wird ein Spiel
 
 | Aktion | Bedeutung |
 |---|---|
-| `setReady`, `leaveLobby` | Wartebereich |
+| `setReady` (`ready`), `leaveLobby` | Wartebereich, ohne `version` |
 | `rollMove`, `playMoveCard` | Bewegung beginnen |
 | `chooseRoute` | Weg an Gabelungen wählen |
 | `acceptCard`, `declineCard` | Karte mit Fragezeichen |
-| `rollRisk`, `playCombination` | Gefahr oder Kampf lösen |
+| `rollRisk`, `playCombination`, `takeLoss` | Gefahr oder Kampf lösen; `takeLoss` nimmt den Verlust von Karte 16 hin |
 | `stake` | Einsatz im Glücksspiel |
 | `chooseTarget` | Ziel bei Gleichstand (R7) |
 | `challenge`, `skipChallenge` | Herausforderung |
 | `choosePrize`, `raise`, `giveUp` | Zweikampf |
 | `buy`, `sell`, `deposit`, `withdraw`, `tellStories`, `redeemTrophies` | Hafen |
 | `offerTrade`, `answerTrade` | Tausch im großen Hafen |
-| `endTurn` | Hafen verlassen |
+| `endTurn` | Hafen oder Händler verlassen |
 
 **Vom Server zum Spiel**
 
 | Nachricht | Inhalt |
 |---|---|
-| `view` | Version, vollständige Ansicht für diesen Platz, erlaubte Aktionen, neue Ereignisse |
+| `view` | Version, vollständige Ansicht für diesen Platz (`game`), erlaubte Aktionen mit Grenzen (`options`), neue Ereignisse (`events`), Ablauf des Zeitlimits (`deadline`) |
 | `rejected` | `id` der Aktion und Grund: `stale`, `illegal` oder `invalid` |
 | `presence` | wer verbunden ist |
 | `closed` | Partie beendet oder Zugang entzogen |
+
+Die genauen Felder stehen als Typen und Schema in `backend/src/rules/actions.ts` und `options.ts` sowie als `ServerMessage` in `backend/src/server/games.ts`.
 
 Der Server schickt nach jeder Änderung die ganze Ansicht statt einzelner Unterschiede. Sie ist klein, und Frontend und Server können nicht auseinanderlaufen. Doppelt gesendete Aktionen scheitern an der Version und wirken nie zweimal.

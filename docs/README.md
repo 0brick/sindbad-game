@@ -19,8 +19,8 @@ Geräusche sind hier bewusst noch nicht ausgearbeitet.
 ## Begriffe
 
 - **Partie**: eine Spielsession mit eigenem Einladungscode
-- **Anmeldung**: die Login-Sitzung einer Spielleitung im Backend
-- **Spielleitung**: angemeldete Person, die Partien erstellt und verwaltet
+- **Anmeldung**: die Login-Sitzung der Spielleitung im Backend
+- **Spielleitung**: wer sich mit den Zugangsdaten aus der `.env` anmeldet, erstellt, startet und verwaltet Partien
 - **Platz**: einer der 2 bis 5 Spielerplätze einer Partie
 
 ## Kennzeichnung

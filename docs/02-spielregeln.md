@@ -166,6 +166,12 @@ Diese Punkte lässt die Anleitung offen oder widerspricht sich. Unsere Entscheid
 | R12 | Reihenfolge am Tisch und Startspieler | Reihenfolge des Beitritts. Das Alter wird nicht abgefragt, der Startspieler wird gelost. |
 | R13 | Sind gezogene Karten später nachschlagbar? | Nein. Alle sehen sie beim Ziehen, danach zeigt das Spiel nur die Anzahl. Merken bleibt Teil des Spiels. |
 | R14 | Zählt die gerade gezogene Karte bei Typ 2 und 3 (Karten verlieren) mit? | Nein, sie kommt erst nach der Abwicklung auf die Hand. |
+| R15 | Welche Kombination erfüllt „mindestens ein Pärchen 4er“ auf einer Karte? | Jede, die in der Rangfolge gleich oder höher steht, also auch zwei Pärchen oder ein Drilling. |
+| R16 | Vorrat reicht für einen Gewinn nicht aus | Man erhält, was noch da ist, auch beim Glücksspiel. |
+| R17 | Zieht der Ankommende nach einem Zweikampf noch eine Karte? | Nein, ein Zweikampf beendet den Zug, auch wenn in der Variante der Anwesende gefordert hat. |
+| R18 | Pärchen 6 gegen Piraten | Zählt wie 4 oder 5: ohne Verlust entkommen. |
+| R19 | Spieler wird mitten im Zweikampf entfernt | Der andere erhält seine ausgelegten Karten zurück, niemand bekommt einen Preis. |
+| R20 | Was darf man im Hafen tauschen? | Waren und Geld, auf beiden Seiten mindestens etwas. Höchstens drei Angebote je Hafenbesuch. |
 
 ## 8. Fehlende Daten
 
@@ -192,6 +198,6 @@ Laut Rezension gibt es drei Routen, die an Länge, Chancen und teils auch Risiko
 | Warenvorrat | 80 je Sorte | 40 × 5 + 120 × 1, gleichmäßig auf 4 Sorten verteilt |
 | Kartenwerte | jeder Wert 1–6 zehnmal | gleichmäßig verteilt |
 | Taubenkarten | 15 der 44 grünen Karten ohne Fragezeichen | Taube und Fragezeichen teilen sich dieselbe Ecke (S. 4) |
-| Spielplan | eigener Plan mit drei Routen | wird in Schritt 2 des Umsetzungsplans gezeichnet |
+| Spielplan | eigener Plan mit drei Routen, Souan am längsten, Nhill am kürzesten | `backend/src/rules/board.ts` |
 
-Die Ersatzwerte sind nicht durchgespielt. Ob Spieldauer und Balance stimmen, prüft die Simulation in Schritt 4.
+Mit diesen Werten enden 984 von 1.000 simulierten Partien mit einem Sieg, im Mittel (Median) nach 30 Runden, 80 % zwischen 18 und 50. In den übrigen blieb nach Entfernungen nur ein Spieler übrig. Die Simulation spielt zufällig und tauscht häufig. Ob Spieldauer und Balance für Menschen stimmen, zeigt erst die Probepartie.
