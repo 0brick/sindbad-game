@@ -1,4 +1,5 @@
 import { Music, stings, themes, type Mood, type StingId, type ThemeId } from '../src/index.ts'
+import { story } from './story.ts'
 
 const groups: [string, ThemeId[]][] = [
   ['Häfen', ['basra', 'nhill', 'ayr', 'souan', 'bur']],
@@ -43,7 +44,7 @@ for (const id of Object.keys(stings) as StingId[]) button($('stings'), stings[id
 function setMood(m: Mood) { mood = m; music.setMood(m); show() }
 
 /** Eine kurze Reise, wie sie im Spiel vorkommt: Sekunde, dann was geschieht. */
-const story: [number, () => void][] = [
+const tour: [number, () => void][] = [
   [0, () => go('basra', 'normal')],
   [20, () => go('unknown-sea', 'calm')],
   [32, () => { void music.sting('turn'); go('unknown-sea', 'normal') }],
@@ -55,13 +56,68 @@ const story: [number, () => void][] = [
   [124, () => { endVoyage(); music.stop(4) }],
 ]
 function go(id: ThemeId, m: Mood) { mood = m; void music.play(id, m); show() }
-function endVoyage() { voyage.forEach(clearTimeout); voyage = []; $('voyage').setAttribute('aria-pressed', 'false') }
+function endVoyage() {
+  voyage.forEach(clearTimeout)
+  voyage = []
+  tale?.abort()
+  tale = undefined
+  $('caption').textContent = ''
+  for (const id of ['voyage', 'tale']) $(id).setAttribute('aria-pressed', 'false')
+}
+
+let tale: AbortController | undefined
+const clips = new Map<string, Promise<AudioBuffer>>()
+function clip(id: string): Promise<AudioBuffer> {
+  let job = clips.get(id)
+  if (!job) {
+    job = fetch(`/demo/voice/${id}.webm`).then(async (res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return music.context.decodeAudioData(await res.arrayBuffer())
+    })
+    job.catch(() => clips.delete(id))
+    clips.set(id, job)
+  }
+  return job
+}
+/** Wartet in der Zeit des Tons, damit Pausen auch dann stimmen, wenn der Browser den Ton anhält. */
+async function rest(seconds: number, signal: AbortSignal) {
+  const until = music.context.currentTime + seconds
+  while (!signal.aborted && music.context.currentTime < until) await new Promise((r) => setTimeout(r, 30))
+}
+
+/** Die Geschichte: Musik und Erzähler. Jede Szene beginnt erst, wenn der letzte Satz verklungen ist. */
+async function tell() {
+  endVoyage()
+  const run = (tale = new AbortController())
+  const { signal } = run
+  $('tale').setAttribute('aria-pressed', 'true')
+  for (const s of story) for (const l of s.lines) clip(l.id).catch(() => {})
+  for (const [i, scene] of story.entries()) {
+    if (story[i + 1]) void music.preload(story[i + 1].theme)
+    if (scene.sting) void music.sting(scene.sting)
+    mood = scene.mood
+    await music.play(scene.theme, scene.mood)
+    await rest(scene.lead, signal)
+    for (const line of scene.lines) {
+      const audio = await clip(line.id).catch((error) => { console.warn(`Satz „${line.id}“ nicht geladen`, error) })
+      if (signal.aborted) return
+      $('caption').textContent = line.text
+      if (audio) await music.say(audio, signal)
+      await rest(line.pause, signal)
+      if (signal.aborted) return
+    }
+    $('caption').textContent = ''
+  }
+  endVoyage()
+  music.stop(6)
+}
 
 $('voyage').addEventListener('click', () => {
   endVoyage()
-  voyage = story.map(([s, step]) => setTimeout(step, s * 1000))
+  voyage = tour.map(([s, step]) => setTimeout(step, s * 1000))
   $('voyage').setAttribute('aria-pressed', 'true')
 })
+$('tale').addEventListener('click', () => void tell())
 $('stop').addEventListener('click', () => { endVoyage(); music.stop() })
 $<HTMLInputElement>('volume').addEventListener('input', (e) => { music.volume = Number((e.target as HTMLInputElement).value) })
 

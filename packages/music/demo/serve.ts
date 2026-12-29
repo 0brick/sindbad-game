@@ -11,8 +11,8 @@ const port = Number(process.env.PORT ?? 5180)
 createServer(async (req, res) => {
   const path = new URL(req.url ?? '/', 'http://localhost').pathname
   const file = path === '/' ? 'demo/index.html' : path.slice(1)
-  // Nur die drei Ordner der Hörprobe, keine Unterordner und keine Punkte im Pfad
-  const m = /^(demo|src|assets)\/[a-z-]+(?:\.[a-z-]+)?\.(html|ts|webm)$/.exec(file)
+  // Nur die Ordner der Hörprobe, keine weiteren Unterordner und keine Punkte im Pfad
+  const m = /^(demo|demo\/voice|src|assets)\/[a-z-]+(?:\.[a-z-]+)?\.(html|ts|webm)$/.exec(file)
   try {
     if (!m) throw new Error('nicht erlaubt')
     const data = await readFile(join(root, file))

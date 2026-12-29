@@ -13,8 +13,10 @@
   p { margin: .25rem 0 0; max-width: 60ch; }
   .deck { position: sticky; top: 0; z-index: 1; background: var(--deep); padding: 1rem; margin: 1.25rem 0; border: 3px solid var(--brass); }
   .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-  .deck .bars + .row { margin-top: .75rem; }
+  .deck #caption + .row { margin-top: .75rem; }
   #now { font-size: 1.25rem; font-weight: 700; margin-right: auto; }
+  #caption { max-width: 60ch; min-height: 4.5em; margin: .75rem 0 0; font-size: 1.15rem; }
+  .deck:not(:has(#tale[aria-pressed="true"])) #caption { display: none; }
   .bars { display: grid; grid-template-columns: repeat(var(--n, 24), 1fr); gap: 3px; margin-top: .75rem; }
   .bars i { height: 12px; background: #2c5a63; }
   .bars i.on { background: var(--brass); }
@@ -30,7 +32,7 @@
 </style>
 <main>
   <h1>Sindbad: Hörprobe</h1>
-  <p>Ein Thema wählen, dann die Stimmung umschalten. Themen wechseln am nächsten Taktstrich, Stimmungen sofort.</p>
+  <p>Ein Thema wählen, dann die Stimmung umschalten. Themen wechseln am nächsten Taktstrich, Stimmungen sofort. Die Erzählerstimme ist künstlich erzeugt.</p>
 
   <div class="deck" id="deck">
     <div class="row">
@@ -38,8 +40,10 @@
       <span class="row" id="moods" role="group" aria-label="Stimmung"></span>
     </div>
     <div class="bars" id="bars" aria-hidden="true"></div>
+    <p id="caption"></p>
     <div class="row">
-      <button id="voyage" aria-pressed="false">Probefahrt abspielen (2 min)</button>
+      <button id="tale" aria-pressed="false">Geschichte erzählen (3 min)</button>
+      <button id="voyage" aria-pressed="false">Probefahrt ohne Erzähler (2 min)</button>
       <button id="stop">Anhalten</button>
       <label>Lautstärke <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
     </div>
