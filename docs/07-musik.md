@@ -2,7 +2,7 @@
 
 19 Themen, 8 Einwürfe, 2 Anläufe und ein Abspielmodul liegen fertig in `packages/music`. Technik, Einbindung und Rendern beschreibt dessen [README](../packages/music/README.md).
 
-**Anhören:** `cd packages/music && npm run demo`, dann `http://127.0.0.1:5180` öffnen. Es ist keine Installation nötig.
+**Anhören:** `cd packages/music && npm run demo`, dann `http://127.0.0.1:5180` öffnen. Es ist keine Installation nötig. „Geschichte erzählen“ spielt eine Reise Sindbads mit Erzählerstimme zur passenden Musik.
 
 ## Klangbild
 
@@ -80,4 +80,5 @@ Grundregel: **Die Musik folgt dem, was dieser Bildschirm gerade zeigt.** In Ruhe
 ## Offen
 
 - Geräusche (Würfel, Karten, Wellen, Klicks) sind nicht enthalten, nur Musik.
+- Die Erzählerstimme gibt es bisher nur in der Hörprobe, nicht zu Spielmomenten.
 - Die Musik muss in der Oberfläche abschaltbar sein (WCAG 1.4.2). Das Modul bietet dafür `volume`.

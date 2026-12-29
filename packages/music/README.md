@@ -23,6 +23,8 @@ music.setMood('normal')               // sofort, ohne Themenwechsel
 music.sting('danger')                 // Überfall: Einwurf sofort …
 music.play('spider', 'danger')        // … Gegnerthema am nächsten Taktstrich
 
+await music.say(clip)                // Sprachaufnahme (AudioBuffer), die Musik tritt dafür zurück
+
 music.preload('spider', 'nhill')      // erreichbare Felder vorab laden
 music.volume = 0                      // stumm, 0 bis 1
 ```
@@ -33,7 +35,7 @@ music.volume = 0                      // stumm, 0 bis 1
 - Browser erlauben Ton erst nach einer Eingabe. Das Modul startet von selbst beim ersten Klick oder Tastendruck. Nach einem Neuladen bleibt es also bis dahin still.
 - `ThemeId`, `StingId` und `Mood` sind Typen, Tippfehler fallen beim Kompilieren auf.
 - Die Content-Security-Policy braucht `connect-src 'self'`, weil die Dateien per `fetch` geladen werden.
-- Geräusche können denselben AudioContext nutzen: `music.context`.
+- Geräusche können denselben AudioContext nutzen: `music.context`. Damit dekodiert man auch die Aufnahme für `say`. Ein `AbortSignal` als zweites Argument bricht sie ab.
 
 ## Größe
 
@@ -53,7 +55,7 @@ Format ist Opus in WebM. Geprüft in Chromium und Firefox. **Safari ist nicht ge
 | `assets/` | Fertige Audiodateien, `<thema>.<spur>.webm`, dazu `sting.*` und `rise.*` |
 | `score/` | Partitur: Noten, Instrumente, Lautstärken |
 | `render/` | Macht aus der Partitur Audiodateien |
-| `demo/` | Hörprobe, `npm run demo` |
+| `demo/` | Hörprobe mit erzählter Geschichte, `npm run demo` |
 
 ## Musik ändern
 
@@ -67,8 +69,23 @@ npm test
 
 Das Ergebnis ist reproduzierbar, jede Zufallsabweichung hat einen festen Startwert. Ein neues Thema braucht einen Eintrag in `score/` und in `cinema.ts`, danach kennt das Abspielmodul es automatisch.
 
+## Erzähler ändern
+
+Text, Regieanweisung, Pausen und Musik der Geschichte stehen in `demo/story.ts`, die fertigen Aufnahmen in `demo/voice/`.
+
+```bash
+npm run voice                     # spricht alle Sätze neu, die sich geändert haben, und mischt ab
+npm run voice -- threat --take=4  # Probeaufnahme nach .voice/takes/
+```
+
+Beim ersten Aufruf lädt das Skript Sprachmodell und Laufzeit nach `.voice/` (rund 3,6 GB, mit Prüfsumme). Es ist für Linux auf x86-64 eingerichtet und braucht keine Grafikkarte. Ein Satz dauert auf einem Laptop etwa eine Minute. Gefällt eine Probeaufnahme, kommt ihre Nummer als `take` in `story.ts`.
+
+Alle Sätze ahmen `render/narrator.flac` nach. Diese Stimme ist aus einer Beschreibung entworfen und gehört keiner echten Person. Die vorliegenden Aufnahmen entstanden mit einer auf 8 Bit verkleinerten Fassung des Klangteils (`SPEECH_MMPROJ`). Mit der Standardfassung klingen neue Aufnahmen daher geringfügig anders.
+
 ## Herkunft
 
 Alle Melodien sind für dieses Projekt geschrieben. Die Instrumentenaufnahmen stehen unter CC0 1.0 und verlangen keine Namensnennung: [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE), [VCSL](https://github.com/sgossner/VCSL), [Erhu](https://github.com/sfzinstruments/aliexpress-erhu), [Cithara](https://github.com/sfzinstruments/cithara-barbarica), [Zither](https://github.com/sfzinstruments/hungarian_zither), [Stimme](https://github.com/sfzinstruments/legato_vocal_tutorial), [Akkordeon](https://github.com/freepats/button-accordion-HN), [Dudelsack](https://github.com/freepats/bagpipe), [Solocello](https://github.com/sfzinstruments/karoryfer-bigcat.cello), [Chorfläche](https://github.com/freepats/synth-pad-choir), [Gitarre](https://github.com/freepats/spanish-classical-guitar), [Schlagwerk](https://github.com/freepats/world-percussion). Die genauen Stände stehen in `render/instruments.ts`.
+
+Die Erzählerstimme ist synthetisch, erzeugt mit [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (Apache-2.0) über [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).
 
 Einige Instrumente sind Nachbildungen: Die Oud ist eine doppelt gesetzte Gitarre, die Ney eine Bassblockflöte, Qanun und Santur sind Zither und Psalter, die Fidel ist eine Erhu. Die Synthesizerklänge berechnet `render/synth.ts`.
