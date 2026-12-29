@@ -7,6 +7,7 @@ import { isSynth } from '../render/synth.ts'
 import { BAR_SECONDS, beats, chords, melody, pad, scales } from '../render/notation.ts'
 import { pieces, risers, stingers } from '../score/index.ts'
 import * as manifest from '../src/manifest.ts'
+import { story } from '../demo/story.ts'
 
 const key = { tonic: 62, scale: scales.hijaz, units: 4 }
 
@@ -66,4 +67,13 @@ test('Manifest passt zu Partitur und Dateien', () => {
   for (const p of pieces) assert.equal(manifest.themes[p.id as keyof typeof manifest.themes].seconds, p.bars * BAR_SECONDS)
   const files = [...pieces.flatMap((p) => manifest.stems.map((s) => `${p.id}.${s}`)), ...stingers.map((s) => `sting.${s.id}`), ...risers.map((s) => `rise.${s.id}`)]
   for (const f of files) assert.ok(existsSync(join(import.meta.dirname, '..', 'assets', f + '.webm')), f)
+})
+
+test('Zu jedem Satz der Geschichte gibt es eine Aufnahme', () => {
+  const ids = story.flatMap((s) => s.lines.map((l) => l.id))
+  assert.equal(new Set(ids).size, ids.length)
+  for (const id of ids) {
+    assert.match(id, /^[a-z-]+$/) // sonst liefert demo/serve.ts die Datei nicht aus
+    assert.ok(existsSync(join(import.meta.dirname, '..', 'demo', 'voice', id + '.webm')), id)
+  }
 })

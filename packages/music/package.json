@@ -12,6 +12,7 @@
     "demo": "node demo/serve.ts",
     "test": "node --test",
     "samples": "node render/samples.ts",
-    "render": "node render/render.ts"
+    "render": "node render/render.ts",
+    "voice": "node render/voice.ts"
   }
 }
