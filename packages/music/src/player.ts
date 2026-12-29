@@ -1,4 +1,4 @@
-import { barSeconds, moods, padSeconds, stems, stings, themes, version } from './manifest.ts'
+import { barSeconds, moods, padSeconds, rises, stems, stings, themes, version } from './manifest.ts'
 
 export type ThemeId = keyof typeof themes
 export type StingId = keyof typeof stings
@@ -47,7 +47,8 @@ export class Music {
   #master: GainNode
   #duck: GainNode
   #buffers = new Map<ThemeId, Promise<Record<Stem, AudioBuffer>>>()
-  #stings = new Map<StingId, Promise<AudioBuffer>>()
+  #shots = new Map<string, Promise<AudioBuffer>>()
+  #rise: { gain: GainNode; at: number } | undefined
   #left = new Map<ThemeId, { position: number; at: number }>()
   #now: Playing | undefined
   #wanted: ThemeId | undefined
@@ -73,7 +74,7 @@ export class Music {
     // Browser erlauben Ton erst nach einer Eingabe
     for (const e of ['pointerdown', 'keydown']) globalThis.addEventListener?.(e, this.#unlock, true)
     // Einwürfe müssen ohne Ladezeit kommen
-    for (const id of Object.keys(stings) as StingId[]) this.#loadSting(id).catch(() => {})
+    for (const name of [...Object.keys(stings).map((id) => `sting.${id}`), ...rises.map((id) => `rise.${id}`)]) this.#shot(name).catch(() => {})
   }
 
   /** Aktuelles oder gerade ladendes Thema */
@@ -103,6 +104,7 @@ export class Music {
   /**
    * Wechselt das Thema zum nächsten Taktstrich, also nach höchstens 2,5 Sekunden.
    * Die Stimmung gilt sofort, noch im alten Thema. Das überbrückt Taktstrich und Ladezeit.
+   * Ein Anlauf führt hörbar auf den Wechsel hin und landet genau auf dem Taktstrich.
    */
   async play(id: ThemeId, mood: Mood = 'normal'): Promise<void> {
     this.setMood(mood)
@@ -121,7 +123,8 @@ export class Music {
 
     const ctx = this.context
     const at = this.#nextBar()
-    this.#release(at, 0.45)
+    if (this.#now) void this.#riseTo(at)
+    this.#release(at, 0.35)
 
     const left = this.#left.get(id)
     const length = themes[id].seconds
@@ -160,7 +163,7 @@ export class Music {
     const ctx = this.context
     let buffer: AudioBuffer
     try {
-      buffer = await this.#loadSting(id)
+      buffer = await this.#shot(`sting.${id}`)
     } catch (error) {
       console.warn(`Einwurf „${id}“ nicht geladen`, error)
       return
@@ -181,6 +184,8 @@ export class Music {
   stop(seconds = 2): void {
     this.#wanted = undefined
     this.#release(this.context.currentTime, seconds / 4)
+    this.#rise?.gain.gain.setTargetAtTime(0, this.context.currentTime, 0.1)
+    this.#rise = undefined
     this.#now = undefined
   }
 
@@ -189,8 +194,29 @@ export class Music {
     this.stop(0.1)
     this.#lock()
     this.#buffers.clear()
-    this.#stings.clear()
+    this.#shots.clear()
     this.#master.disconnect()
+  }
+
+  /** Startet den Anlauf mitten in der Datei, sodass sein Höhepunkt auf `at` fällt. */
+  async #riseTo(at: number): Promise<void> {
+    const name = `rise.${this.#mood === 'danger' ? 'danger' : 'calm'}`
+    let buffer: AudioBuffer
+    try { buffer = await this.#shot(name) } catch { return } // Der Wechsel klappt auch ohne
+    const ctx = this.context
+    const now = ctx.currentTime
+    // Zu spät geladen oder inzwischen angehalten
+    if (now >= at || !this.#wanted) return
+    // Bei schnellen Wechseln zum selben Taktstrich genügt der neueste Anlauf
+    if (this.#rise && this.#rise.at >= now) this.#rise.gain.gain.setTargetAtTime(0, now, 0.05)
+    const gain = ctx.createGain()
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.linearRampToValueAtTime(1, now + 0.05)
+    source.connect(gain).connect(this.#duck) // Ein gleichzeitiger Einwurf hat Vorrang
+    source.start(now, Math.max(0, barSeconds - (at - now)))
+    this.#rise = { gain, at }
   }
 
   #nextBar(): number {
@@ -235,12 +261,12 @@ export class Music {
     return this.context.decodeAudioData(await res.arrayBuffer())
   }
 
-  #loadSting(id: StingId): Promise<AudioBuffer> {
-    let job = this.#stings.get(id)
+  #shot(name: string): Promise<AudioBuffer> {
+    let job = this.#shots.get(name)
     if (!job) {
-      job = this.#fetch(`sting.${id}`)
-      this.#stings.set(id, job)
-      job.catch(() => this.#stings.delete(id))
+      job = this.#fetch(name)
+      this.#shots.set(name, job)
+      job.catch(() => this.#shots.delete(name))
     }
     return job
   }

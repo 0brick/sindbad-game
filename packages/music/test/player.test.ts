@@ -21,9 +21,12 @@ class Source extends Node {
 class Context {
   currentTime = 0
   destination = new Node()
-  sources: Source[] = []
+  all: Source[] = []
+  /** Nur die Spuren der Themen, ohne Einwürfe und Anläufe */
+  get sources() { return this.all.filter((s) => s.loop) }
+  get shots() { return this.all.filter((s) => !s.loop) }
   createGain() { return new Node() }
-  createBufferSource() { const s = new Source(); this.sources.push(s); return s }
+  createBufferSource() { const s = new Source(); this.all.push(s); return s }
   async decodeAudioData() {
     return { sampleRate: 1000, duration: 4, numberOfChannels: 1, getChannelData: () => new Float32Array(61000) }
   }
@@ -126,4 +129,43 @@ test('Stoppen und neu beginnen', async () => {
   assert.equal(music.position, undefined)
   await music.play('basra')
   assert.equal(ctx.sources.length, 8)
+})
+
+test('Anlauf landet genau auf dem Taktstrich des Themenwechsels', async () => {
+  const { ctx, music } = make()
+  await music.play('known-sea')
+  assert.equal(ctx.shots.length, 0) // Zum Auftakt gibt es nichts zu überbrücken
+  ctx.currentTime = 6.2
+  await music.play('spider', 'danger')
+  await new Promise((r) => setImmediate(r))
+  const [from, offset] = ctx.shots[0].started!
+  // Höhepunkt liegt 2,5 s nach Dateibeginn, die Einblendung des Themas 0,03 s vor dem Taktstrich
+  near(from + 2.5 - offset, ctx.sources[4].started![0] + 0.03)
+})
+
+test('Themenwechsel klappt auch, wenn der Anlauf fehlt', async () => {
+  globalThis.fetch = (async (url: string) => new Response(new Uint8Array(1), { status: url.includes('rise.') ? 404 : 200 })) as typeof fetch
+  const { ctx, music } = make()
+  await music.play('basra')
+  await music.play('ayr')
+  assert.equal(ctx.sources.length, 8)
+  assert.equal(ctx.shots.length, 0)
+})
+
+test('Anlauf entfällt, wenn er erst nach dem Taktstrich geladen ist', async () => {
+  const good = globalThis.fetch
+  let arrive = () => {}
+  globalThis.fetch = (async (url: string) => {
+    if (url.includes('rise.')) await new Promise<void>((r) => { const before = arrive; arrive = () => { before(); r() } })
+    return new Response(new Uint8Array(1))
+  }) as typeof fetch
+  const { ctx, music } = make()
+  await music.play('basra')
+  await music.play('ayr')
+  ctx.currentTime = 9
+  arrive()
+  await new Promise((r) => setTimeout(r, 5))
+  globalThis.fetch = good
+  assert.equal(ctx.sources.length, 8)
+  assert.equal(ctx.shots.length, 0)
 })
