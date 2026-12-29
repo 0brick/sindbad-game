@@ -1,12 +1,17 @@
 # Musik
 
-19 Themen, 8 Einwürfe und ein Abspielmodul liegen fertig in `packages/music`. Technik, Einbindung und Rendern beschreibt dessen [README](../packages/music/README.md).
+19 Themen, 8 Einwürfe, 2 Anläufe und ein Abspielmodul liegen fertig in `packages/music`. Technik, Einbindung und Rendern beschreibt dessen [README](../packages/music/README.md).
 
 **Anhören:** `cd packages/music && npm run demo`, dann `http://127.0.0.1:5180` öffnen. Es ist keine Installation nötig.
 
 ## Klangbild
 
-Kleines Ensemble statt großem Orchester: Oud, Qanun, Ney, Fidel, Harfe, Rahmentrommel und Darbuka, dazu leise Streicher und stellenweise ein Männerchor. Blechbläser und große Trommeln gibt es nur in Spannungsmomenten. Die Lautheit liegt mit −19 LUFS bewusst niedrig, weil eine Partie lange dauert.
+Filmisch und voll, aber nicht dauernd laut. Jedes Thema hat zwei Ebenen:
+
+- **Kern:** ein kleines Ensemble mit Oud, Qanun, Ney, Fidel, Harfe und Darbuka. Es trägt die Melodie und gibt jedem Ort seine Farbe.
+- **Große Besetzung:** geteilte Streicher, Solocello, Hörner, Posaunen, Chor, Taikos und ein Synthesizer-Fundament. Sie wächst über die Schleife an und trägt im letzten Abschnitt die Melodie mit.
+
+Wie stark die große Besetzung mitspielt, ist je Thema eingestellt: Glücksspiel und Bur bleiben intim, Riese, Piraten und Seeschlange bekommen volle Wucht. Die Lautheit liegt bei −17,5 LUFS, bei Gefahr 2 LU darüber.
 
 ## Themen
 
@@ -38,7 +43,8 @@ Jeder Ort und jeder Gegner hat eigene Melodie, Tonart, Taktart und Leitinstrumen
 
 1. **Vier Spuren je Thema:** Klangbett, Melodie, Trommeln, Gefahr. Sie laufen immer gleichzeitig, die Stimmung bestimmt nur ihre Lautstärke. Gefahr ist deshalb sofort hörbar.
 2. **Gleiche Taktlänge überall:** Ein Takt dauert in jedem Thema 2,5 Sekunden. Themen wechseln am nächsten Taktstrich und blenden ineinander.
-3. **Einwürfe überbrücken:** Bei einem Überfall kommt sofort der Einwurf `danger`, das Thema des Gegners folgt nach höchstens 2,5 Sekunden.
+3. **Anläufe führen hin:** Jeder Themenwechsel bekommt automatisch einen Anlauf, ruhig oder bedrohlich, dessen Höhepunkt genau auf dem Taktstrich liegt.
+4. **Einwürfe überbrücken:** Bei einem Überfall kommt sofort der Einwurf `danger`, das Thema des Gegners folgt nach höchstens 2,5 Sekunden.
 
 Wer nach einem Kampf auf See zurückkehrt, hört das Seethema dort weiter, wo es aufhörte. Nach zwei Durchläufen setzt die Melodie einen Durchlauf aus, damit lange Partien nicht ermüden.
 
