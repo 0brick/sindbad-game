@@ -50,14 +50,18 @@ export function viewFor(state: State, seat: number | null): View {
   }
 }
 
+type Logged<E> =
+  E extends { type: 'moveCard'; card: number } ? Omit<E, 'card'>
+  : E extends { card: number } ? Omit<E, 'card'> & { card: string }
+  : E extends { cards: number[] } ? Omit<E, 'cards'> & { cards: number }
+  : E
+
 /** Ereignis fürs Logbuch: statt der Karte nur ihr Typ, denn gezogene Karten sind später nicht nachschlagbar (R13). */
-export type LogEvent = Omit<GameEvent, 'card' | 'cards'> & { type: GameEvent['type']; card?: string; cards?: number }
+export type LogEvent = Logged<GameEvent>
 
 export function forLog(event: GameEvent): LogEvent {
-  return {
-    ...event,
-    ...('card' in event && { card: cardById(event.card).type }),
-    ...('cards' in event && { cards: event.cards.length }),
-    ...(event.type === 'moveCard' && { card: undefined }),
-  } as LogEvent
+  if (event.type === 'moveCard') return { type: event.type, seat: event.seat, value: event.value }
+  if ('card' in event) return { ...event, card: cardById(event.card).type }
+  if ('cards' in event) return { ...event, cards: event.cards.length }
+  return event
 }
