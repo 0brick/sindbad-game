@@ -1,4 +1,5 @@
-import type { Goods, Hoard, Phase, State } from './types.ts'
+import { cardById } from './cards.ts'
+import type { GameEvent, Goods, Hoard, Phase, State } from './types.ts'
 
 export interface PlayerView extends Hoard {
   seat: number
@@ -47,4 +48,16 @@ export function viewFor(state: State, seat: number | null): View {
     decks: { green: state.decks.green.length, yellow: state.decks.yellow.length },
     variants: state.variants,
   }
+}
+
+/** Ereignis fürs Logbuch: statt der Karte nur ihr Typ, denn gezogene Karten sind später nicht nachschlagbar (R13). */
+export type LogEvent = Omit<GameEvent, 'card' | 'cards'> & { type: GameEvent['type']; card?: string; cards?: number }
+
+export function forLog(event: GameEvent): LogEvent {
+  return {
+    ...event,
+    ...('card' in event && { card: cardById(event.card).type }),
+    ...('cards' in event && { cards: event.cards.length }),
+    ...(event.type === 'moveCard' && { card: undefined }),
+  } as LogEvent
 }
