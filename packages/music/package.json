@@ -1,0 +1,17 @@
+{
+  "name": "@sindbad/music",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./assets/*": "./assets/*"
+  },
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "demo": "node demo/serve.ts",
+    "test": "node --test",
+    "samples": "node render/samples.ts",
+    "render": "node render/render.ts"
+  }
+}
