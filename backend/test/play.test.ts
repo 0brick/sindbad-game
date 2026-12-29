@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { autoAction, type State } from '../src/rules/index.ts'
+import { Client, lobby, startServer } from './server-helpers.ts'
+
+type Server = Awaited<ReturnType<typeof startServer>>
+
+async function running(t: TestContext, players = 2, options: Parameters<typeof startServer>[1] = {}, extra = {}) {
+  const server = await startServer(t, options)
+  await server.app.listen({ host: '127.0.0.1', port: 0 })
+  const game = await lobby(server, players, extra)
+  const clients = game.seats.map((cookie) => new Client(server.app, cookie))
+  for (const c of clients) await c.first('view')
+  return { server, ...game, clients }
+}
+const stateOf = (server: Server, id: number) =>
+  JSON.parse((server.db.prepare('SELECT state FROM games WHERE id = ?').get(id) as { state: string }).state) as State
+
+test('Verbindung nur mit gültigem Platz und eigener Herkunft', async (t) => {
+  const { server, seats, clients } = await running(t, 2)
+  for (const c of [new Client(server.app, ''), new Client(server.app, 'sindbad-seat=falsch'), new Client(server.app, seats[0]!, { origin: 'https://boese.example' })]) {
+    await c.until(() => c.closed)
+    assert.equal(c.messages.length, 0)
+  }
+  const own = new Client(server.app, seats[0]!, { origin: 'http://localhost:8080' })
+  assert.equal((await own.first('view')).you, 0)
+  await clients[1]!.until(() => clients[1]!.messages.some((m) => m.type === 'presence' && m.connected.length === 2))
+})
+
+test('Wartebereich: bereit melden und verlassen, Start nur durch die Spielleitung', async (t) => {
+  const { admin, id, clients: [a, b, c] } = await running(t, 3)
+  a!.send({ action: { type: 'setReady', ready: true } })
+  await b!.until(() => b!.view!.seats[0]!.ready)
+  for (const x of [a, b, c]) x!.send({ action: { type: 'setReady', ready: true } })
+  c!.send({ action: { type: 'leaveLobby' } })
+  assert.equal((await c!.first('closed')).reason, 'left')
+  await b!.until(() => b!.view!.seats.length === 2)
+  assert.equal((await admin('GET', `/games/${id}`)).body.status, 'lobby', 'alle bereit startet nichts')
+  await admin('POST', `/games/${id}/start`)
+  await a!.until(() => a!.view!.status === 'running')
+  a!.send({ id: 'x', action: { type: 'leaveLobby' } })
+  assert.equal((await a!.first('rejected')).reason, 'illegal')
+})
+
+test('Sabotage: ungültige, veraltete, fremde und doppelte Aktionen ändern nichts', async (t) => {
+  const { server, admin, id, clients } = await running(t, 2)
+  await admin('POST', `/games/${id}/start`)
+  for (const c of clients) await c.until(() => c.view!.status === 'running')
+  const before = JSON.stringify(stateOf(server, id))
+  const turn = clients[0]!.view!.game!.turn
+  const [active, other] = [clients[turn]!, clients[1 - turn]!]
+  const reason = async (c: Client, message: unknown) => {
+    const seen = c.messages.length
+    c.send(message)
+    const reply = await c.until(() => c.messages.slice(seen).find((m) => m.type === 'rejected'))
+    return reply.type === 'rejected' && reply.reason
+  }
+  assert.equal(await reason(other, { version: 1, action: { type: 'rollMove' } }), 'illegal')
+  assert.equal(await reason(active, { version: 0, action: { type: 'rollMove' } }), 'stale')
+  assert.equal(await reason(active, { action: { type: 'rollMove' } }), 'invalid')
+  assert.equal(await reason(active, { version: 1, action: { type: 'rollMove', value: 6 } }), 'invalid')
+  assert.equal(await reason(active, { version: 1, action: { type: 'giveMoney' } }), 'invalid')
+  assert.equal(await reason(active, { version: 1, action: { type: 'deposit', amount: -5 } }), 'invalid')
+  assert.equal(await reason(active, { version: 1, action: { type: 'rollMove' }, seat: 0 }), 'invalid')
+  assert.equal(await reason(active, 'kein json'), 'invalid')
+  assert.equal(JSON.stringify(stateOf(server, id)), before)
+
+  active.send({ version: 1, action: { type: 'rollMove' } })
+  active.send({ version: 1, action: { type: 'rollMove' } })
+  await active.until(() => active.view!.version === 2)
+  await active.until(() => active.messages.some((m) => m.type === 'rejected' && m.reason === 'stale' && active.view!.version === 2))
+  assert.equal(server.db.prepare('SELECT count(*) AS n FROM journal WHERE game_id = ?').get(id)!.n, 2)
+})
+
+test('Sabotage: Fluten und zu große Nachrichten trennen nur den Verursacher', async (t) => {
+  const { clients: [a, b, c] } = await running(t, 3)
+  for (let i = 0; i < 40; i++) a!.send({ action: { type: 'setReady', ready: i % 2 === 0 } })
+  assert.equal((await a!.until(() => a!.closed)).code, 1008)
+  b!.send('x'.repeat(5000))
+  assert.equal((await b!.until(() => b!.closed)).code, 1009)
+  const changes = c!.messages.filter((m) => m.type === 'view').length
+  assert.ok(changes <= 11, `${changes} Änderungen`)
+  assert.equal(c!.closed, undefined)
+})
+
+test('Platz freigeben und entfernen kappt die Verbindung, die Partie läuft weiter', async (t) => {
+  const { server, admin, id, seats, clients: [a, b, c] } = await running(t, 3)
+  await admin('POST', `/games/${id}/start`)
+  await admin('POST', `/games/${id}/seats/0/release`)
+  assert.equal((await a!.first('closed')).reason, 'released')
+  const late = new Client(server.app, seats[0]!)
+  await late.until(() => late.closed)
+  await admin('DELETE', `/games/${id}/seats/1`)
+  assert.equal((await b!.first('closed')).reason, 'removed')
+  await c!.until(() => c!.view!.seats[1]!.removed && c!.view!.seats[0]!.released)
+  await admin('POST', `/games/${id}/abort`)
+  assert.equal((await c!.first('closed')).reason, 'aborted')
+})
+
+test('höchstens drei Verbindungen je Platz', async (t) => {
+  const { server, seats, clients: [first] } = await running(t, 1)
+  const more = [1, 2, 3].map(() => new Client(server.app, seats[0]!))
+  for (const c of more) await c.first('view')
+  assert.equal((await first!.until(() => first!.closed)).code, 4000)
+})
+
+test('Zeitlimit: Der Server handelt für den Säumigen, Hin und Her verlängert nichts, ohne Verbundene steht die Uhr', async (t) => {
+  let now = 1_000_000
+  const { server, admin, id, seats, clients } = await running(t, 2, { now: () => now }, { turnMinutes: 2 })
+  await admin('POST', `/games/${id}/start`)
+  for (const c of clients) await c.until(() => c.view!.status === 'running')
+  const seat = clients[0]!.view!.game!.turn
+  assert.equal(clients[0]!.view!.deadline, now + 120_000)
+
+  // In Basra beliebig oft einzahlen und abheben hält die Uhr nicht an.
+  const state = stateOf(server, id)
+  state.phase = { type: 'port', seat, city: 'basra', told: [], offers: 0 }
+  server.db.prepare('UPDATE games SET state = ? WHERE id = ?').run(JSON.stringify(state), id)
+  now += 119_000
+  server.games.act(id, seat, 1, { type: 'deposit', amount: 1 })
+  server.games.playTimeouts()
+  assert.equal(stateOf(server, id).phase.seat, seat)
+  now += 1_000
+  server.games.playTimeouts()
+  assert.equal(stateOf(server, id).phase.seat, 1 - seat)
+  await clients[0]!.until(() => clients[0]!.messages.some((m) => m.type === 'view' && m.events.some((e) => e.type === 'timedOut' && e.seat === seat)))
+  assert.equal((await admin('GET', `/games/${id}`)).body.deadline, now + 120_000)
+
+  for (const c of clients) c.close()
+  await clients[0]!.until(() => !server.games.detail(id).seats.some((s) => s.connected))
+  now += 10_000_000
+  server.games.playTimeouts()
+  assert.equal(stateOf(server, id).phase.seat, 1 - seat, 'niemand verbunden, also wartet die Partie')
+  const back = new Client(server.app, seats[seat]!)
+  assert.equal((await back.first('view')).deadline, now + 120_000)
+})
+
+test('vollständige Partie über das Netz mit Serverneustart, keine Nachricht verrät fremde Karten', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sindbad-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const path = join(dir, 'test.sqlite')
+  let { server, admin, id, seats, clients } = await running(t, 3, { path })
+  await admin('POST', `/games/${id}/start`)
+  // Fast am Ziel, damit die Partie nicht Hunderte Züge dauert
+  const rich = stateOf(server, id)
+  for (const p of rich.players) p.vault = 985_000
+  server.db.prepare('UPDATE games SET state = ? WHERE id = ?').run(JSON.stringify(rich), id)
+  for (const c of clients) c.close()
+
+  const connect = async () => {
+    clients = seats.map((cookie) => new Client(server.app, cookie))
+    for (const c of clients) await c.first('view')
+  }
+  await connect()
+  let restarted = false
+  for (let step = 0; ; step++) {
+    assert.ok(step < 2000, 'Partie endet nicht')
+    const state = stateOf(server, id)
+    if (state.phase.type === 'over') break
+    if (state.round === 3 && !restarted) {
+      restarted = true
+      const before = JSON.stringify(state)
+      await server.stop()
+      server = await startServer(t, { path })
+      await server.app.listen({ host: '127.0.0.1', port: 0 })
+      assert.equal(JSON.stringify(stateOf(server, id)), before)
+      await connect()
+    }
+    const c = clients[state.phase.seat]!
+    const { version } = server.db.prepare('SELECT version FROM games WHERE id = ?').get(id) as { version: number }
+    const view = await c.until(() => c.view!.version === version && c.view)
+    assert.ok(view.options.length > 0)
+    const sell = view.options.find((o) => o.type === 'sell')
+    c.send({ id: String(step), version, action: sell ? { type: 'sell', goods: sell.max } : autoAction(state) })
+    await c.until(() => c.view!.version > version)
+    if (step % 9 === 8) await new Promise((r) => setTimeout(r, 1000))
+    // Kein Mitspieler erfährt Handkarten, die er nicht offen gesehen hat.
+    const after = stateOf(server, id)
+    for (const other of clients) {
+      const latest = other.view!
+      if (latest.version !== version + 1 || !latest.game) continue
+      assert.deepEqual(latest.game.hand, after.players[latest.you]!.hand)
+      assert.ok(!JSON.stringify(latest.game.players).includes('hand'))
+      assert.ok(latest.options.length === 0 || after.phase.seat === latest.you)
+    }
+  }
+  assert.ok(restarted)
+  await clients[0]!.until(() => clients[0]!.view!.status === 'finished')
+  const detail = server.games.detail(id)
+  assert.ok(detail.winner !== null && detail.code === null)
+})
