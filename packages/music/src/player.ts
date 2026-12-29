@@ -29,6 +29,8 @@ interface Playing {
 const LOOKAHEAD = 0.06
 /** Wer innerhalb dieser Zeit zurückkehrt, hört das Thema dort weiter, wo es aufhörte */
 const RESUME_SECONDS = 180
+/** So lange vor dem ersten Wort beginnt die Musik zurückzutreten */
+const SPEECH_LEAD = 0.25
 /** Einblendung vor dem Taktstrich, damit der erste Schlag voll und ohne Knacken kommt */
 const LEAD_IN = 0.03
 
@@ -46,6 +48,9 @@ export class Music {
   #volume: number
   #master: GainNode
   #duck: GainNode
+  /** Senken für eine Sprechstimme: insgesamt leiser und eine Mulde dort, wo Sprache verständlich wird */
+  #under: GainNode
+  #dip: BiquadFilterNode
   #buffers = new Map<ThemeId, Promise<Record<Stem, AudioBuffer>>>()
   #shots = new Map<string, Promise<AudioBuffer>>()
   #rise: { gain: GainNode; at: number } | undefined
@@ -70,7 +75,12 @@ export class Music {
     this.#master = this.context.createGain()
     this.#duck = this.context.createGain()
     this.#master.gain.value = this.#volume ** 2
-    this.#duck.connect(this.#master).connect(this.context.destination)
+    this.#under = this.context.createGain()
+    this.#dip = this.context.createBiquadFilter()
+    this.#dip.type = 'peaking'
+    this.#dip.frequency.value = 2200
+    this.#dip.Q.value = 0.6
+    this.#duck.connect(this.#under).connect(this.#dip).connect(this.#master).connect(this.context.destination)
     // Browser erlauben Ton erst nach einer Eingabe
     for (const e of ['pointerdown', 'keydown']) globalThis.addEventListener?.(e, this.#unlock, true)
     // Einwürfe müssen ohne Ladezeit kommen
@@ -178,6 +188,42 @@ export class Music {
     this.#duck.gain.cancelScheduledValues(now)
     this.#duck.gain.setTargetAtTime(0.45, now, 0.04)
     this.#duck.gain.setTargetAtTime(1, this.#duckedUntil, 0.5)
+  }
+
+  /**
+   * Spielt eine Sprachaufnahme. Die Musik tritt dafür zurück und kommt danach sanft wieder.
+   * Löst auf, wenn die Aufnahme zu Ende ist oder über `signal` abgebrochen wurde.
+   */
+  say(clip: AudioBuffer, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.resolve()
+    const ctx = this.context
+    const now = ctx.currentTime
+    const start = now + SPEECH_LEAD
+    const gain = ctx.createGain()
+    const source = ctx.createBufferSource()
+    source.buffer = clip
+    source.connect(gain).connect(this.#master)
+    source.start(start)
+    const bed = (level: number, dip: number, at: number, tau: number) => {
+      this.#under.gain.setTargetAtTime(level, at, tau)
+      this.#dip.gain.setTargetAtTime(dip, at, tau)
+    }
+    const clear = (at: number) => { for (const p of [this.#under.gain, this.#dip.gain]) p.cancelScheduledValues(at) }
+    clear(now)
+    bed(0.4, -4, now, 0.12)
+    bed(1, 0, start + clip.duration, 0.7)
+    return new Promise((done) => {
+      const abort = () => {
+        const at = ctx.currentTime
+        gain.gain.setTargetAtTime(0, at, 0.03)
+        source.stop(at + 0.2)
+        clear(at)
+        bed(1, 0, at, 0.3)
+        done()
+      }
+      signal?.addEventListener('abort', abort, { once: true })
+      source.onended = () => { signal?.removeEventListener('abort', abort); gain.disconnect(); done() }
+    })
   }
 
   /** Lässt die Musik ausklingen. */

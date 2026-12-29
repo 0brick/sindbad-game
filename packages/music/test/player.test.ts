@@ -11,7 +11,7 @@ class Param {
   setTargetAtTime(v: number, t: number) { this.events.push(['target', v, t]) }
   cancelScheduledValues(t: number) { this.events = this.events.filter((e) => e[2] < t) }
 }
-class Node { gain = new Param(); connect(n: unknown) { return n } disconnect() {} }
+class Node { gain = new Param(); frequency = new Param(); Q = new Param(); connect(n: unknown) { return n } disconnect() {} }
 class Source extends Node {
   buffer: unknown; loop = false; loopStart = 0; loopEnd = 0; started: [number, number] | undefined; stopped: number | undefined
   onended: (() => void) | undefined
@@ -25,7 +25,9 @@ class Context {
   /** Nur die Spuren der Themen, ohne Einwürfe und Anläufe */
   get sources() { return this.all.filter((s) => s.loop) }
   get shots() { return this.all.filter((s) => !s.loop) }
-  createGain() { return new Node() }
+  gains: Node[] = []
+  createGain() { const n = new Node(); this.gains.push(n); return n }
+  createBiquadFilter() { return new Node() }
   createBufferSource() { const s = new Source(); this.all.push(s); return s }
   async decodeAudioData() {
     return { sampleRate: 1000, duration: 4, numberOfChannels: 1, getChannelData: () => new Float32Array(61000) }
@@ -168,4 +170,33 @@ test('Anlauf entfällt, wenn er erst nach dem Taktstrich geladen ist', async () 
   globalThis.fetch = good
   assert.equal(ctx.sources.length, 8)
   assert.equal(ctx.shots.length, 0)
+})
+
+const clip = { duration: 6 } as AudioBuffer
+
+test('Unter der Stimme tritt die Musik zurück und kommt nach dem letzten Wort wieder', async () => {
+  const { ctx, music } = make()
+  ctx.currentTime = 10
+  const done = music.say(clip)
+  const [at] = ctx.shots[0].started!
+  const under = ctx.gains.find((g) => g.gain.events.length === 2)!.gain.events
+  assert.ok(under[0][1] < 1 && under[0][2] < at)
+  assert.equal(under[1][1], 1)
+  near(under[1][2], at + 6)
+  ctx.shots[0].onended!()
+  await done
+})
+
+test('Abgebrochene Stimme verstummt, und die Musik kommt sofort zurück', async () => {
+  const { ctx, music } = make()
+  const run = new AbortController()
+  const done = music.say(clip, run.signal)
+  ctx.currentTime = 2
+  run.abort()
+  await done
+  assert.ok(ctx.shots[0].stopped! < 2.5)
+  const last = ctx.gains.flatMap((g) => g.gain.events).filter((e) => e[1] === 1).at(-1)!
+  near(last[2], 2)
+  await music.say(clip, run.signal)
+  assert.equal(ctx.shots.length, 1)
 })
