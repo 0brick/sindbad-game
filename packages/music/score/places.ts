@@ -13,7 +13,7 @@ function basra(): Piece {
   const pb = `4, 1 6 | 4, 1 6 | 7, 2 4 | 1 3 5 | 4, 1 6 | 1 3 5 | 2 4 6 | 1 3 5`
   const prog = join(pa, pb, pa)
   return {
-    id: 'basra', title: 'Basra', bars: 24, key, space: 'hof',
+    id: 'basra', title: 'Basra', bars: 24, key, prog, space: 'hof',
     stems: {
       base: [
         figure('cithara', prog, 'a*2 c b c*2 b c | a*2 c b c b a b', -25, 0, { pan: -0.35, send: 0.25 }),
@@ -53,7 +53,7 @@ function nhill(): Piece {
   const pb = `3 5 7 | 7, 2 4 | 6, 1 3 | 3 5 7 | 3 5 7 | 7, 2 4 | 4, 6, 1 | 1 3 5`
   const prog = join(pa, pb, pa)
   return {
-    id: 'nhill', title: 'Nhill', bars: 24, key, space: 'hof',
+    id: 'nhill', title: 'Nhill', bars: 24, key, prog, space: 'hof',
     stems: {
       base: [
         play('kalimba', tile("1 _ 4 1' _ 4 2' _ 4 1' _ 5 | 1 _ 3 1' _ 4 2' _ 5 1' _ 4", 24), -26, 0, { pan: 0.3, send: 0.3 }),
@@ -92,7 +92,7 @@ function ayr(): Piece {
   const pb = `4, 6, 1 | 6, 1 3 | 1 5 1' | 4, 6, 1 | 1 5 1' | 6, 1 3 | 1 5 1' | 1 3 5`
   const prog = join(pa, pb, pa)
   return {
-    id: 'ayr', title: 'Ayr', bars: 24, key, space: 'nebel',
+    id: 'ayr', title: 'Ayr', bars: 24, key, prog, space: 'nebel',
     stems: {
       base: [
         figure('harp', prog, "a c a' b' c' b' a' c b", -26, 0, { pan: -0.3, send: 0.4 }),
@@ -130,7 +130,7 @@ function souan(): Piece {
   const pb = `1 3 5 | 5, 7, 2 | 4, 6, 1 | 5, 7, 2 | 1 3 5 | 1 3 5 | 4, 6, 1 | 5, 7, 2`
   const prog = join(pa, pb, pa)
   return {
-    id: 'souan', title: 'Souan', bars: 24, key, space: 'hof',
+    id: 'souan', title: 'Souan', bars: 24, key, prog, space: 'hof',
     stems: {
       base: [
         figure('harp', prog, "a c a' c b' a' c b' c b", -27, -12, { pan: 0.35, send: 0.35 }),
@@ -172,7 +172,7 @@ function bur(): Piece {
   const pb = `5, 7, 2 | 5, 7, 2 | 1 3 5 | 1 3 5 | 5, 7, 2 | 6, 1 3 | 5, 7, 2 | 5, 7, 2`
   const prog = join(pa, pb, pa)
   return {
-    id: 'bur', title: 'Bur', bars: 24, key, space: 'basar',
+    id: 'bur', title: 'Bur', bars: 24, key, prog, space: 'basar',
     stems: {
       base: [
         figure('violinPizz', prog, "_ b+c _ b+c _ b+c _ _ b+c _ b+c _ b+c _", -27, 0, { pan: 0.35, send: 0.2 }),
@@ -250,7 +250,7 @@ function piratesCave(): Piece {
   const prog = join(`1 3 5 | 5, #7, 2 | 7, 2 4 | 3 5 7 | 1 3 5 | 4, 6, 1 | 5, #7, 2 | 1 3 5`,
     `3 5 7 | 5, 7, 2 | 7, 2 4 | 1 3 5 | 6, 1 3 | 3 5 7 | 5, #7, 2 | 1 3 5`)
   return {
-    id: 'pirates-cave', title: 'Höhle der Piraten', bars: 16, key, space: 'taverne',
+    id: 'pirates-cave', title: 'Höhle der Piraten', bars: 16, key, prog, space: 'taverne',
     stems: {
       base: [
         figure('bassPizz', prog, 'a*2 _*4 c,*2 _*4', -24, -12, { pan: -0.1, send: 0.15 }),
@@ -289,7 +289,7 @@ function knownSea(): Piece {
   const pb = `1 3 5 | 4, 6, 1 | 1 3 5 | 4, 6, 1 | 1 3 5 | 2 4 6 | 5, 7, 2 | 5, 7, 2`
   const prog = join(pa, pb, pa)
   return {
-    id: 'known-sea', title: 'Bekannte Welt', bars: 24, key, space: 'see',
+    id: 'known-sea', title: 'Bekannte Welt', bars: 24, key, prog, space: 'see',
     stems: {
       base: [
         figure('strumstick', prog, "a*2 c b*2 c a'*2 c b*2 c", -26, -12, { pan: -0.35, send: 0.22 }),
@@ -328,7 +328,7 @@ function unknownSea(): Piece {
   const pb = `1 3 5 | 7, 2 4 | 4, 6, 1 | 7, 2 4 | 4, 6, 1 | 5, 7, 2 | 3, 5, 7, | 5, 7, 2`
   const prog = join(pa, pb, pa)
   return {
-    id: 'unknown-sea', title: 'Unerforschte Welt', bars: 24, key, space: 'nebel',
+    id: 'unknown-sea', title: 'Unerforschte Welt', bars: 24, key, prog, space: 'nebel',
     stems: {
       base: [
         figure('harp', prog, "a c a' b' c' b' a' c", -26, -12, { pan: -0.3, send: 0.45 }),

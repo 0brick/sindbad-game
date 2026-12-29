@@ -13,6 +13,10 @@ export interface Track {
   pan?: number
   /** Hallanteil */
   send?: number
+  /** Eigener Raum statt dem des Stücks */
+  space?: keyof typeof spaces
+  /** Lautstärkeverlauf als Stützstellen [Takt, dB], dazwischen linear */
+  arc?: [bar: number, db: number][]
   /** Klangfarbe: Höhen in dB anheben oder absenken */
   high?: number
 }
@@ -25,6 +29,8 @@ export interface Piece {
   title: string
   bars: number
   key: Key
+  /** Akkordfolge, Grundlage der großen Besetzung in `cinema.ts` */
+  prog?: string
   space: keyof typeof spaces
   stems: Record<StemName, Track[]>
 }
@@ -37,7 +43,7 @@ export interface Sting {
   tracks: Track[]
 }
 
-type Options = Pick<Track, 'pan' | 'send' | 'high'>
+type Options = Pick<Track, 'pan' | 'send' | 'high' | 'space' | 'arc'>
 
 export const join = (...parts: string[]) => parts.map((p) => p.trim()).join('|')
 
@@ -66,7 +72,7 @@ export const band = (key: Key) => {
 export const darbuka = { D: 'doum', d: 'doum', T: 'tak', t: 'tak', K: 'pa', k: 'pa' } as const
 export const frame = { B: 'frameLow', b: 'frameLow', H: 'frameHigh', h: 'frameMuted' } as const
 export const small = {
-  x: 'shaker', z: 'zills', J: 'tambourine', j: 'tambourine', c: 'claps', C: 'castanets', n: 'nepalBells', w: 'bellTree', o: 'ocean', s: 'cymbalSwell',
+  x: 'shaker', z: 'zills', J: 'tambourine', j: 'tambourine', c: 'claps', C: 'castanets', n: 'nepalBells', w: 'bellTree', o: 'ocean',
 } as const
 export const big = { G: 'bigDrum', g: 'bigDrum', Q: 'gong', q: 'gong', r: 'gongScrape' } as const
 

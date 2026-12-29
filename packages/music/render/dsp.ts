@@ -88,6 +88,8 @@ function fft(re: Float64Array, im: Float64Array, inverse: boolean): void {
   if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n }
 }
 
+const spectra = new WeakMap<Stereo, [Float64Array, Float64Array]>()
+
 /**
  * Faltet beide Kanäle auf einmal: links als Realteil, rechts als Imaginärteil.
  * Blockweise (Overlap-Add), das passt in den Prozessor-Cache und ist deutlich schneller.
@@ -97,9 +99,15 @@ function convolve([l, r]: Stereo, ir: Stereo): Stereo {
   let n = 1
   while (n < tail * 2) n <<= 1
   const hop = n - tail, half = n >> 1
-  const hre = new Float64Array(n), him = new Float64Array(n), re = new Float64Array(n), im = new Float64Array(n)
-  hre.set(ir[0]); him.set(ir[1])
-  fft(hre, him, false)
+  const re = new Float64Array(n), im = new Float64Array(n)
+  let spectrum = spectra.get(ir)
+  if (!spectrum) {
+    spectrum = [new Float64Array(n), new Float64Array(n)]
+    spectrum[0].set(ir[0]); spectrum[1].set(ir[1])
+    fft(spectrum[0], spectrum[1], false)
+    spectra.set(ir, spectrum)
+  }
+  const [hre, him] = spectrum
   const out = stereo(l.length + tail)
   for (let at = 0; at < l.length; at += hop) {
     re.fill(0); im.fill(0)
@@ -126,11 +134,13 @@ export interface Space { seconds: number; predelay: number; damping: number; ear
 
 /** Räume: Nachhallzeit, Vorverzögerung, Höhendämpfung (Hz) und Anteil früher Reflexionen */
 export const spaces = {
-  hof: { seconds: 1.5, predelay: 0.012, damping: 4200, early: 0.8 },
-  basar: { seconds: 1.1, predelay: 0.008, damping: 3600, early: 1 },
+  hof: { seconds: 1.9, predelay: 0.012, damping: 4200, early: 0.8 },
+  basar: { seconds: 1.4, predelay: 0.008, damping: 3600, early: 1 },
   see: { seconds: 2.8, predelay: 0.03, damping: 3800, early: 0.3 },
   hoehle: { seconds: 3.6, predelay: 0.04, damping: 2600, early: 0.9 },
-  taverne: { seconds: 0.9, predelay: 0.006, damping: 3000, early: 1.1 },
+  taverne: { seconds: 1.2, predelay: 0.006, damping: 3000, early: 1.1 },
+  // Orchestersaal, verbindet alle großen Schichten zu einem Klangkörper
+  saal: { seconds: 2.6, predelay: 0.028, damping: 4600, early: 0.5 },
   nebel: { seconds: 4.2, predelay: 0.05, damping: 3200, early: 0.3 },
 } as const satisfies Record<string, Space>
 
@@ -229,4 +239,32 @@ export function limit(x: Stereo, ceiling: number): void {
     const f = Math.min(sum / look, need[i])
     x[0][i] *= f; x[1][i] *= f
   }
+}
+
+/**
+ * Summenbearbeitung je Spur: Bässe in die Mitte, Höhen in die Breite, sanfte Verdichtung,
+ * etwas Bandsättigung. Alles läuft im Kreis, wenn das Material eine Schleife ist.
+ */
+export function master(x: Stereo, width: number, circular: boolean): void {
+  const n = x[0].length
+  const side = new Float32Array(n)
+  for (let i = 0; i < n; i++) side[i] = (x[0][i] - x[1][i]) / 2
+  filter(side, biquad('hp', 150), circular)
+  for (let i = 0; i < n; i++) { const m = (x[0][i] + x[1][i]) / 2; x[0][i] = m + side[i] * width; x[1][i] = m - side[i] * width }
+
+  const threshold = 10 ** ((loudness(x) - 1) / 10)
+  const attack = 1 - Math.exp(-1 / (0.03 * RATE)), release = 1 - Math.exp(-1 / (0.25 * RATE))
+  let level = threshold
+  const step = (i: number) => {
+    const e = (x[0][i] * x[0][i] + x[1][i] * x[1][i]) / 2
+    level += (e - level) * (e > level ? attack : release)
+    return level > threshold ? (threshold / level) ** 0.25 : 1 // Verhältnis 2:1
+  }
+  if (circular) for (let i = Math.max(0, n - 2 * RATE); i < n; i++) step(i)
+  const gain = new Float32Array(n)
+  for (let i = 0; i < n; i++) gain[i] = step(i)
+  for (const c of x) for (let i = 0; i < n; i++) c[i] *= gain[i]
+
+  const drive = 0.9 / Math.max(peak(x), 1e-6)
+  for (const c of x) for (let i = 0; i < n; i++) c[i] = Math.tanh(c[i] * drive) / drive
 }

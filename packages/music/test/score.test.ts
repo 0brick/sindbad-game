@@ -3,8 +3,9 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { instruments } from '../render/instruments.ts'
+import { isSynth } from '../render/synth.ts'
 import { BAR_SECONDS, beats, chords, melody, pad, scales } from '../render/notation.ts'
-import { pieces, stingers } from '../score/index.ts'
+import { pieces, risers, stingers } from '../score/index.ts'
 import * as manifest from '../src/manifest.ts'
 
 const key = { tonic: 62, scale: scales.hijaz, units: 4 }
@@ -40,10 +41,10 @@ test('Jedes Stück füllt seine Takte und bleibt darin', () => {
     for (const [stem, tracks] of Object.entries(p.stems)) {
       assert.ok(tracks.length > 0, `${p.id}/${stem} ist leer`)
       for (const t of tracks) {
-        const end = Math.max(...(t.notes ?? []).map((n) => n.at + n.dur), ...(t.hits ?? []).map((h) => h.at))
+        const end = Math.max(...(t.notes ?? []).map((n) => n.at + n.dur), ...(t.hits ?? []).map((h) => h.at)) // Anläufe zielen auf den Schleifenanfang
         assert.ok(end <= p.bars + 1e-6, `${p.id}/${stem}/${t.inst ?? 'Schlagwerk'} endet bei Takt ${end}`)
         assert.ok(end > 0, `${p.id}/${stem} hat eine stumme Spur`)
-        for (const id of t.kit ? (t.hits ?? []).map((h) => t.kit![h.char]) : [t.inst!]) assert.ok(id in instruments, `${p.id}/${stem}: Instrument ${id}`)
+        for (const id of t.kit ? (t.hits ?? []).map((h) => t.kit![h.char]) : [t.inst!]) assert.ok(id in instruments || isSynth(id), `${p.id}/${stem}: Instrument ${id}`)
       }
     }
   }
@@ -61,7 +62,8 @@ test('Manifest passt zu Partitur und Dateien', () => {
   assert.equal(manifest.barSeconds, BAR_SECONDS)
   assert.deepEqual(Object.keys(manifest.themes), pieces.map((p) => p.id))
   assert.deepEqual(Object.keys(manifest.stings), stingers.map((s) => s.id))
+  assert.deepEqual([...manifest.rises], risers.map((s) => s.id))
   for (const p of pieces) assert.equal(manifest.themes[p.id as keyof typeof manifest.themes].seconds, p.bars * BAR_SECONDS)
-  const files = [...pieces.flatMap((p) => manifest.stems.map((s) => `${p.id}.${s}`)), ...stingers.map((s) => `sting.${s.id}`)]
+  const files = [...pieces.flatMap((p) => manifest.stems.map((s) => `${p.id}.${s}`)), ...stingers.map((s) => `sting.${s.id}`), ...risers.map((s) => `rise.${s.id}`)]
   for (const f of files) assert.ok(existsSync(join(import.meta.dirname, '..', 'assets', f + '.webm')), f)
 })

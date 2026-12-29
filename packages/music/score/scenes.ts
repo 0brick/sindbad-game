@@ -1,5 +1,5 @@
 import { scales } from '../render/notation.ts'
-import { band, big, darbuka, drum, frame, join, small, tile, type Piece, type Sting } from './piece.ts'
+import { band, big, darbuka, drum, frame, join, small, tile, type Piece } from './piece.ts'
 
 /**
  * Titel: das Sindbad-Motiv. Quintsprung nach oben, kurz über das Ziel hinaus, dann zurück.
@@ -14,7 +14,7 @@ function title(): Piece {
   const pb = `1 3 5 | 3 5 7 | 6, 1 3 | 4, 6, 1 | 4, 6, 1 | 3 5 7 | 5, #7, 2 | 5, #7, 2`
   const prog = join(pa, pb, pa)
   return {
-    id: 'title', title: 'Sindbad', bars: 24, key, space: 'see',
+    id: 'title', title: 'Sindbad', bars: 24, key, prog, space: 'see',
     stems: {
       base: [
         figure('harp', prog, "a c a' b' a' c", -26, -12, { pan: 0.3, send: 0.38 }),
@@ -89,7 +89,7 @@ function gamble(): Piece {
   const prog = join(`1 3 5 | 7, 2 4 | 1 3 5 | 1 3 5 | 1 3 5 | 4, 6, 1 | 7, 2 4 | 1 3 5`,
     `4, 6, 1 | 1 3 5 | 4, 6, 1 | 1 3 5 | 4, 6, 1 | 1 3 5 | 7, 2 4 | 1 3 5`)
   return {
-    id: 'gamble', title: 'Glücksspiel', bars: 16, key, space: 'basar',
+    id: 'gamble', title: 'Glücksspiel', bars: 16, key, prog, space: 'basar',
     stems: {
       base: [
         figure('bassPizz', prog, 'a _ _*2 c, _ _*2 | a _ _*2 c, _ a _', -24, -12, { send: 0.12 }),
@@ -125,10 +125,10 @@ function victory(): Piece {
              1*2 1 5*3 6*2 5 5*3 | 4*2 5 6*2 7 1'*6 | 6*2 5 4*2 3 2*2 3 7,*3 | 1*9 _*3`
   const b = `3'*3 2'*2 1' 7*3 5*3 | 6*2 7 1'*2 6 5*6 | 4*2 5 6*2 4 3*2 4 5*3 | 2*2 3 4*2 3 2*6 |
              3'*3 2'*2 1' 7*3 5*3 | 6*2 7 1'*2 2' 3'*6 | 2'*2 1' 7*2 6 5*2 4 2*3 | 1*6 5*3 5*3`
-  const prog = join(`1 3 5 | 4, 6, 1 | 6, 1 3 | 5, 7, 2 | 1 3 5 | 4, 6, 1 | 5, 7, 2 | 1 3 5`,
-    `5, 7, 2 | 4, 6, 1 | 4, 6, 1 | 5, 7, 2 | 5, 7, 2 | 4, 6, 1 | 5, 7, 2 | 1 3 5`)
+  const prog = join(`1 3 5 | 1 3 5 | 6, 1 3 | 5, 7, 2 | 1 3 5 | 4, 6, 1 | 5, 7, 2 | 1 3 5`,
+    `5, 7, 2 | 4, 6, 1 | 4, 6, 1 | 5, 7, 2 | 5, 7, 2 | 1 3 5 | 5, 7, 2 | 1 3 5`)
   return {
-    id: 'victory', title: 'Sieg in Basra', bars: 16, key, space: 'hof',
+    id: 'victory', title: 'Sieg in Basra', bars: 16, key, prog, space: 'hof',
     stems: {
       base: [
         figure('cithara', prog, "a*2 c b*2 c a'*2 c b*2 c", -26, 0, { pan: -0.35, send: 0.25 }),
@@ -158,55 +158,3 @@ function victory(): Piece {
 }
 
 export const scenes = [title, peril, gamble, victory]
-
-/** Kurze Einwürfe, die über jedes laufende Thema passen: alle kreisen um D und A. */
-export function stings(): Sting[] {
-  const minor = { tonic: 62, scale: scales.moll, units: 12 }
-  const major = { tonic: 62, scale: scales.dur, units: 12 }
-  const m = band(minor), M = band(major), h = band({ ...minor, scale: scales.hijaz })
-  return [
-    { id: 'danger', title: 'Gefahr', bars: 2, space: 'hoehle', tracks: [
-      drum(big, 'G.g...G..... | ............', 1, -20, { send: 0.3 }),
-      m.play('celloTrem', '1+b2*12 | 1+b2*3 _*9', -23, -12, { pan: 0.2, send: 0.4 }),
-      m.play('celloSpic', '1! 1 1 1! 1 1 b2! 1 1 1! _*2', -21, -24, { pan: -0.2, send: 0.3 }),
-      m.play('horn', '_*3 5*3 b6*6 | 5*4 _*8', -24, -12, { pan: 0.3, send: 0.45 }),
-    ] },
-    { id: 'escaped', title: 'Entkommen', bars: 2, space: 'see', tracks: [
-      M.play('recorder', '_*2 5 6*2 5 3*2 2 1*3 | 1*6 _*6', -21, 12, { send: 0.4 }),
-      M.play('harp', "5' 3' 1' 5 3 1 5, 3 5 1' _*2 | 1+5+3'*6 _*6", -21, 0, { pan: 0.25, send: 0.4 }),
-    ] },
-    { id: 'trophy', title: 'Ungeheuer besiegt', bars: 3, space: 'hof', tracks: [
-      M.play('erhu', "1 1 1 5*3 6 6 5 5*3 | 1'*12 | _*12", -20, 0, { pan: 0.12, send: 0.35 }),
-      M.play('horn', "1 1 1 5*3 6 6 5 5*3 | 1+5+1'*12 | _*12", -20, -12, { pan: -0.2, send: 0.4 }),
-      M.play('qanun', "_*12 | 1' 3' 5' 1'' 5' 3' 1'*6 | _*12", -24, 0, { pan: -0.35, send: 0.4 }),
-      drum({ ...big, ...frame }, 'B.BG..B.BG.. | G...........', 2, -22, { send: 0.3 }),
-      drum(small, '............ | z...........', 2, -34, { send: 0.4 }),
-    ] },
-    { id: 'treasure', title: 'Schatz', bars: 2, space: 'hof', tracks: [
-      h.play('qanun', "1 3 5 1' 3' 5' 1''*6 | _*12", -20, 12, { pan: -0.2, send: 0.4 }),
-      h.play('glocken', "_*3 1 3 5 1'*6 | _*12", -28, 24, { pan: 0.3, send: 0.45 }),
-      h.play('harp', '1+5*12 | _*12', -24, -12, { send: 0.35 }),
-      drum(small, 'w...........', 1, -32, { pan: 0.3, send: 0.3 }),
-    ] },
-    { id: 'loss', title: 'Verlust', bars: 2, space: 'hof', tracks: [
-      h.play('bassoon', '5*2 4 3*2 2 1*6 | _*12', -20, -12, { pan: -0.1, send: 0.3 }),
-      h.play('celloPizz', '5*2 4 3*2 2 1*6 | _*12', -22, -12, { pan: 0.15, send: 0.3 }),
-      h.play('erhu', '_*6 2/*3 1*3 | _*12', -26, 0, { pan: 0.25, send: 0.35 }),
-    ] },
-    { id: 'death', title: 'Tod', bars: 4, space: 'nebel', tracks: [
-      drum(big, 'Q...', 1, -23, { send: 0.2 }),
-      m.play('ney', "_*3 1*3 5*6 | 6*2 5 4*2 3 1*6 | _*12 | _*12", -20, 0, { send: 0.5 }),
-      m.play('cellos', '1+5*12 | 6,+3*6 1+5*6 | 1*6 _*6 | _*12', -23, -12, { pan: -0.15, send: 0.45 }),
-      m.play('choir', '1+5*12 | 6,+3*6 1+5*6 | 1*6 _*6 | _*12', -24, -24, { pan: 0.15, send: 0.6 }),
-      m.play('bass', '1*12 | 6,*6 1*6 | 1*6 _*6 | _*12', -26, -24, { send: 0.3 }),
-    ] },
-    { id: 'turn', title: 'Du bist am Zug', bars: 1, space: 'hof', tracks: [
-      m.play('qanun', "1 5 1'*4 _*6", -22, 12, { pan: -0.1, send: 0.35 }),
-      m.play('cithara', "1 5 1'*4 _*6", -24, 0, { pan: 0.2, send: 0.3 }),
-    ] },
-    { id: 'story', title: 'Erzählung', bars: 2, space: 'nebel', tracks: [
-      m.play('ney', "5/*2 4 5*3 7*2 5 4 5*2 | _*12", -20, 0, { send: 0.5 }),
-      m.play('harp', "1 5 1' 3' 5' _ 4 1' 2' _*3 | 1+5+1'*6 _*6", -23, -12, { pan: 0.25, send: 0.45 }),
-    ] },
-  ]
-}

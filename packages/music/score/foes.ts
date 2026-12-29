@@ -50,8 +50,8 @@ function giant(): Piece {
     stems: {
       base: [
         play('bassPizz', tile('1*4 5,*4 | 1*4 2*4', 16), -24, 0, { pan: 0, send: 0.2 }),
-        hold('cellos', tile("1 5 | 1 5 | 1 5 | 2 b6", 16), -29, 0, { pan: -0.2, send: 0.4 }),
-        hold('choir', tile('1 5 | 1 5 | 1 5 | 2 6', 16), -31, 0, { pan: 0.15, send: 0.55 }),
+        hold('cellos', tile('1 5', 16), -29, 0, { pan: -0.2, send: 0.4 }),
+        hold('choir', tile('1 5', 16), -31, 0, { pan: 0.15, send: 0.55 }),
         play('violinPizz', tile('_*2 1+5 _ _*2 1+5 _ | _*2 1+5 _ _*2 2+6 _', 16), -28, 24, { pan: 0.3, send: 0.35, high: 4 }),
       ],
       melody: [
@@ -159,7 +159,7 @@ function pirates(): Piece {
   const prog = join(`1 5 1' | 1 3 5 | 4, 6, 1 | 7, 2 4 | 1 5 1' | 1 3 5 | 4, 6, 1 | 1 5 1'`,
     `1 5 1' | 7, 2 4 | 4, 6, 1 | 7, 2 4 | 1 5 1' | 7, 2 4 | 4, 6, 1 | 1 5 1'`)
   return {
-    id: 'pirates', title: 'Piraten', bars: 16, key, space: 'see',
+    id: 'pirates', title: 'Piraten', bars: 16, key, prog, space: 'see',
     stems: {
       base: [
         figure('strumstick', prog, "a+b b c a+b b c a+b b c a+b c b", -26, -12, { pan: 0.35, send: 0.2 }),
@@ -200,7 +200,7 @@ function duel(): Piece {
                   5 5*.5 6*.5 7 5 4 4*.5 5*.5 6 4 | 3 3*.5 4*.5 5 3 2 3 4 2 | 1' 7 6 5 4 5 6 7 | 1'*2 5*2 1'*2 _*2`
   const prog = `1 5 | 4, 1 | 1 5 | 5, 2 | 1 5 | 4, 1 | 5, 2 | 1 5 | 1 5 | 5, 2 | 1 5 | 5, 2 | 1 5 | 1 5 | 4, 1 | 1 5`
   return {
-    id: 'duel', title: 'Zweikampf', bars: 16, key, space: 'hof',
+    id: 'duel', title: 'Zweikampf', bars: 16, key, prog, space: 'hof',
     stems: {
       base: [
         play('celloPizz', tile('1 _ 1 5, _ 1 5, _ | 1 _ 1 5, _ 1 7, _', 16), -24.5, -24, { pan: 0, send: 0.2 }),

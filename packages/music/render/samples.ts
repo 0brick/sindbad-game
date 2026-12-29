@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { instruments, repos, type Instrument, type InstrumentId } from './instruments.ts'
+import { instruments, repos, type Instrument, type SampleId } from './instruments.ts'
 
 const run = promisify(execFile)
 export const RATE = 48000
@@ -20,6 +20,8 @@ export interface Zone {
   onset: number
   /** Ende des brauchbaren Klangs in Samples */
   end: number
+  /** Lautester Moment in Samples */
+  peak: number
   /** Faktor, der alle Aufnahmen auf gleiche Lautheit bringt */
   gain: number
 }
@@ -109,7 +111,7 @@ async function pcm(file: string): Promise<Float32Array> {
   return new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength >> 2)
 }
 
-export async function loadPcm(id: InstrumentId, zone: Zone): Promise<Float32Array> {
+export async function loadPcm(id: SampleId, zone: Zone): Promise<Float32Array> {
   return pcm(local(instruments[id].repo, zone.file))
 }
 
@@ -133,7 +135,7 @@ function analyse(name: string, x: Float32Array, inst: Instrument, octave: number
   const end = Math.min(n - 8, (last + 1) * hop)
 
   // Lautheit: gehaltene Töne über die Mitte, alles andere über den kräftigsten Moment
-  const span = inst.kind === 'sus' ? env.slice(first + 40, last - 10) : env.slice(first, first + 40)
+  const span = inst.kind === 'sus' ? env.slice(first + 40, last - 10) : inst.peakOnBeat ? env.filter((v) => v > peak * 0.5) : env.slice(first, first + 40)
   const rms = Math.sqrt(span.reduce((a, v) => a + v * v, 0) / Math.max(1, span.length))
   const gain = 0.1 / Math.max(rms, 1e-5)
 
@@ -152,7 +154,7 @@ function analyse(name: string, x: Float32Array, inst: Instrument, octave: number
     if (inst.tuning === 'partial') pitch = strongestPartial(mono, onset + 2400, want)
     if (inst.tuning === 'nominal' && Math.abs(pitch - want) > 0.25) pitch = want
   }
-  return { pitch, onset, end, gain }
+  return { pitch, onset, end, gain, peak: env.indexOf(peak) * hop }
 }
 
 /** Bestimmt aus den Aufnahmen selbst, um wie viele Halbtöne die Benennung verschoben ist. */
@@ -173,7 +175,7 @@ function findOctave(files: { name: string; x: Float32Array }[]): { octave: numbe
   return { octave: best ? Number(best[0]) : 0, votes }
 }
 
-export async function loadIndex(): Promise<Record<InstrumentId, Zone[]>> {
+export async function loadIndex(): Promise<Record<SampleId, Zone[]>> {
   return JSON.parse(await readFile(join(root, 'index.json'), 'utf8'))
 }
 
@@ -208,7 +210,7 @@ async function main() {
   await Promise.all(Array.from({ length: 12 }, async () => { for (let job; (job = queue.pop()); ) await job() }))
 
   for (const [id, list] of Object.entries(wanted)) {
-    const inst: Instrument = instruments[id as InstrumentId]
+    const inst: Instrument = instruments[id as SampleId]
     const loaded: { name: string; x: Float32Array; file: string; layer: number }[] = []
     for (const w of list) loaded.push({ ...w, name: w.file.slice(w.file.lastIndexOf('/') + 1), x: await pcm(local(inst.repo, w.file)) })
     const { octave, votes } = inst.kind === 'hit' ? { octave: 0, votes: {} } : findOctave(loaded)

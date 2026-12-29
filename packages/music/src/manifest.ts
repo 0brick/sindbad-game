@@ -1,7 +1,7 @@
 // Erzeugt von render/render.ts, nicht von Hand ändern.
 
 /** Ändert sich mit dem Inhalt der Audiodateien und verhindert veraltete Browser-Caches. */
-export const version = '05e56c2530'
+export const version = '95e36dcbd2'
 
 /** Jeder Takt jedes Themas dauert gleich lang. */
 export const barSeconds = 2.5
@@ -17,6 +17,9 @@ export const moods = {
   normal: { base: 1, melody: 1, drums: 1, danger: 0 },
   danger: { base: 0.8, melody: 0.35, drums: 1, danger: 1 },
 } as const
+
+/** Anläufe für Themenwechsel, ihr Höhepunkt liegt nach genau einem Takt */
+export const rises = ['calm', 'danger'] as const
 
 export const themes = {
   'title': { title: 'Sindbad', seconds: 60 },

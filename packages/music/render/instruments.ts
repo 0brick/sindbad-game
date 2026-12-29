@@ -3,6 +3,8 @@
  * `samples.ts` lädt genau die hier beschriebenen Dateien.
  */
 
+import type { SynthId } from './synth.ts'
+
 export const repos = {
   vsco: 'sgossner/VSCO-2-CE@52ceb8232052f43e60090dbdccc6eff7d0252ac2',
   vcsl: 'sgossner/VCSL@7f9e4b50cf48d03092cbcb8091c77bc67cd81409',
@@ -13,6 +15,8 @@ export const repos = {
   voice: 'sfzinstruments/legato_vocal_tutorial@fac6461ee4c7f498b23246eced644616fa58d2ec',
   accordion: 'freepats/button-accordion-HN@d70d16456fd99305d1c24c612b205ab38846eb0f',
   bagpipe: 'freepats/bagpipe@496f2f6e82f226d650e270c0f0ad5febbebec249',
+  padChoir: 'freepats/synth-pad-choir@b801f7fc3eee44f575cd480750aea4f6a16a07a9',
+  cello: 'sfzinstruments/karoryfer-bigcat.cello@6fd75fbfc1dbb3109bf26220ba1adea46188a18b',
   guitar: 'freepats/spanish-classical-guitar@6f4eb1b092acc88f5448cea1a0001bd07b971af8',
 } as const
 
@@ -48,6 +52,10 @@ export interface Instrument {
    * nominal: laut Dateiname, wenn die Messung unglaubwürdig weit abweicht
    */
   tuning?: 'partial' | 'nominal'
+  /** Schläge um Halbtöne versetzen, z. B. für eine größere Trommel */
+  transpose?: number
+  /** Legt den lautesten Moment statt des Beginns auf die Zählzeit, für Anläufe */
+  peakOnBeat?: boolean
 }
 
 const strings = { kind: 'sus', release: 0.35, legatoSkip: 0.12 } as const
@@ -83,9 +91,9 @@ export const instruments = {
   bassPizz: { repo: 'vsco', dir: 'Strings/Solo Contrabass/Pizz', layers: [/_v1_/], kind: 'pluck', tuning: 'nominal', release: 0.4 },
 
   // Klangbett
-  violins: { repo: 'vsco', dir: 'Strings/Violin Section/susVib', layers: [/_v1/, /_v2/], ...strings, attack: 0.12 },
-  violas: { repo: 'vsco', dir: 'Strings/Viola Section/susvib', layers: [/_v1/, /_v2/], ...strings, attack: 0.15 },
-  cellos: { repo: 'vsco', dir: 'Strings/Cello Section/susvib', layers: [/_v1/, /_v3/], ...strings, attack: 0.12 },
+  violins: { repo: 'vsco', dir: 'Strings/Violin Section/susVib', layers: [/_v1/, /_v2/], ...strings, attack: 0.12, unison: { voices: 2, cents: 9, spread: 0.35, delay: 0.022 } },
+  violas: { repo: 'vsco', dir: 'Strings/Viola Section/susvib', layers: [/_v1/, /_v2/], ...strings, attack: 0.15, unison: { voices: 2, cents: 9, spread: 0.35, delay: 0.022 } },
+  cellos: { repo: 'vsco', dir: 'Strings/Cello Section/susvib', layers: [/_v1/, /_v3/], ...strings, attack: 0.12, unison: { voices: 2, cents: 9, spread: 0.35, delay: 0.022 } },
   bass: { repo: 'vsco', dir: 'Strings/Solo Contrabass/SusVib', layers: [/_v1/, /_v3/], ...strings, attack: 0.1 },
   violinTrem: { repo: 'vsco', dir: 'Strings/Violin Section/Trem', layers: [/_v1/, /_v2/], ...strings, attack: 0.2 },
   celloTrem: { repo: 'vsco', dir: 'Strings/Cello Section/trem', layers: [/_v1/, /_v2/], ...strings, attack: 0.2 },
@@ -98,7 +106,19 @@ export const instruments = {
   glass: { repo: 'vcsl', dir: 'Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow', layers: [/./], kind: 'sus', attack: 0.5, release: 1.2, legatoSkip: 0.5 },
   choir: { repo: 'voice', dir: 'Samples/vowel_sustain/a', layers: [/./], kind: 'sus', tuning: 'nominal', attack: 0.22, release: 0.5, legatoSkip: 0.15, unison: { voices: 5, cents: 14, spread: 0.8, delay: 0.05 }, lowpass: 2600, highpass: 170 },
 
+  // Große Besetzung
+  celloSolo: { repo: 'cello', dir: 'Samples/sus', layers: [/_mp_d/, /_mf_d/], kind: 'sus', attack: 0.06, release: 0.25, legatoSkip: 0.14, vibrato: { depth: 0.14, rate: 5.2, delay: 0.3 } },
+  horns: { repo: 'vsco', dir: 'Brass/F Horn/sus', layers: [/_v1_/, /_v2_/, /_v3_/], kind: 'sus', attack: 0.09, release: 0.4, legatoSkip: 0.1, unison: { voices: 3, cents: 10, spread: 0.45, delay: 0.025 } },
+  trombones: { repo: 'vsco', dir: 'Brass/Tenor Trombone/sus', layers: [/_v1_/, /_v2_/, /_v3_/], kind: 'sus', attack: 0.06, release: 0.35, legatoSkip: 0.1, unison: { voices: 3, cents: 9, spread: 0.45, delay: 0.02 } },
+  violaSpic: { repo: 'vsco', dir: 'Strings/Viola Section/spic', layers: [/_v1_/, /_v2_/], kind: 'pluck', release: 0.25 },
+  bassSpic: { repo: 'vsco', dir: 'Strings/Solo Contrabass/Spic', layers: [/_v1_/, /_v3_/], kind: 'pluck', release: 0.3 },
+  choirHigh: { repo: 'padChoir', dir: 'samples', layers: [/./], kind: 'sus', attack: 0.5, release: 1, legatoSkip: 0.4, unison: { voices: 2, cents: 8, spread: 0.7, delay: 0.03 }, lowpass: 5000, highpass: 200 },
+
   // Schlagwerk
+  taiko: { repo: 'vsco', dir: 'VSCO 1 Percussion/drums/other/ethnic/giant/mallet', layers: [/_mf_/, /_f+_/], kind: 'hit', transpose: -4, unison: { voices: 3, cents: 60, spread: 0.6, delay: 0.014 } },
+  taikoHand: { repo: 'vsco', dir: 'VSCO 1 Percussion/drums/other/ethnic/giant/hand', layers: [/hit_mp/, /hit_f+_/], kind: 'hit', transpose: -2, unison: { voices: 2, cents: 60, spread: 0.7, delay: 0.012 } },
+  drumRoll: { repo: 'vcsl', dir: 'Membranophones/Struck Membranophones/Bass Drum 2', layers: [/cresc_med/], kind: 'hit', peakOnBeat: true },
+  cymbalRise: { repo: 'vcsl', dir: 'Idiophones/Struck Idiophones/Suspended Cymbal 1', layers: [/cresc_2s/], kind: 'hit', peakOnBeat: true },
   doum: { repo: 'percussion', dir: 'samples/Darbuka', layers: [/^doom/], kind: 'hit' },
   tak: { repo: 'percussion', dir: 'samples/Darbuka', layers: [/^tak/], kind: 'hit' },
   pa: { repo: 'percussion', dir: 'samples/Darbuka', layers: [/^pa/], kind: 'hit' },
@@ -115,8 +135,8 @@ export const instruments = {
   castanets: { repo: 'percussion', dir: 'samples/Castanets', layers: [/./], kind: 'hit' },
   gong: { repo: 'vcsl', dir: 'Idiophones/Struck Idiophones/Gong 1', layers: [/gong_p\b/, /gong_mf\b/], kind: 'hit' },
   gongScrape: { repo: 'vcsl', dir: 'Idiophones/Struck Idiophones/Gong 1', layers: [/scrape/], kind: 'hit' },
-  cymbalSwell: { repo: 'vcsl', dir: 'Idiophones/Struck Idiophones/Suspended Cymbal 1', layers: [/cresc_2s/], kind: 'hit' },
   ocean: { repo: 'vcsl', dir: 'Membranophones/Other Membranophones/Ocean Drum', layers: [/./], kind: 'hit' },
 } as const satisfies Record<string, Instrument>
 
-export type InstrumentId = keyof typeof instruments
+export type SampleId = keyof typeof instruments
+export type InstrumentId = SampleId | SynthId
