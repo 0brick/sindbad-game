@@ -1,0 +1,44 @@
+# Konzept Sindbad
+
+**Ziel:** 2 bis 5 Leute spielen Sindbad nach den Originalregeln im Browser gegeneinander, jeder an seinem Gerät. Eine angemeldete Person erstellt die Partie im Backend, alle anderen kommen mit einem achtstelligen Einladungscode hinein.
+
+| Dokument | Inhalt |
+|---|---|
+| [01-strategie.md](01-strategie.md) | Ziel, Umfang, Leitlinien, Risiken |
+| [02-spielregeln.md](02-spielregeln.md) | Originalregeln, Kartenkatalog, Auslegung der Regellücken |
+| [03-architektur.md](03-architektur.md) | Aufbau, Technik, Regel-Engine, Datenmodell, Betrieb |
+| [04-schnittstellen.md](04-schnittstellen.md) | Abläufe, HTTP-API, WebSocket-Protokoll |
+| [05-sicherheit.md](05-sicherheit.md) | Anmeldung, Einladungscode, Schummelschutz, Datenschutz |
+| [06-umsetzungsplan.md](06-umsetzungsplan.md) | Schritte mit Abnahmekriterien |
+| [original/spielanleitung-de.pdf](original/spielanleitung-de.pdf) | Scan der deutschen Originalanleitung, 16 Seiten |
+
+Grafik, Ton und Atmosphäre sind hier bewusst noch nicht ausgearbeitet. Gesetzt ist: 2D-Pixelgrafik, professionell, passend zum Spiel.
+
+## Begriffe
+
+- **Partie**: eine Spielsession mit eigenem Einladungscode
+- **Anmeldung**: die Login-Sitzung einer Spielleitung im Backend
+- **Spielleitung**: angemeldete Person, die Partien erstellt und verwaltet
+- **Platz**: einer der 2 bis 5 Spielerplätze einer Partie
+
+## Kennzeichnung
+
+- `[ASSUMED]`: Annahme, nicht durch eine Quelle belegt
+- `[[PLATZHALTER: …]]`: fehlende Information, die jemand liefern muss
+
+## Offene Punkte
+
+Die Anleitung beschreibt die Regeln vollständig, verweist für Preise und Wege aber auf den Spielplan. Davon war online nur ungefähr ein Viertel lesbar.
+
+1. `[[PLATZHALTER: Foto des ganzen Spielplans mit lesbaren Wegen und Preisen – wer das Originalspiel besitzt]]`
+2. `[[PLATZHALTER: Fotos aller 60 grünen und 30 gelben Karten – wer das Originalspiel besitzt]]`
+3. `[[PLATZHALTER: Server und Domain für den Betrieb – Projektinhaber]]`
+4. `[[PLATZHALTER: privat unter Freunden oder im Namen einer Organisation betrieben? – Projektinhaber]]` (entscheidet über die DSGVO-Pflichten)
+
+Punkt 1 und 2 blockieren den Start nicht, siehe [Ersatzdaten](02-spielregeln.md#fehlende-daten).
+
+## Quellen
+
+- Originalanleitung (deutsch), Big Bad Wolf S.A., 1990: [spiele4us.de](https://www.spiele4us.de/spiel/sindbad/), Kopie unter `original/`. Seitenangaben „S. x“ meinen die gedruckte Seitenzahl.
+- [BoardGameGeek 1940](https://boardgamegeek.com/boardgame/1940/sindbad): nur die Metadaten waren abrufbar, Fotos und Dateien nicht
+- Rezensionen: [Ken Tidwell, Game Cabinet](http://www.gamecabinet.com/reviews/Sindbad.html), [Steffan O'Sullivan](http://www.panix.com/~sos/bc/sindbad.html), [Escale à jeux](https://escaleajeux.fr/jeu/sindb.0.1), [Költringer, Luding](http://www.luding.org/reviews/bpk/Sindbad.html)
