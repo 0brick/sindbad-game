@@ -30,7 +30,7 @@ const LOOKAHEAD = 0.06
 /** Wer innerhalb dieser Zeit zurückkehrt, hört das Thema dort weiter, wo es aufhörte */
 const RESUME_SECONDS = 180
 /** So lange vor dem ersten Wort beginnt die Musik zurückzutreten */
-const SPEECH_LEAD = 0.25
+const SPEECH_LEAD = 0.45
 /** Einblendung vor dem Taktstrich, damit der erste Schlag voll und ohne Knacken kommt */
 const LEAD_IN = 0.03
 
@@ -210,7 +210,7 @@ export class Music {
     }
     const clear = (at: number) => { for (const p of [this.#under.gain, this.#dip.gain]) p.cancelScheduledValues(at) }
     clear(now)
-    bed(0.4, -4, now, 0.12)
+    bed(0.3, -4, now, 0.12)
     bed(1, 0, start + clip.duration, 0.7)
     return new Promise((done) => {
       const abort = () => {
