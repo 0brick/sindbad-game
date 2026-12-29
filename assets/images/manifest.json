@@ -1,0 +1,2395 @@
+{
+ "karten/gruen/01a": {
+  "text": "Tal der Diamanten",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/01a.svg",
+  "typ": "1a",
+  "ablehnbar": false
+ },
+ "karten/gruen/01b": {
+  "text": "Elefantenfriedhof",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/01b.svg",
+  "typ": "1b",
+  "ablehnbar": false
+ },
+ "karten/gruen/01c": {
+  "text": "Strandgut",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/01c.svg",
+  "typ": "1c",
+  "ablehnbar": false
+ },
+ "karten/gruen/01d": {
+  "text": "Der Rochen vor der Höhle",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/01d.svg",
+  "typ": "1d",
+  "ablehnbar": false
+ },
+ "karten/gruen/01e": {
+  "text": "Das Wrack",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/01e.svg",
+  "typ": "1e",
+  "ablehnbar": false
+ },
+ "karten/gruen/02": {
+  "text": "Der Sturm",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/02.svg",
+  "typ": "2",
+  "ablehnbar": false
+ },
+ "karten/gruen/03": {
+  "text": "Der Falke jagt die Tauben",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/03.svg",
+  "typ": "3",
+  "ablehnbar": false
+ },
+ "karten/gruen/04": {
+  "text": "Schlaf unter der Palme",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/04.svg",
+  "typ": "4",
+  "ablehnbar": false
+ },
+ "karten/gruen/05": {
+  "text": "Der hilfsbereite Wal",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/05.svg",
+  "typ": "5",
+  "ablehnbar": false
+ },
+ "karten/gruen/08": {
+  "text": "Segel voraus",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/08.svg",
+  "typ": "8",
+  "ablehnbar": false
+ },
+ "karten/gruen/09": {
+  "text": "Der Strudel",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/09.svg",
+  "typ": "9",
+  "ablehnbar": false
+ },
+ "karten/gruen/10": {
+  "text": "Fahrt zur Höhle der Diebe",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/10.svg",
+  "typ": "10",
+  "ablehnbar": false
+ },
+ "karten/gruen/11": {
+  "text": "Fahrt zur Höhle der Piraten",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/11.svg",
+  "typ": "11",
+  "ablehnbar": false
+ },
+ "karten/gruen/12": {
+  "text": "Nhill auf den Klippen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/12.svg",
+  "typ": "12",
+  "ablehnbar": false
+ },
+ "karten/gruen/13": {
+  "text": "Souan bei Nacht",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/13.svg",
+  "typ": "13",
+  "ablehnbar": false
+ },
+ "karten/gruen/14a": {
+  "text": "Piraten an Bord",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/14a.svg",
+  "typ": "14a",
+  "ablehnbar": false
+ },
+ "karten/gruen/14b": {
+  "text": "Das Piratenschiff holt auf",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/14b.svg",
+  "typ": "14b",
+  "ablehnbar": false
+ },
+ "karten/gruen/21a": {
+  "text": "Der wütende Elefant",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/21a.svg",
+  "typ": "21a",
+  "ablehnbar": true
+ },
+ "karten/gruen/21b": {
+  "text": "Der Panther",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/21b.svg",
+  "typ": "21b",
+  "ablehnbar": true
+ },
+ "karten/gruen/21c": {
+  "text": "Die Kobra",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/21c.svg",
+  "typ": "21c",
+  "ablehnbar": true
+ },
+ "karten/gruen/21d": {
+  "text": "Das Nest des Vogels Roch",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/21d.svg",
+  "typ": "21d",
+  "ablehnbar": true
+ },
+ "karten/gruen/21e": {
+  "text": "Die Riesenschlange",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/21e.svg",
+  "typ": "21e",
+  "ablehnbar": true
+ },
+ "karten/gruen/21f": {
+  "text": "Der Krake",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/21f.svg",
+  "typ": "21f",
+  "ablehnbar": true
+ },
+ "karten/gruen/21g": {
+  "text": "Die Skorpione",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/21g.svg",
+  "typ": "21g",
+  "ablehnbar": true
+ },
+ "karten/gruen/21h": {
+  "text": "Die Krokodile",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gruen/21h.svg",
+  "typ": "21h",
+  "ablehnbar": true
+ },
+ "karten/rueckseite-gruen": {
+  "text": "Rückseite: unerforschte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/rueckseite-gruen.svg"
+ },
+ "karten/gelb/04": {
+  "text": "Eingeschlafen im Teehaus",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/04.svg",
+  "typ": "4",
+  "ablehnbar": false
+ },
+ "karten/gelb/05": {
+  "text": "Günstiger Wind",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/05.svg",
+  "typ": "5",
+  "ablehnbar": false
+ },
+ "karten/gelb/06": {
+  "text": "Perlen gegen Diamanten",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/06.svg",
+  "typ": "6",
+  "ablehnbar": false
+ },
+ "karten/gelb/07": {
+  "text": "Diamanten gegen Perlen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/07.svg",
+  "typ": "7",
+  "ablehnbar": false
+ },
+ "karten/gelb/15a": {
+  "text": "Verlorene Kamelladung",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/15a.svg",
+  "typ": "15a",
+  "ablehnbar": false
+ },
+ "karten/gelb/15b": {
+  "text": "Der diebische Affe",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/15b.svg",
+  "typ": "15b",
+  "ablehnbar": false
+ },
+ "karten/gelb/15c": {
+  "text": "Der Träger stolpert",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/15c.svg",
+  "typ": "15c",
+  "ablehnbar": false
+ },
+ "karten/gelb/15d": {
+  "text": "Perlen auf der Treppe",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/15d.svg",
+  "typ": "15d",
+  "ablehnbar": false
+ },
+ "karten/gelb/15e": {
+  "text": "Die Katze und der Krug",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/15e.svg",
+  "typ": "15e",
+  "ablehnbar": false
+ },
+ "karten/gelb/15f": {
+  "text": "Der Rabe holt die Diamanten",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/15f.svg",
+  "typ": "15f",
+  "ablehnbar": false
+ },
+ "karten/gelb/16a": {
+  "text": "Diebe im Ruderboot",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/16a.svg",
+  "typ": "16a",
+  "ablehnbar": false
+ },
+ "karten/gelb/16b": {
+  "text": "Griff durchs Fenster",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/16b.svg",
+  "typ": "16b",
+  "ablehnbar": false
+ },
+ "karten/gelb/16c": {
+  "text": "Der Beutelschneider",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/16c.svg",
+  "typ": "16c",
+  "ablehnbar": false
+ },
+ "karten/gelb/16d": {
+  "text": "Über die Mauer",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/16d.svg",
+  "typ": "16d",
+  "ablehnbar": false
+ },
+ "karten/gelb/16e": {
+  "text": "Überfall in der Gasse",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/16e.svg",
+  "typ": "16e",
+  "ablehnbar": false
+ },
+ "karten/gelb/16f": {
+  "text": "Räuber in den Krügen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/16f.svg",
+  "typ": "16f",
+  "ablehnbar": false
+ },
+ "karten/gelb/17": {
+  "text": "Der Fährmann",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/17.svg",
+  "typ": "17",
+  "ablehnbar": true
+ },
+ "karten/gelb/18": {
+  "text": "Der Führer",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/18.svg",
+  "typ": "18",
+  "ablehnbar": true
+ },
+ "karten/gelb/19a": {
+  "text": "Würfelspiel um Perlen und Diamanten",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/19a.svg",
+  "typ": "19a",
+  "ablehnbar": true
+ },
+ "karten/gelb/19b": {
+  "text": "Würfelspiel um Ambra und Elfenbein",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/19b.svg",
+  "typ": "19b",
+  "ablehnbar": true
+ },
+ "karten/gelb/20a": {
+  "text": "Der Händler",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/20a.svg",
+  "typ": "20a",
+  "ablehnbar": true
+ },
+ "karten/gelb/20b": {
+  "text": "Die Perlenhändlerin",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/20b.svg",
+  "typ": "20b",
+  "ablehnbar": true
+ },
+ "karten/gelb/20c": {
+  "text": "Der Hofjuwelier",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/20c.svg",
+  "typ": "20c",
+  "ablehnbar": true
+ },
+ "karten/gelb/20d": {
+  "text": "Der Elfenbeinschnitzer",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/20d.svg",
+  "typ": "20d",
+  "ablehnbar": true
+ },
+ "karten/gelb/20e": {
+  "text": "Der Parfümeur",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/gelb/20e.svg",
+  "typ": "20e",
+  "ablehnbar": true
+ },
+ "karten/rueckseite-gelb": {
+  "text": "Rückseite: bekannte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/rueckseite-gelb.svg"
+ },
+ "karten/ecken/wert-1": {
+  "text": "Kartenwert 1, deckungsgleich über eine grüne Karte legen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/ecken/wert-1.svg"
+ },
+ "karten/ecken/wert-2": {
+  "text": "Kartenwert 2, deckungsgleich über eine grüne Karte legen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/ecken/wert-2.svg"
+ },
+ "karten/ecken/wert-3": {
+  "text": "Kartenwert 3, deckungsgleich über eine grüne Karte legen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/ecken/wert-3.svg"
+ },
+ "karten/ecken/wert-4": {
+  "text": "Kartenwert 4, deckungsgleich über eine grüne Karte legen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/ecken/wert-4.svg"
+ },
+ "karten/ecken/wert-5": {
+  "text": "Kartenwert 5, deckungsgleich über eine grüne Karte legen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/ecken/wert-5.svg"
+ },
+ "karten/ecken/wert-6": {
+  "text": "Kartenwert 6, deckungsgleich über eine grüne Karte legen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/ecken/wert-6.svg"
+ },
+ "karten/ecken/taube": {
+  "text": "Taubensymbol, deckungsgleich über eine grüne Karte legen",
+  "breite": 240,
+  "hoehe": 376,
+  "datei": "karten/ecken/taube.svg"
+ },
+ "zeichen/perle": {
+  "text": "Perlen",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/perle.svg"
+ },
+ "zeichen/diamant": {
+  "text": "Diamanten",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/diamant.svg"
+ },
+ "zeichen/elfenbein": {
+  "text": "Elfenbein",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/elfenbein.svg"
+ },
+ "zeichen/ambra": {
+  "text": "Ambra",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/ambra.svg"
+ },
+ "zeichen/feluke": {
+  "text": "Feluke",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/feluke.svg"
+ },
+ "zeichen/geldbeutel": {
+  "text": "Miskhals",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/geldbeutel.svg"
+ },
+ "zeichen/sanduhr": {
+  "text": "Eine Runde aussetzen",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/sanduhr.svg"
+ },
+ "zeichen/hoehle-diebe": {
+  "text": "Höhle der Diebe",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/hoehle-diebe.svg"
+ },
+ "zeichen/hoehle-piraten": {
+  "text": "Höhle der Piraten",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/hoehle-piraten.svg"
+ },
+ "zeichen/totenkopf": {
+  "text": "Tödliche Gefahr",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/totenkopf.svg"
+ },
+ "zeichen/schicksalswuerfel": {
+  "text": "Diese Zahl besser nicht würfeln",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/schicksalswuerfel.svg"
+ },
+ "zeichen/karten-verboten": {
+  "text": "Alle Karten verlieren",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/karten-verboten.svg"
+ },
+ "zeichen/taube": {
+  "text": "Abenteuer-Symbol",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/taube.svg"
+ },
+ "zeichen/wurfhand": {
+  "text": "Glücksspiel",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/wurfhand.svg"
+ },
+ "zeichen/waage": {
+  "text": "Verkaufen",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/waage.svg"
+ },
+ "zeichen/truhe": {
+  "text": "Waren werden zum verlorenen Schatz",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/truhe.svg"
+ },
+ "zeichen/wellen": {
+  "text": "Sofort noch einmal am Zug",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/wellen.svg"
+ },
+ "zeichen/pfeil": {
+  "text": "Bewegung oder Verlust nach",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/pfeil.svg"
+ },
+ "zeichen/pfeil-zurueck": {
+  "text": "Zurück",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/pfeil-zurueck.svg"
+ },
+ "zeichen/fragezeichen": {
+  "text": "Karte darf abgelehnt werden",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/fragezeichen.svg"
+ },
+ "zeichen/wuerfel-1": {
+  "text": "Mindestens 1 würfeln",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/wuerfel-1.svg"
+ },
+ "zeichen/paerchen-1": {
+  "text": "Pärchen ab 1",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/paerchen-1.svg"
+ },
+ "zeichen/drilling-1": {
+  "text": "Drilling ab 1",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/drilling-1.svg"
+ },
+ "zeichen/wuerfel-2": {
+  "text": "Mindestens 2 würfeln",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/wuerfel-2.svg"
+ },
+ "zeichen/paerchen-2": {
+  "text": "Pärchen ab 2",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/paerchen-2.svg"
+ },
+ "zeichen/drilling-2": {
+  "text": "Drilling ab 2",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/drilling-2.svg"
+ },
+ "zeichen/wuerfel-3": {
+  "text": "Mindestens 3 würfeln",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/wuerfel-3.svg"
+ },
+ "zeichen/paerchen-3": {
+  "text": "Pärchen ab 3",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/paerchen-3.svg"
+ },
+ "zeichen/drilling-3": {
+  "text": "Drilling ab 3",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/drilling-3.svg"
+ },
+ "zeichen/wuerfel-4": {
+  "text": "Mindestens 4 würfeln",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/wuerfel-4.svg"
+ },
+ "zeichen/paerchen-4": {
+  "text": "Pärchen ab 4",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/paerchen-4.svg"
+ },
+ "zeichen/drilling-4": {
+  "text": "Drilling ab 4",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/drilling-4.svg"
+ },
+ "zeichen/wuerfel-5": {
+  "text": "Mindestens 5 würfeln",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/wuerfel-5.svg"
+ },
+ "zeichen/paerchen-5": {
+  "text": "Pärchen ab 5",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/paerchen-5.svg"
+ },
+ "zeichen/drilling-5": {
+  "text": "Drilling ab 5",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/drilling-5.svg"
+ },
+ "zeichen/wuerfel-6": {
+  "text": "Mindestens 6 würfeln",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/wuerfel-6.svg"
+ },
+ "zeichen/paerchen-6": {
+  "text": "Pärchen ab 6",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/paerchen-6.svg"
+ },
+ "zeichen/drilling-6": {
+  "text": "Drilling ab 6",
+  "breite": 64,
+  "hoehe": 56,
+  "datei": "zeichen/drilling-6.svg"
+ },
+ "waren/perle-1": {
+  "text": "Perle, eine Ware",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "waren/perle-1.svg"
+ },
+ "waren/perle-5": {
+  "text": "Perle, Kiste mit fünf Waren",
+  "breite": 72,
+  "hoehe": 64,
+  "datei": "waren/perle-5.svg"
+ },
+ "waren/diamant-1": {
+  "text": "Diamant, eine Ware",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "waren/diamant-1.svg"
+ },
+ "waren/diamant-5": {
+  "text": "Diamant, Kiste mit fünf Waren",
+  "breite": 72,
+  "hoehe": 64,
+  "datei": "waren/diamant-5.svg"
+ },
+ "waren/elfenbein-1": {
+  "text": "Elfenbein, eine Ware",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "waren/elfenbein-1.svg"
+ },
+ "waren/elfenbein-5": {
+  "text": "Elfenbein, Kiste mit fünf Waren",
+  "breite": 72,
+  "hoehe": 64,
+  "datei": "waren/elfenbein-5.svg"
+ },
+ "waren/ambra-1": {
+  "text": "Ambra, eine Ware",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "waren/ambra-1.svg"
+ },
+ "waren/ambra-5": {
+  "text": "Ambra, Kiste mit fünf Waren",
+  "breite": 72,
+  "hoehe": 64,
+  "datei": "waren/ambra-5.svg"
+ },
+ "geld/1000": {
+  "text": "1.000 Miskhals",
+  "breite": 152,
+  "hoehe": 76,
+  "datei": "geld/1000.svg",
+  "wert": 1000
+ },
+ "geld/5000": {
+  "text": "5.000 Miskhals",
+  "breite": 152,
+  "hoehe": 76,
+  "datei": "geld/5000.svg",
+  "wert": 5000
+ },
+ "geld/10000": {
+  "text": "10.000 Miskhals",
+  "breite": 152,
+  "hoehe": 76,
+  "datei": "geld/10000.svg",
+  "wert": 10000
+ },
+ "geld/50000": {
+  "text": "50.000 Miskhals",
+  "breite": 152,
+  "hoehe": 76,
+  "datei": "geld/50000.svg",
+  "wert": 50000
+ },
+ "geld/250000": {
+  "text": "250.000 Miskhals",
+  "breite": 152,
+  "hoehe": 76,
+  "datei": "geld/250000.svg",
+  "wert": 250000
+ },
+ "wuerfel/augen-1": {
+  "text": "Würfelergebnis 1",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "wuerfel/augen-1.svg"
+ },
+ "wuerfel/augen-2": {
+  "text": "Würfelergebnis 2",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "wuerfel/augen-2.svg"
+ },
+ "wuerfel/augen-3": {
+  "text": "Würfelergebnis 3",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "wuerfel/augen-3.svg"
+ },
+ "wuerfel/augen-4": {
+  "text": "Würfelergebnis 4",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "wuerfel/augen-4.svg"
+ },
+ "wuerfel/augen-5": {
+  "text": "Würfelergebnis 5",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "wuerfel/augen-5.svg"
+ },
+ "wuerfel/augen-6": {
+  "text": "Würfelergebnis 6",
+  "breite": 48,
+  "hoehe": 48,
+  "datei": "wuerfel/augen-6.svg"
+ },
+ "wuerfel/wurf": {
+  "text": "Rollender Würfel, danach augen-n zeigen",
+  "breite": 72,
+  "hoehe": 80,
+  "bilder": [
+   "wuerfel/wurf/01.svg",
+   "wuerfel/wurf/02.svg",
+   "wuerfel/wurf/03.svg",
+   "wuerfel/wurf/04.svg",
+   "wuerfel/wurf/05.svg",
+   "wuerfel/wurf/06.svg",
+   "wuerfel/wurf/07.svg",
+   "wuerfel/wurf/08.svg",
+   "wuerfel/wurf/09.svg",
+   "wuerfel/wurf/10.svg",
+   "wuerfel/wurf/11.svg",
+   "wuerfel/wurf/12.svg",
+   "wuerfel/wurf/13.svg",
+   "wuerfel/wurf/14.svg"
+  ],
+  "anker": [
+   36,
+   73
+  ],
+  "fps": 16,
+  "schleife": false
+ },
+ "spielsteine/spinne": {
+  "text": "Große Spinne: Stein auf dem Spielplan und Trophäe",
+  "breite": 56,
+  "hoehe": 56,
+  "datei": "spielsteine/spinne.svg"
+ },
+ "spielsteine/riese": {
+  "text": "Einäugiger Riese: Stein auf dem Spielplan und Trophäe",
+  "breite": 56,
+  "hoehe": 56,
+  "datei": "spielsteine/riese.svg"
+ },
+ "spielsteine/geist": {
+  "text": "Böser Geist der Lampe: Stein auf dem Spielplan und Trophäe",
+  "breite": 56,
+  "hoehe": 56,
+  "datei": "spielsteine/geist.svg"
+ },
+ "spielsteine/seeschlange": {
+  "text": "Riesige Seeschlange: Stein auf dem Spielplan und Trophäe",
+  "breite": 56,
+  "hoehe": 56,
+  "datei": "spielsteine/seeschlange.svg"
+ },
+ "spielsteine/pirat": {
+  "text": "Pirat: Stein auf dem Spielplan und Trophäe",
+  "breite": 56,
+  "hoehe": 56,
+  "datei": "spielsteine/pirat.svg"
+ },
+ "figuren/feluke-rot/fahrt": {
+  "text": "Rote Feluke fährt",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-rot/fahrt/01.svg",
+   "figuren/feluke-rot/fahrt/02.svg",
+   "figuren/feluke-rot/fahrt/03.svg",
+   "figuren/feluke-rot/fahrt/04.svg",
+   "figuren/feluke-rot/fahrt/05.svg",
+   "figuren/feluke-rot/fahrt/06.svg",
+   "figuren/feluke-rot/fahrt/07.svg",
+   "figuren/feluke-rot/fahrt/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": true
+ },
+ "figuren/feluke-rot/ruhe": {
+  "text": "Rote Feluke liegt vor Anker",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-rot/ruhe/01.svg",
+   "figuren/feluke-rot/ruhe/02.svg",
+   "figuren/feluke-rot/ruhe/03.svg",
+   "figuren/feluke-rot/ruhe/04.svg",
+   "figuren/feluke-rot/ruhe/05.svg",
+   "figuren/feluke-rot/ruhe/06.svg",
+   "figuren/feluke-rot/ruhe/07.svg",
+   "figuren/feluke-rot/ruhe/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 5,
+  "schleife": true
+ },
+ "figuren/feluke-rot/untergang": {
+  "text": "Rote Feluke geht unter",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-rot/untergang/01.svg",
+   "figuren/feluke-rot/untergang/02.svg",
+   "figuren/feluke-rot/untergang/03.svg",
+   "figuren/feluke-rot/untergang/04.svg",
+   "figuren/feluke-rot/untergang/05.svg",
+   "figuren/feluke-rot/untergang/06.svg",
+   "figuren/feluke-rot/untergang/07.svg",
+   "figuren/feluke-rot/untergang/08.svg",
+   "figuren/feluke-rot/untergang/09.svg",
+   "figuren/feluke-rot/untergang/10.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": false
+ },
+ "portraets/rot": {
+  "text": "Kapitän der Feluke, Farbe rot",
+  "breite": 96,
+  "hoehe": 96,
+  "datei": "portraets/rot.svg"
+ },
+ "figuren/feluke-blau/fahrt": {
+  "text": "Blaue Feluke fährt",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-blau/fahrt/01.svg",
+   "figuren/feluke-blau/fahrt/02.svg",
+   "figuren/feluke-blau/fahrt/03.svg",
+   "figuren/feluke-blau/fahrt/04.svg",
+   "figuren/feluke-blau/fahrt/05.svg",
+   "figuren/feluke-blau/fahrt/06.svg",
+   "figuren/feluke-blau/fahrt/07.svg",
+   "figuren/feluke-blau/fahrt/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": true
+ },
+ "figuren/feluke-blau/ruhe": {
+  "text": "Blaue Feluke liegt vor Anker",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-blau/ruhe/01.svg",
+   "figuren/feluke-blau/ruhe/02.svg",
+   "figuren/feluke-blau/ruhe/03.svg",
+   "figuren/feluke-blau/ruhe/04.svg",
+   "figuren/feluke-blau/ruhe/05.svg",
+   "figuren/feluke-blau/ruhe/06.svg",
+   "figuren/feluke-blau/ruhe/07.svg",
+   "figuren/feluke-blau/ruhe/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 5,
+  "schleife": true
+ },
+ "figuren/feluke-blau/untergang": {
+  "text": "Blaue Feluke geht unter",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-blau/untergang/01.svg",
+   "figuren/feluke-blau/untergang/02.svg",
+   "figuren/feluke-blau/untergang/03.svg",
+   "figuren/feluke-blau/untergang/04.svg",
+   "figuren/feluke-blau/untergang/05.svg",
+   "figuren/feluke-blau/untergang/06.svg",
+   "figuren/feluke-blau/untergang/07.svg",
+   "figuren/feluke-blau/untergang/08.svg",
+   "figuren/feluke-blau/untergang/09.svg",
+   "figuren/feluke-blau/untergang/10.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": false
+ },
+ "portraets/blau": {
+  "text": "Kapitän der Feluke, Farbe blau",
+  "breite": 96,
+  "hoehe": 96,
+  "datei": "portraets/blau.svg"
+ },
+ "figuren/feluke-gelb/fahrt": {
+  "text": "Gelbe Feluke fährt",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-gelb/fahrt/01.svg",
+   "figuren/feluke-gelb/fahrt/02.svg",
+   "figuren/feluke-gelb/fahrt/03.svg",
+   "figuren/feluke-gelb/fahrt/04.svg",
+   "figuren/feluke-gelb/fahrt/05.svg",
+   "figuren/feluke-gelb/fahrt/06.svg",
+   "figuren/feluke-gelb/fahrt/07.svg",
+   "figuren/feluke-gelb/fahrt/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": true
+ },
+ "figuren/feluke-gelb/ruhe": {
+  "text": "Gelbe Feluke liegt vor Anker",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-gelb/ruhe/01.svg",
+   "figuren/feluke-gelb/ruhe/02.svg",
+   "figuren/feluke-gelb/ruhe/03.svg",
+   "figuren/feluke-gelb/ruhe/04.svg",
+   "figuren/feluke-gelb/ruhe/05.svg",
+   "figuren/feluke-gelb/ruhe/06.svg",
+   "figuren/feluke-gelb/ruhe/07.svg",
+   "figuren/feluke-gelb/ruhe/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 5,
+  "schleife": true
+ },
+ "figuren/feluke-gelb/untergang": {
+  "text": "Gelbe Feluke geht unter",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-gelb/untergang/01.svg",
+   "figuren/feluke-gelb/untergang/02.svg",
+   "figuren/feluke-gelb/untergang/03.svg",
+   "figuren/feluke-gelb/untergang/04.svg",
+   "figuren/feluke-gelb/untergang/05.svg",
+   "figuren/feluke-gelb/untergang/06.svg",
+   "figuren/feluke-gelb/untergang/07.svg",
+   "figuren/feluke-gelb/untergang/08.svg",
+   "figuren/feluke-gelb/untergang/09.svg",
+   "figuren/feluke-gelb/untergang/10.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": false
+ },
+ "portraets/gelb": {
+  "text": "Kapitän der Feluke, Farbe gelb",
+  "breite": 96,
+  "hoehe": 96,
+  "datei": "portraets/gelb.svg"
+ },
+ "figuren/feluke-gruen/fahrt": {
+  "text": "Grüne Feluke fährt",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-gruen/fahrt/01.svg",
+   "figuren/feluke-gruen/fahrt/02.svg",
+   "figuren/feluke-gruen/fahrt/03.svg",
+   "figuren/feluke-gruen/fahrt/04.svg",
+   "figuren/feluke-gruen/fahrt/05.svg",
+   "figuren/feluke-gruen/fahrt/06.svg",
+   "figuren/feluke-gruen/fahrt/07.svg",
+   "figuren/feluke-gruen/fahrt/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": true
+ },
+ "figuren/feluke-gruen/ruhe": {
+  "text": "Grüne Feluke liegt vor Anker",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-gruen/ruhe/01.svg",
+   "figuren/feluke-gruen/ruhe/02.svg",
+   "figuren/feluke-gruen/ruhe/03.svg",
+   "figuren/feluke-gruen/ruhe/04.svg",
+   "figuren/feluke-gruen/ruhe/05.svg",
+   "figuren/feluke-gruen/ruhe/06.svg",
+   "figuren/feluke-gruen/ruhe/07.svg",
+   "figuren/feluke-gruen/ruhe/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 5,
+  "schleife": true
+ },
+ "figuren/feluke-gruen/untergang": {
+  "text": "Grüne Feluke geht unter",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-gruen/untergang/01.svg",
+   "figuren/feluke-gruen/untergang/02.svg",
+   "figuren/feluke-gruen/untergang/03.svg",
+   "figuren/feluke-gruen/untergang/04.svg",
+   "figuren/feluke-gruen/untergang/05.svg",
+   "figuren/feluke-gruen/untergang/06.svg",
+   "figuren/feluke-gruen/untergang/07.svg",
+   "figuren/feluke-gruen/untergang/08.svg",
+   "figuren/feluke-gruen/untergang/09.svg",
+   "figuren/feluke-gruen/untergang/10.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": false
+ },
+ "portraets/gruen": {
+  "text": "Kapitän der Feluke, Farbe gruen",
+  "breite": 96,
+  "hoehe": 96,
+  "datei": "portraets/gruen.svg"
+ },
+ "figuren/feluke-weiss/fahrt": {
+  "text": "Weiße Feluke fährt",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-weiss/fahrt/01.svg",
+   "figuren/feluke-weiss/fahrt/02.svg",
+   "figuren/feluke-weiss/fahrt/03.svg",
+   "figuren/feluke-weiss/fahrt/04.svg",
+   "figuren/feluke-weiss/fahrt/05.svg",
+   "figuren/feluke-weiss/fahrt/06.svg",
+   "figuren/feluke-weiss/fahrt/07.svg",
+   "figuren/feluke-weiss/fahrt/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": true
+ },
+ "figuren/feluke-weiss/ruhe": {
+  "text": "Weiße Feluke liegt vor Anker",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-weiss/ruhe/01.svg",
+   "figuren/feluke-weiss/ruhe/02.svg",
+   "figuren/feluke-weiss/ruhe/03.svg",
+   "figuren/feluke-weiss/ruhe/04.svg",
+   "figuren/feluke-weiss/ruhe/05.svg",
+   "figuren/feluke-weiss/ruhe/06.svg",
+   "figuren/feluke-weiss/ruhe/07.svg",
+   "figuren/feluke-weiss/ruhe/08.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 5,
+  "schleife": true
+ },
+ "figuren/feluke-weiss/untergang": {
+  "text": "Weiße Feluke geht unter",
+  "breite": 112,
+  "hoehe": 104,
+  "bilder": [
+   "figuren/feluke-weiss/untergang/01.svg",
+   "figuren/feluke-weiss/untergang/02.svg",
+   "figuren/feluke-weiss/untergang/03.svg",
+   "figuren/feluke-weiss/untergang/04.svg",
+   "figuren/feluke-weiss/untergang/05.svg",
+   "figuren/feluke-weiss/untergang/06.svg",
+   "figuren/feluke-weiss/untergang/07.svg",
+   "figuren/feluke-weiss/untergang/08.svg",
+   "figuren/feluke-weiss/untergang/09.svg",
+   "figuren/feluke-weiss/untergang/10.svg"
+  ],
+  "anker": [
+   56,
+   91
+  ],
+  "blick": "rechts",
+  "fps": 10,
+  "schleife": false
+ },
+ "portraets/weiss": {
+  "text": "Kapitän der Feluke, Farbe weiss",
+  "breite": 96,
+  "hoehe": 96,
+  "datei": "portraets/weiss.svg"
+ },
+ "figuren/spinne/ruhe": {
+  "text": "Große Spinne: ruhe",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/spinne/ruhe/01.svg",
+   "figuren/spinne/ruhe/02.svg",
+   "figuren/spinne/ruhe/03.svg",
+   "figuren/spinne/ruhe/04.svg",
+   "figuren/spinne/ruhe/05.svg",
+   "figuren/spinne/ruhe/06.svg",
+   "figuren/spinne/ruhe/07.svg",
+   "figuren/spinne/ruhe/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 7,
+  "schleife": true
+ },
+ "figuren/spinne/angriff": {
+  "text": "Große Spinne: angriff",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/spinne/angriff/01.svg",
+   "figuren/spinne/angriff/02.svg",
+   "figuren/spinne/angriff/03.svg",
+   "figuren/spinne/angriff/04.svg",
+   "figuren/spinne/angriff/05.svg",
+   "figuren/spinne/angriff/06.svg",
+   "figuren/spinne/angriff/07.svg",
+   "figuren/spinne/angriff/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 12,
+  "schleife": false
+ },
+ "figuren/spinne/besiegt": {
+  "text": "Große Spinne: besiegt",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/spinne/besiegt/01.svg",
+   "figuren/spinne/besiegt/02.svg",
+   "figuren/spinne/besiegt/03.svg",
+   "figuren/spinne/besiegt/04.svg",
+   "figuren/spinne/besiegt/05.svg",
+   "figuren/spinne/besiegt/06.svg",
+   "figuren/spinne/besiegt/07.svg",
+   "figuren/spinne/besiegt/08.svg",
+   "figuren/spinne/besiegt/09.svg",
+   "figuren/spinne/besiegt/10.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 11,
+  "schleife": false
+ },
+ "figuren/riese/ruhe": {
+  "text": "Einäugiger Riese: ruhe",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/riese/ruhe/01.svg",
+   "figuren/riese/ruhe/02.svg",
+   "figuren/riese/ruhe/03.svg",
+   "figuren/riese/ruhe/04.svg",
+   "figuren/riese/ruhe/05.svg",
+   "figuren/riese/ruhe/06.svg",
+   "figuren/riese/ruhe/07.svg",
+   "figuren/riese/ruhe/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 7,
+  "schleife": true
+ },
+ "figuren/riese/angriff": {
+  "text": "Einäugiger Riese: angriff",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/riese/angriff/01.svg",
+   "figuren/riese/angriff/02.svg",
+   "figuren/riese/angriff/03.svg",
+   "figuren/riese/angriff/04.svg",
+   "figuren/riese/angriff/05.svg",
+   "figuren/riese/angriff/06.svg",
+   "figuren/riese/angriff/07.svg",
+   "figuren/riese/angriff/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 12,
+  "schleife": false
+ },
+ "figuren/riese/besiegt": {
+  "text": "Einäugiger Riese: besiegt",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/riese/besiegt/01.svg",
+   "figuren/riese/besiegt/02.svg",
+   "figuren/riese/besiegt/03.svg",
+   "figuren/riese/besiegt/04.svg",
+   "figuren/riese/besiegt/05.svg",
+   "figuren/riese/besiegt/06.svg",
+   "figuren/riese/besiegt/07.svg",
+   "figuren/riese/besiegt/08.svg",
+   "figuren/riese/besiegt/09.svg",
+   "figuren/riese/besiegt/10.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 11,
+  "schleife": false
+ },
+ "figuren/geist/ruhe": {
+  "text": "Böser Geist der Lampe: ruhe",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/geist/ruhe/01.svg",
+   "figuren/geist/ruhe/02.svg",
+   "figuren/geist/ruhe/03.svg",
+   "figuren/geist/ruhe/04.svg",
+   "figuren/geist/ruhe/05.svg",
+   "figuren/geist/ruhe/06.svg",
+   "figuren/geist/ruhe/07.svg",
+   "figuren/geist/ruhe/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 7,
+  "schleife": true
+ },
+ "figuren/geist/angriff": {
+  "text": "Böser Geist der Lampe: angriff",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/geist/angriff/01.svg",
+   "figuren/geist/angriff/02.svg",
+   "figuren/geist/angriff/03.svg",
+   "figuren/geist/angriff/04.svg",
+   "figuren/geist/angriff/05.svg",
+   "figuren/geist/angriff/06.svg",
+   "figuren/geist/angriff/07.svg",
+   "figuren/geist/angriff/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 12,
+  "schleife": false
+ },
+ "figuren/geist/besiegt": {
+  "text": "Böser Geist der Lampe: besiegt",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/geist/besiegt/01.svg",
+   "figuren/geist/besiegt/02.svg",
+   "figuren/geist/besiegt/03.svg",
+   "figuren/geist/besiegt/04.svg",
+   "figuren/geist/besiegt/05.svg",
+   "figuren/geist/besiegt/06.svg",
+   "figuren/geist/besiegt/07.svg",
+   "figuren/geist/besiegt/08.svg",
+   "figuren/geist/besiegt/09.svg",
+   "figuren/geist/besiegt/10.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 11,
+  "schleife": false
+ },
+ "figuren/seeschlange/ruhe": {
+  "text": "Riesige Seeschlange: ruhe",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/seeschlange/ruhe/01.svg",
+   "figuren/seeschlange/ruhe/02.svg",
+   "figuren/seeschlange/ruhe/03.svg",
+   "figuren/seeschlange/ruhe/04.svg",
+   "figuren/seeschlange/ruhe/05.svg",
+   "figuren/seeschlange/ruhe/06.svg",
+   "figuren/seeschlange/ruhe/07.svg",
+   "figuren/seeschlange/ruhe/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 7,
+  "schleife": true
+ },
+ "figuren/seeschlange/angriff": {
+  "text": "Riesige Seeschlange: angriff",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/seeschlange/angriff/01.svg",
+   "figuren/seeschlange/angriff/02.svg",
+   "figuren/seeschlange/angriff/03.svg",
+   "figuren/seeschlange/angriff/04.svg",
+   "figuren/seeschlange/angriff/05.svg",
+   "figuren/seeschlange/angriff/06.svg",
+   "figuren/seeschlange/angriff/07.svg",
+   "figuren/seeschlange/angriff/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 12,
+  "schleife": false
+ },
+ "figuren/seeschlange/besiegt": {
+  "text": "Riesige Seeschlange: besiegt",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/seeschlange/besiegt/01.svg",
+   "figuren/seeschlange/besiegt/02.svg",
+   "figuren/seeschlange/besiegt/03.svg",
+   "figuren/seeschlange/besiegt/04.svg",
+   "figuren/seeschlange/besiegt/05.svg",
+   "figuren/seeschlange/besiegt/06.svg",
+   "figuren/seeschlange/besiegt/07.svg",
+   "figuren/seeschlange/besiegt/08.svg",
+   "figuren/seeschlange/besiegt/09.svg",
+   "figuren/seeschlange/besiegt/10.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 11,
+  "schleife": false
+ },
+ "figuren/pirat/ruhe": {
+  "text": "Pirat: ruhe",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/pirat/ruhe/01.svg",
+   "figuren/pirat/ruhe/02.svg",
+   "figuren/pirat/ruhe/03.svg",
+   "figuren/pirat/ruhe/04.svg",
+   "figuren/pirat/ruhe/05.svg",
+   "figuren/pirat/ruhe/06.svg",
+   "figuren/pirat/ruhe/07.svg",
+   "figuren/pirat/ruhe/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 7,
+  "schleife": true
+ },
+ "figuren/pirat/angriff": {
+  "text": "Pirat: angriff",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/pirat/angriff/01.svg",
+   "figuren/pirat/angriff/02.svg",
+   "figuren/pirat/angriff/03.svg",
+   "figuren/pirat/angriff/04.svg",
+   "figuren/pirat/angriff/05.svg",
+   "figuren/pirat/angriff/06.svg",
+   "figuren/pirat/angriff/07.svg",
+   "figuren/pirat/angriff/08.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 12,
+  "schleife": false
+ },
+ "figuren/pirat/besiegt": {
+  "text": "Pirat: besiegt",
+  "breite": 272,
+  "hoehe": 208,
+  "bilder": [
+   "figuren/pirat/besiegt/01.svg",
+   "figuren/pirat/besiegt/02.svg",
+   "figuren/pirat/besiegt/03.svg",
+   "figuren/pirat/besiegt/04.svg",
+   "figuren/pirat/besiegt/05.svg",
+   "figuren/pirat/besiegt/06.svg",
+   "figuren/pirat/besiegt/07.svg",
+   "figuren/pirat/besiegt/08.svg",
+   "figuren/pirat/besiegt/09.svg",
+   "figuren/pirat/besiegt/10.svg"
+  ],
+  "anker": [
+   152,
+   192
+  ],
+  "blick": "links",
+  "fps": 11,
+  "schleife": false
+ },
+ "spielplan/wasser": {
+  "text": "Meer, nahtlos kachelbar",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "spielplan/wasser/01.svg",
+   "spielplan/wasser/02.svg",
+   "spielplan/wasser/03.svg",
+   "spielplan/wasser/04.svg",
+   "spielplan/wasser/05.svg",
+   "spielplan/wasser/06.svg",
+   "spielplan/wasser/07.svg",
+   "spielplan/wasser/08.svg"
+  ],
+  "kachel": true,
+  "fps": 5,
+  "schleife": true
+ },
+ "spielplan/insel-gruen-1": {
+  "text": "Grüne Insel (unerforschte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gruen-1.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gruen-2": {
+  "text": "Grüne Insel (unerforschte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gruen-2.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gruen-3": {
+  "text": "Grüne Insel (unerforschte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gruen-3.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gruen-4": {
+  "text": "Grüne Insel (unerforschte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gruen-4.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gruen-5": {
+  "text": "Grüne Insel (unerforschte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gruen-5.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gruen-6": {
+  "text": "Grüne Insel (unerforschte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gruen-6.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gelb-1": {
+  "text": "Gelbe Insel (bekannte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gelb-1.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gelb-2": {
+  "text": "Gelbe Insel (bekannte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gelb-2.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gelb-3": {
+  "text": "Gelbe Insel (bekannte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gelb-3.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-gelb-4": {
+  "text": "Gelbe Insel (bekannte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-gelb-4.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/hafen-klein-1": {
+  "text": "Kleiner gelber Hafen (bekannte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/hafen-klein-1.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/hafen-klein-2": {
+  "text": "Kleiner gelber Hafen (bekannte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/hafen-klein-2.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/hafen-klein-3": {
+  "text": "Kleiner gelber Hafen (bekannte Welt)",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/hafen-klein-3.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-piraten-1": {
+  "text": "Totenkopf-Insel, Schlupfwinkel der Piraten",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-piraten-1.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-piraten-2": {
+  "text": "Totenkopf-Insel, Schlupfwinkel der Piraten",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-piraten-2.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-piraten-3": {
+  "text": "Totenkopf-Insel, Schlupfwinkel der Piraten",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-piraten-3.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-piraten-4": {
+  "text": "Totenkopf-Insel, Schlupfwinkel der Piraten",
+  "breite": 112,
+  "hoehe": 104,
+  "datei": "spielplan/insel-piraten-4.svg",
+  "anker": [
+   56,
+   77
+  ]
+ },
+ "spielplan/insel-spinne": {
+  "text": "Ungeheuer-Insel: Große Spinne",
+  "breite": 136,
+  "hoehe": 116,
+  "datei": "spielplan/insel-spinne.svg",
+  "anker": [
+   68,
+   86
+  ]
+ },
+ "spielplan/insel-riese": {
+  "text": "Ungeheuer-Insel: Einäugiger Riese",
+  "breite": 136,
+  "hoehe": 116,
+  "datei": "spielplan/insel-riese.svg",
+  "anker": [
+   68,
+   86
+  ]
+ },
+ "spielplan/insel-geist": {
+  "text": "Ungeheuer-Insel: Böser Geist der Lampe",
+  "breite": 136,
+  "hoehe": 116,
+  "datei": "spielplan/insel-geist.svg",
+  "anker": [
+   68,
+   86
+  ]
+ },
+ "spielplan/insel-seeschlange": {
+  "text": "Ungeheuer-Insel: Riesige Seeschlange",
+  "breite": 136,
+  "hoehe": 116,
+  "datei": "spielplan/insel-seeschlange.svg",
+  "anker": [
+   68,
+   86
+  ]
+ },
+ "spielplan/stadt-basra": {
+  "text": "Großer Hafen Basra",
+  "breite": 200,
+  "hoehe": 160,
+  "datei": "spielplan/stadt-basra.svg",
+  "anker": [
+   100,
+   118
+  ]
+ },
+ "spielplan/stadt-nhill": {
+  "text": "Großer Hafen Nhill",
+  "breite": 200,
+  "hoehe": 160,
+  "datei": "spielplan/stadt-nhill.svg",
+  "anker": [
+   100,
+   118
+  ]
+ },
+ "spielplan/stadt-ayr": {
+  "text": "Großer Hafen Ayr",
+  "breite": 200,
+  "hoehe": 160,
+  "datei": "spielplan/stadt-ayr.svg",
+  "anker": [
+   100,
+   118
+  ]
+ },
+ "spielplan/stadt-souan": {
+  "text": "Großer Hafen Souan",
+  "breite": 200,
+  "hoehe": 160,
+  "datei": "spielplan/stadt-souan.svg",
+  "anker": [
+   100,
+   118
+  ]
+ },
+ "spielplan/stadt-bur": {
+  "text": "Großer Hafen Bur",
+  "breite": 200,
+  "hoehe": 160,
+  "datei": "spielplan/stadt-bur.svg",
+  "anker": [
+   100,
+   118
+  ]
+ },
+ "spielplan/hoehle-diebe": {
+  "text": "Höhle der Diebe, zupackende Hand",
+  "breite": 176,
+  "hoehe": 136,
+  "datei": "spielplan/hoehle-diebe.svg",
+  "anker": [
+   88,
+   102
+  ]
+ },
+ "spielplan/hoehle-piraten": {
+  "text": "Höhle der Piraten, großer Totenschädel",
+  "breite": 176,
+  "hoehe": 136,
+  "datei": "spielplan/hoehle-piraten.svg",
+  "anker": [
+   88,
+   102
+  ]
+ },
+ "spielplan/seeweg-pfeil-o": {
+  "text": "Seeweg, Fahrtrichtung O",
+  "breite": 28,
+  "hoehe": 28,
+  "datei": "spielplan/seeweg-pfeil-o.svg",
+  "anker": [
+   14,
+   14
+  ]
+ },
+ "spielplan/seeweg-pfeil-so": {
+  "text": "Seeweg, Fahrtrichtung SO",
+  "breite": 28,
+  "hoehe": 28,
+  "datei": "spielplan/seeweg-pfeil-so.svg",
+  "anker": [
+   14,
+   14
+  ]
+ },
+ "spielplan/seeweg-pfeil-s": {
+  "text": "Seeweg, Fahrtrichtung S",
+  "breite": 28,
+  "hoehe": 28,
+  "datei": "spielplan/seeweg-pfeil-s.svg",
+  "anker": [
+   14,
+   14
+  ]
+ },
+ "spielplan/seeweg-pfeil-sw": {
+  "text": "Seeweg, Fahrtrichtung SW",
+  "breite": 28,
+  "hoehe": 28,
+  "datei": "spielplan/seeweg-pfeil-sw.svg",
+  "anker": [
+   14,
+   14
+  ]
+ },
+ "spielplan/seeweg-pfeil-w": {
+  "text": "Seeweg, Fahrtrichtung W",
+  "breite": 28,
+  "hoehe": 28,
+  "datei": "spielplan/seeweg-pfeil-w.svg",
+  "anker": [
+   14,
+   14
+  ]
+ },
+ "spielplan/seeweg-pfeil-nw": {
+  "text": "Seeweg, Fahrtrichtung NW",
+  "breite": 28,
+  "hoehe": 28,
+  "datei": "spielplan/seeweg-pfeil-nw.svg",
+  "anker": [
+   14,
+   14
+  ]
+ },
+ "spielplan/seeweg-pfeil-n": {
+  "text": "Seeweg, Fahrtrichtung N",
+  "breite": 28,
+  "hoehe": 28,
+  "datei": "spielplan/seeweg-pfeil-n.svg",
+  "anker": [
+   14,
+   14
+  ]
+ },
+ "spielplan/seeweg-pfeil-no": {
+  "text": "Seeweg, Fahrtrichtung NO",
+  "breite": 28,
+  "hoehe": 28,
+  "datei": "spielplan/seeweg-pfeil-no.svg",
+  "anker": [
+   14,
+   14
+  ]
+ },
+ "spielplan/seeweg-punkt": {
+  "text": "Seeweg, Wegpunkt zwischen den Feldern",
+  "breite": 16,
+  "hoehe": 16,
+  "datei": "spielplan/seeweg-punkt.svg",
+  "anker": [
+   8,
+   8
+  ]
+ },
+ "spielplan/kompassrose": {
+  "text": "Kompassrose",
+  "breite": 104,
+  "hoehe": 112,
+  "datei": "spielplan/kompassrose.svg",
+  "anker": [
+   52,
+   60
+  ]
+ },
+ "spielplan/feld-waehlbar": {
+  "text": "Ring um ein Feld, das man erreichen kann",
+  "breite": 128,
+  "hoehe": 64,
+  "bilder": [
+   "spielplan/feld-waehlbar/01.svg",
+   "spielplan/feld-waehlbar/02.svg",
+   "spielplan/feld-waehlbar/03.svg",
+   "spielplan/feld-waehlbar/04.svg",
+   "spielplan/feld-waehlbar/05.svg",
+   "spielplan/feld-waehlbar/06.svg",
+   "spielplan/feld-waehlbar/07.svg",
+   "spielplan/feld-waehlbar/08.svg"
+  ],
+  "anker": [
+   64,
+   32
+  ],
+  "fps": 10,
+  "schleife": true
+ },
+ "spielplan/feld-aktiv": {
+  "text": "Ring um das Schiff, das am Zug ist",
+  "breite": 128,
+  "hoehe": 64,
+  "bilder": [
+   "spielplan/feld-aktiv/01.svg",
+   "spielplan/feld-aktiv/02.svg",
+   "spielplan/feld-aktiv/03.svg",
+   "spielplan/feld-aktiv/04.svg",
+   "spielplan/feld-aktiv/05.svg",
+   "spielplan/feld-aktiv/06.svg",
+   "spielplan/feld-aktiv/07.svg",
+   "spielplan/feld-aktiv/08.svg"
+  ],
+  "anker": [
+   64,
+   32
+  ],
+  "fps": 10,
+  "schleife": true
+ },
+ "effekte/gischt": {
+  "text": "Aufspritzendes Wasser: Ankunft an einer Insel, Seeschlange, Untergang",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/gischt/01.svg",
+   "effekte/gischt/02.svg",
+   "effekte/gischt/03.svg",
+   "effekte/gischt/04.svg",
+   "effekte/gischt/05.svg",
+   "effekte/gischt/06.svg",
+   "effekte/gischt/07.svg",
+   "effekte/gischt/08.svg"
+  ],
+  "fps": 12,
+  "schleife": false
+ },
+ "effekte/treffer": {
+  "text": "Schlag im Kampf gegen Ungeheuer oder Piraten",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/treffer/01.svg",
+   "effekte/treffer/02.svg",
+   "effekte/treffer/03.svg",
+   "effekte/treffer/04.svg",
+   "effekte/treffer/05.svg",
+   "effekte/treffer/06.svg",
+   "effekte/treffer/07.svg",
+   "effekte/treffer/08.svg"
+  ],
+  "fps": 14,
+  "schleife": false
+ },
+ "effekte/goldregen": {
+  "text": "Miskhals erhalten: Karte 1e, 12, 13, Verkauf, Trophäe eintauschen",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/goldregen/01.svg",
+   "effekte/goldregen/02.svg",
+   "effekte/goldregen/03.svg",
+   "effekte/goldregen/04.svg",
+   "effekte/goldregen/05.svg",
+   "effekte/goldregen/06.svg",
+   "effekte/goldregen/07.svg",
+   "effekte/goldregen/08.svg",
+   "effekte/goldregen/09.svg",
+   "effekte/goldregen/10.svg",
+   "effekte/goldregen/11.svg",
+   "effekte/goldregen/12.svg"
+  ],
+  "fps": 12,
+  "schleife": false
+ },
+ "effekte/tod": {
+  "text": "Tod des Abenteurers (Wurf 1 bei Karte 21 oder gegen ein Ungeheuer)",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/tod/01.svg",
+   "effekte/tod/02.svg",
+   "effekte/tod/03.svg",
+   "effekte/tod/04.svg",
+   "effekte/tod/05.svg",
+   "effekte/tod/06.svg",
+   "effekte/tod/07.svg",
+   "effekte/tod/08.svg"
+  ],
+  "fps": 10,
+  "schleife": false
+ },
+ "effekte/blitz": {
+  "text": "Unglück: Karte 2 und andere Verluste",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/blitz/01.svg",
+   "effekte/blitz/02.svg",
+   "effekte/blitz/03.svg",
+   "effekte/blitz/04.svg",
+   "effekte/blitz/05.svg",
+   "effekte/blitz/06.svg",
+   "effekte/blitz/07.svg",
+   "effekte/blitz/08.svg"
+  ],
+  "fps": 12,
+  "schleife": false
+ },
+ "effekte/rauch": {
+  "text": "Etwas verschwindet: besiegte Figur, abgelegte Karten",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/rauch/01.svg",
+   "effekte/rauch/02.svg",
+   "effekte/rauch/03.svg",
+   "effekte/rauch/04.svg",
+   "effekte/rauch/05.svg",
+   "effekte/rauch/06.svg",
+   "effekte/rauch/07.svg",
+   "effekte/rauch/08.svg"
+  ],
+  "fps": 12,
+  "schleife": false
+ },
+ "effekte/taube": {
+  "text": "Erzählung: Taubenkarte in Nhill, Ayr oder Souan vorzeigen",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/taube/01.svg",
+   "effekte/taube/02.svg",
+   "effekte/taube/03.svg",
+   "effekte/taube/04.svg",
+   "effekte/taube/05.svg",
+   "effekte/taube/06.svg",
+   "effekte/taube/07.svg",
+   "effekte/taube/08.svg"
+  ],
+  "fps": 10,
+  "schleife": true
+ },
+ "effekte/sanduhr": {
+  "text": "Karte 4: eine Runde aussetzen; auch als Warteanzeige",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/sanduhr/01.svg",
+   "effekte/sanduhr/02.svg",
+   "effekte/sanduhr/03.svg",
+   "effekte/sanduhr/04.svg",
+   "effekte/sanduhr/05.svg",
+   "effekte/sanduhr/06.svg",
+   "effekte/sanduhr/07.svg",
+   "effekte/sanduhr/08.svg",
+   "effekte/sanduhr/09.svg",
+   "effekte/sanduhr/10.svg",
+   "effekte/sanduhr/11.svg",
+   "effekte/sanduhr/12.svg"
+  ],
+  "fps": 6,
+  "schleife": true
+ },
+ "effekte/wind": {
+  "text": "Karte 5: sofort noch einmal am Zug",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/wind/01.svg",
+   "effekte/wind/02.svg",
+   "effekte/wind/03.svg",
+   "effekte/wind/04.svg",
+   "effekte/wind/05.svg",
+   "effekte/wind/06.svg",
+   "effekte/wind/07.svg",
+   "effekte/wind/08.svg"
+  ],
+  "fps": 10,
+  "schleife": true
+ },
+ "effekte/duell": {
+  "text": "Zweikampf: Karten werden ausgelegt",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/duell/01.svg",
+   "effekte/duell/02.svg",
+   "effekte/duell/03.svg",
+   "effekte/duell/04.svg",
+   "effekte/duell/05.svg",
+   "effekte/duell/06.svg",
+   "effekte/duell/07.svg",
+   "effekte/duell/08.svg"
+  ],
+  "fps": 12,
+  "schleife": false
+ },
+ "effekte/schatz": {
+  "text": "Verlorenen Schatz oder Höhleninhalt nehmen",
+  "breite": 96,
+  "hoehe": 96,
+  "bilder": [
+   "effekte/schatz/01.svg",
+   "effekte/schatz/02.svg",
+   "effekte/schatz/03.svg",
+   "effekte/schatz/04.svg",
+   "effekte/schatz/05.svg",
+   "effekte/schatz/06.svg",
+   "effekte/schatz/07.svg",
+   "effekte/schatz/08.svg",
+   "effekte/schatz/09.svg",
+   "effekte/schatz/10.svg",
+   "effekte/schatz/11.svg",
+   "effekte/schatz/12.svg"
+  ],
+  "fps": 10,
+  "schleife": false
+ },
+ "szenen/titel": {
+  "text": "Startbildschirm, Code-Eingabe, Wartebereich",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/titel.svg",
+  "musik": "title"
+ },
+ "szenen/basra": {
+  "text": "Hafen Basra: verkaufen, Geld hinterlegen, Trophäen eintauschen",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/basra.svg",
+  "musik": "basra"
+ },
+ "szenen/nhill": {
+  "text": "Hafen Nhill, Ware Elfenbein",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/nhill.svg",
+  "musik": "nhill"
+ },
+ "szenen/ayr": {
+  "text": "Hafen Ayr, Ware Ambra",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/ayr.svg",
+  "musik": "ayr"
+ },
+ "szenen/souan": {
+  "text": "Hafen Souan, Ware Diamanten",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/souan.svg",
+  "musik": "souan"
+ },
+ "szenen/bur": {
+  "text": "Hafen Bur, Elfenbein, Ambra und Diamanten",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/bur.svg",
+  "musik": "bur"
+ },
+ "szenen/hoehle-diebe": {
+  "text": "In der Höhle der Diebe",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/hoehle-diebe.svg",
+  "musik": "thieves-cave"
+ },
+ "szenen/hoehle-piraten": {
+  "text": "In der Höhle der Piraten",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/hoehle-piraten.svg",
+  "musik": "pirates-cave"
+ },
+ "szenen/unerforschte-welt": {
+  "text": "Hintergrund für grüne Karten",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/unerforschte-welt.svg",
+  "musik": "unknown-sea"
+ },
+ "szenen/bekannte-welt": {
+  "text": "Hintergrund für gelbe Karten",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/bekannte-welt.svg",
+  "musik": "known-sea"
+ },
+ "szenen/kampf-spinne": {
+  "text": "Bühne für figuren/spinne",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/kampf-spinne.svg",
+  "musik": "spider"
+ },
+ "szenen/kampf-riese": {
+  "text": "Bühne für figuren/riese",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/kampf-riese.svg",
+  "musik": "giant"
+ },
+ "szenen/kampf-geist": {
+  "text": "Bühne für figuren/geist",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/kampf-geist.svg",
+  "musik": "genie"
+ },
+ "szenen/kampf-seeschlange": {
+  "text": "Bühne für figuren/seeschlange",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/kampf-seeschlange.svg",
+  "musik": "serpent"
+ },
+ "szenen/kampf-pirat": {
+  "text": "Bühne für figuren/pirat",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/kampf-pirat.svg",
+  "musik": "pirates"
+ },
+ "szenen/zweikampf": {
+  "text": "Bühne für den Zweikampf, links rot und rechts blau nur als Segel",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/zweikampf.svg",
+  "musik": "duel"
+ },
+ "szenen/gluecksspiel": {
+  "text": "Karte 19: Würfelspiel",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/gluecksspiel.svg",
+  "musik": "gamble"
+ },
+ "szenen/wagnis": {
+  "text": "Karte 21: Lebensgefahr",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/wagnis.svg",
+  "musik": "peril"
+ },
+ "szenen/sieg": {
+  "text": "Endstand mit Sieger",
+  "breite": 480,
+  "hoehe": 270,
+  "datei": "szenen/sieg.svg",
+  "musik": "victory"
+ },
+ "ui/tafel": {
+  "text": "Pergamenttafel, border-image-slice 24",
+  "breite": 96,
+  "hoehe": 96,
+  "datei": "ui/tafel.svg",
+  "schnitt": 24
+ },
+ "ui/knopf-normal": {
+  "text": "Knopf, Zustand normal, border-image-slice 14 18",
+  "breite": 120,
+  "hoehe": 40,
+  "datei": "ui/knopf-normal.svg",
+  "schnitt": [
+   14,
+   18
+  ]
+ },
+ "ui/knopf-aktiv": {
+  "text": "Knopf, Zustand aktiv, border-image-slice 14 18",
+  "breite": 120,
+  "hoehe": 40,
+  "datei": "ui/knopf-aktiv.svg",
+  "schnitt": [
+   14,
+   18
+  ]
+ },
+ "ui/knopf-gedrueckt": {
+  "text": "Knopf, Zustand gedrueckt, border-image-slice 14 18",
+  "breite": 120,
+  "hoehe": 40,
+  "datei": "ui/knopf-gedrueckt.svg",
+  "schnitt": [
+   14,
+   18
+  ]
+ },
+ "ui/knopf-gesperrt": {
+  "text": "Knopf, Zustand gesperrt, border-image-slice 14 18",
+  "breite": 120,
+  "hoehe": 40,
+  "datei": "ui/knopf-gesperrt.svg",
+  "schnitt": [
+   14,
+   18
+  ]
+ },
+ "ui/logo": {
+  "text": "Schriftzug SINDBAD",
+  "breite": 420,
+  "hoehe": 120,
+  "datei": "ui/logo.svg"
+ }
+}
