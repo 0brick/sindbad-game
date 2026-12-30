@@ -20,6 +20,9 @@ class DiceController extends ChangeNotifier {
   static const _hand = 2.7;
 
   final Scene scene;
+
+  /// Weckt die Ansicht. Solange nichts rollt, kostet die Schale keine Rechenzeit.
+  final view = SceneViewController();
   final Node _die;
   final DirectionalLight _rimLight;
 
@@ -65,9 +68,27 @@ class DiceController extends ChangeNotifier {
   int _nextHit = 0;
   bool _settled = false;
 
+  /// Lage, in der der Würfel zuletzt gezeichnet wurde
+  Object? _posed;
+
   bool get held => _held;
   bool get flying => _throw != null && !_settled;
   bool get settled => _settled;
+
+  /// Liegt alles still? Dann bleibt das letzte Bild einfach stehen.
+  bool get resting {
+    if (_held || flying) return false;
+    if ((_lean - (_settled ? 1 : 0)).abs() > .004) return false;
+    return _settled || (_at.y < .505 && _speed.x.abs() + _speed.z.abs() < .02 && _speed.y.abs() < 1 && _spin.length < .05 && (_turn.y - _rest.y).abs() + (_turn.w - _rest.w).abs() < .002);
+  }
+
+  static final _rest = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), .5);
+
+  @override
+  void notifyListeners() {
+    view.requestFrame();
+    super.notifyListeners();
+  }
 
   void _reset() {
     _throw = null;
@@ -77,7 +98,7 @@ class DiceController extends ChangeNotifier {
     _at = vm.Vector3(0, .5, .2);
     _speed = vm.Vector3.zero();
     _spin = vm.Vector3.zero();
-    _turn = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), .5);
+    _turn = _rest.clone();
   }
 
   /// Legt den Würfel bereit.
@@ -180,7 +201,18 @@ class DiceController extends ChangeNotifier {
         _clock += step;
         _hold(step);
       }
+      if (resting) {
+        // Das unsichtbare Nachfedern endet hier, sonst käme die Ansicht nie zur Ruhe
+        _at.y = .5;
+        _speed.setZero();
+        _spin.setZero();
+        _turn = _rest.clone();
+      }
     }
+    // Jede Zuweisung weckt die Ansicht, auch eine ohne Unterschied
+    final pose = (_at.x, _at.y, _at.z, _turn.x, _turn.y, _turn.z, _turn.w);
+    if (pose == _posed) return;
+    _posed = pose;
     _die
       ..position = _at
       ..rotation = _turn;
@@ -214,8 +246,7 @@ class DiceController extends ChangeNotifier {
         _speed.y *= -.25;
         _at.y = .5;
       }
-      final upright = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), .5);
-      _turn = _towards(_turn, upright, 1 - math.exp(-dt * 9));
+      _turn = _towards(_turn, _rest, 1 - math.exp(-dt * 9));
     }
     _at = _at + _speed * dt;
     _at.y = math.max(.5, _at.y);
@@ -287,7 +318,10 @@ class DiceController extends ChangeNotifier {
     return r > most ? vm.Vector3(p.x / r * most, _hand, p.z / r * most) : p;
   }
 
-  set danger(bool on) => _rimLight.color = on ? vm.Vector3(1, .52, .40) : vm.Vector3(1, .86, .66);
+  set danger(bool on) {
+    _rimLight.color = on ? vm.Vector3(1, .52, .40) : vm.Vector3(1, .86, .66);
+    view.requestFrame();
+  }
 
   /// Gedrechselte Schale: Holzrand, innen Leder mit eingelegtem Stern
   static Geometry _bowl() {
@@ -381,7 +415,20 @@ class DiceView extends StatelessWidget {
             onPointerMove: (e) => dice.drag(dice.handAt(e.localPosition, size)),
             onPointerUp: (_) => up(),
             onPointerCancel: (_) => up(),
-            child: SceneView(dice.scene, cameraBuilder: (_) => dice.camera(size.aspectRatio), onTick: (_, dt) => dice.tick(dt)),
+            // Zwei verschieden große Ansichten je Bild zwingen den Browser, seine Zeichenfläche jedes Mal neu anzulegen.
+            // Deshalb zeichnet die Schale nur in Bewegung, und ihr Bild bleibt auch stehen, wenn sich daneben etwas ändert.
+            child: RepaintBoundary(
+              child: SceneView(
+                dice.scene,
+                controller: dice.view,
+                renderMode: SceneRenderMode.onDemand,
+                cameraBuilder: (_) => dice.camera(size.aspectRatio),
+                onTick: (_, dt) {
+                  dice.tick(dt);
+                  if (!dice.resting) dice.view.requestFrame(settleFrames: 2);
+                },
+              ),
+            ),
           ),
         ),
       );
