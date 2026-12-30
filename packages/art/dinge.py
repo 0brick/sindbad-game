@@ -1,585 +1,332 @@
-"""Spielmaterial, Spielplanteile, Wirkungen, Kapitänsporträts und Bedienelemente."""
-from pinsel import *
-from requisiten import *
-import zeichen as z
-import motive as m
-from motive import truhe, blitz, schaedel, piratenschiff
-from figuren import S, HUEB
+"""Spielmaterial: Waren, Geld, Würfel, Schiffe, Ungeheuer, Porträts und Wirkungen."""
+from modell import *
+from bausatz import *
+from bausatz import _heller
+from motive import spielwuerfel, TAG, ABEND, GOLDEN
+from plan import Teil, FAENGER
+from pinsel import Bild, kreis, eckig, rechteck, INK
+import wesen as w
 
-FARBEN = {'rot': 'rote', 'blau': 'blaue', 'gelb': 'gelbe', 'gruen': 'grüne', 'weiss': 'weiße'}
-CREME = '#f6ead2'
-
-
-# --- Waren: 1er-Stein und 5er-Kiste
-
-WAREN = {'perle': 'P', 'diamant': 'D', 'elfenbein': 'E', 'ambra': 'A'}
+TAU = 6.2832
 
 
-def ware_einzeln(b, art):
-    x, y = b.w / 2, b.h / 2
-    {'P': lambda: perle(b, x, y, 16), 'D': lambda: diamant(b, x, y + 1, 1.95), 'E': lambda: stosszahn(b, x + 1, y + 1, 1.25), 'A': lambda: krug(b, x, y, 1.18)}[art]()
+def Ding(B, H, mass, unten=.2, winkel=18, **o):
+    """Durchsichtige Bühne mit Bodenschatten für einzelne Gegenstände; mass = Pixel je Einheit."""
+    y = H * (.5 - unten) / mass; a = math.radians(winkel)
+    s = Szene(B, H, **{**dict(fein=4, ort=(0, y + 9 * math.sin(a), 9 * math.cos(a)), ziel=(0, y, 0), ortho=H / 2 / mass, hintergrund=0, auslauf=1 - unten, strich=.66, schraffur=.4, sonne=(-.55, .7, .62)), **o})
+    s.boden((0, 0, 0), '#fff', art=FAENGER | KEIN_SCHATTEN); return s
 
 
-def ware_kiste(b, art):
-    """Offene Kiste mit fünf Waren."""
-    x, y = b.w / 2, b.h - 6
-    b.form(eckig([(x - 27, y - 26), (x - 20, y - 36), (x + 20, y - 36), (x + 27, y - 26)]), '#3a2430', tief=0, w=1.2)
-    if art == 'P':
-        for i, (dx, dy) in enumerate(((-12, -34), (1, -36), (14, -34), (-6, -27), (8, -27))):
-            perle(b, x + dx, y + dy, 7)
-    elif art == 'D':
-        for dx, dy, d in ((-13, -36, -10), (0, -40, 0), (13, -36, 10), (-7, -29, -6), (8, -29, 8)):
-            diamant(b, x + dx, y + dy, .95, d)
-    elif art == 'E':
-        for dx, dy, sp in ((-12, -36, 0), (-2, -40, 0), (8, -36, 0), (-6, -31, 1), (6, -31, 1)):
-            stosszahn(b, x + dx, y + dy, .95, -12, bool(sp))
+# ================================================================ Waren
+def ware(art, zahl):
+    if zahl == 1:
+        s = Ding(64, 64, 48, .16)
+        if art == 'perle': perle(s, (0, .42, 0), .42)
+        elif art == 'diamant': brillant(s, (0, .52, 0), .5, (16, 12, 0))
+        elif art == 'elfenbein': stosszahn(s, (.42, .16, .1), (-.32, .0, .2), (-.42, 1.05, -.1), .15)
+        else: krug(s, (0, 0, 0), 1.06, '#a6abc2')
+        return s
+    s = Ding(96, 88, 40, .16, 24); kiste(s, (0, 0, 0), 1.0)
+    for i in range(5):
+        x, z = (-.52, 0, .52, -.27, .27)[i], (.02, -.06, .02, .2, .2)[i]; y = .62 + (.1 if i > 2 else 0)
+        if art == 'perle': perle(s, (x, y + .04, z), .25)
+        elif art == 'diamant': brillant(s, (x, y + .06, z), .24, (18, i * 24, i * 9 - 18))
+        elif art == 'elfenbein': stosszahn(s, (x * .8, .5, z), (x * 1.0 - .12, 1.0, z), (x * 1.3 + .24, 1.55 - .1 * (i % 2), z), .1)
+        else: krug(s, (x, .42, z - .05), .72, ('#a6abc2', '#979db6')[i % 2])
+    return s
+
+
+def kiste(s, p, b):
+    with s.an(p, skal=b):
+        h = holz('#a86f3e', 6, 1)
+        with s.gruppe(): s.box((0, .3, 0), (.86, .3, .46), h, rund=.02); s.box((0, .42, 0), (.79, .3, .39), '#3a241a', op='weg')
+        with s.gruppe():
+            for x in (-.8, .8): s.box((x, .31, .47), (.06, .33, .03), '#7d4c2a')
+            s.box((0, .56, .48), (.88, .05, .03), '#7d4c2a'); s.box((0, .06, .48), (.88, .05, .03), '#7d4c2a')
+
+
+# ================================================================ Geld
+SCHEINE = {1000: ('#f0a24a', '#5a2e1a'), 5000: ('#b9dc9a', '#2f4a2a'), 10000: ('#f4c648', '#5a3a14'), 50000: ('#a9d2ea', '#23405f'), 250000: ('#f0a9c4', '#5f2340')}
+
+
+def _stich(szene, papier, tinte, stufen=(.17, .36, .56, .76)):
+    """Szene als einfarbiger Kupferstich in Tönen zwischen Tinte und Papier."""
+    p = szene.bild().astype(float); g = (p[..., :3] @ [.3, .59, .11]) / 255; a, b = (np.array(rgb(c)) * 255 for c in (tinte, papier)); k = np.digitize(g, stufen)
+    anteil = np.array([0, .3, .62, .88, 1.12])[k][..., None]; f = np.clip(a + (b - a) * anteil, 0, 255); return np.dstack([f, p[..., 3]])
+
+
+def schein(wert):
+    """Geldschein nach dem Original: Schildkröte auf fliegendem Teppich über der nächtlichen Stadt."""
+    papier, tinte = SCHEINE[wert]; B, H, F = 200, 92, 5; b = Bild(B, H, 3, zitter=.04); hell = _heller(papier, 1.12); mt = lambda t: '#%02x%02x%02x' % tuple(int(255 * (x + (y - x) * t)) for x, y in zip(rgb(papier), rgb(tinte)))
+    b.flaeche(rechteck(0, 0, B, H), papier); b.linie(eckig([(3, 3), (B - 3, 3), (B - 3, H - 3), (3, H - 3), (3, 3)]), .8, tinte, spitz=False)
+    b.flaeche(rechteck(9, 10, 86, 62), mt(.34)); 
+    for i in range(29):
+        for j in range(21): b.flaeche(kreis(10.5 + i * 3, 11.6 + j * 3, .55, n=6), mt(.72))
+    b.form([(24, 15, 1), (18, 18), (16, 24), (20, 30), (27, 31, 1), (22, 27), (20, 22)], hell, tief=0, w=.5, ink=tinte)
+    b.linie(kreis(142, 41, 27, n=22, a0=-62, a1=196), 1.1, mt(.6)); b.linie(kreis(133, 34, 25, n=20, a0=-20, a1=152), 1.0, mt(.6))
+    b.flaeche(rechteck(33, 13, 38, 8.6), hell); b.text(52, 19.8, 'MISKHLAS', 6.6, tinte, schrift='Nimbus Roman')
+    b.text(B - 8, H - 9, wert if wert < 10000 else '{:,}'.format(wert).replace(',', '.'), 17 if wert < 100000 else 15, tinte, anker='end', schrift='Nimbus Roman')
+    F = min(F, GROB or F); grund = b.pixel(F).astype(float)
+    s = Szene(B, H, fein=F, ort=(0, 3.6, 9), ziel=(0, .95, 0), ortho=1.15, hintergrund=0, strich=.5, schraffur=.6)
+    with s.an((-1.62, -.12, -2), (0, 0, 0), .62):
+        for x, h, b_, f in ((-.9, .3, .22, '#eee'), (-.45, .55, .26, '#ddd'), (.25, .36, .34, '#eee'), (.85, .26, .22, '#ddd')): haus(s, (x, 0, 0), (b_, h, .2), f, 6, 6)
+        kuppel(s, (-.45, 1.1, 0), .3, '#eee', 'spirale', '#999'); kuppel(s, (.25, .72, 0), .32, '#fff', 'raute', '#999'); [palme(s, (x, 0, .5), .8, .2, i, '#999', 8) for i, x in enumerate((-1.15, .8))]
+    with s.an((.16, .5, .4), (0, 14, 7), 1.0):
+        s.box((.05, 0, 0), (1.35, .03, .52), M('#ffffff', 'teppich', f2='#e4e4e4', f3='#8a8a8a', s=2.4, leucht=.5), d=(FALTEN, .03, 3, 0, 0))
+        for x in (-1.32, 1.42): [s.kap((x, 0, -.48 + .12 * i), (x + (.09 if x > 0 else -.09), -.03, -.48 + .12 * i), .02, .012, '#ddd') for i in range(9)]
+        with s.an((-.1, .05, .05), (0, -46, 0), .98): w.schildkroete(s); s.bez((-.52, .5, .1), (-.1, 1.0, .1), (.42, 1.12, 0), .05, .1, M('#f4f4f4', 'streifen', f2='#999', s=5))
+    st = _stich(s, papier, tinte); a = st[..., 3:] / 255
+    return np.ascontiguousarray(np.dstack([grund[..., :3] * (1 - a) + st[..., :3] * a, np.full(a.shape[:2], 255.)]).astype(np.uint8)), B, H, F
+
+
+# ================================================================ Würfel
+def augen(n):
+    s = Ding(96, 96, 40, .22, 42); spielwuerfel(s, (0, .55, 0), .55, (0, -24, 0), oben=n); return s
+
+
+def wurf(t):
+    """Rollt von links herein und bleibt an der Stelle von `augen` liegen."""
+    s = Ding(208, 128, 40, .22, 42); u = 1 - (1 - t) ** 1.7; h = abs(math.cos(u * 3.5 * math.pi)) * 1.05 * (1 - u) ** 1.2; k = 1 - u
+    spielwuerfel(s, (-1.7 + 1.7 * u, .55 + h + .25 * abs(math.sin(k * 9)) * (k > .02), .0), .55, (-300 * k, -24 + 260 * k, 420 * k)); return s
+
+
+# ================================================================ Schiffe der Spieler
+SEGEL = {'rot': ('#cf3f38', '#f0e2c4', 'Rote'), 'blau': ('#3a72c4', '#f0e2c4', 'Blaue'), 'gelb': ('#efbf3a', '#8a3a2a', 'Gelbe'), 'gruen': ('#3f9a55', '#f0e2c4', 'Grüne'), 'weiss': ('#f7f1e2', '#3a4a6a', 'Weiße')}
+
+
+def feluke(farbe, t, lage):
+    f, wf, _ = SEGEL[farbe]; s = Teil(136, 136, 38, unten=.27, fein=3); T = TAU * t; sink = t if lage == 'untergang' else 0
+    s.meer(0, '#7fbdbb', '#5a9fa6', amp=.04, freq=1.4, phase=T)
+    q = 1 if lage == 'fahrt' else .5
+    rot = (4 * q * math.sin(T), 18, 3 * q * math.sin(T + 1)) if not sink else (30 * sink, 18, 34 * sink)
+    dhau(s, (0, -.05 + .04 * q * math.sin(T) - 2.7 * sink ** 1.5, 0), rot, .92, segel=f, flagge=f if farbe != 'weiss' else ROT, wappen=2, wappenfarbe=wf, gerefft=lage == 'ruhe', bauch=.4 + .12 * math.sin(T), holzfarbe='#8a5430')
+    if sink:
+        if sink > .5: fass(s, (-.7, -.05, .55), .4, (70, 30, 0)); s.box((.55, .03, .5), (.42, .03, .07), '#8a5430', rot=(0, 25, 4))
+    return s
+
+
+# ================================================================ Ungeheuer und Piraten
+FIGUREN = {'spinne': 'Große Spinne', 'riese': 'Einäugiger Riese', 'geist': 'Böser Geist der Lampe', 'seeschlange': 'Riesige Seeschlange', 'pirat': 'Pirat'}
+BUEHNE = (384, 272, [214, 231])                                                    # Breite, Höhe, Standpunkt
+
+
+def _schlag(t):
+    """Ausholen, zuschlagen, zurück: 0 … 1 … 0."""
+    return 0 if t <= 0 or t >= 1 else -.18 * math.sin(math.pi * t / .3) if t < .3 else math.sin(math.pi / 2 * (t - .3) / .22) if t < .52 else 1 - (t - .52) / .48
+
+
+def kaempfer(name, t, lage):
+    s = Szene(*BUEHNE[:2], fein=3, ort=(0, 3.3, 10), ziel=(0, 1.32, 0), ortho=1.88, hintergrund=0, auslauf=.85, strich=.85, schraffur=.45, sonne=(-.3, .85, .55)); s.boden((0, 0, 0), '#fff', art=FAENGER | KEIN_SCHATTEN) if name != 'seeschlange' else s.meer(0, '#7fbdbb', '#5a9fa6', amp=.05, freq=1.2, phase=TAU * t)
+    T = TAU * t; h = max(-.2, _schlag(t)) if lage == 'angriff' else 0; f = 1 - (1 - t) ** 2 if lage == 'besiegt' else 0; T = T if lage == 'ruhe' else 0; x = .32
+    if name == 'spinne':
+        with s.an((x - .5 * h, 0, 0), (0, -42, 0), 1.18 - .1 * f): w.spinne(s, T, h, f)
+    elif name == 'riese':
+        with s.an((x - .25 * h + .2, 0, 0), (0, -28, 0), .78): w.riese(s, T, h, f)
+    elif name == 'geist':
+        with s.an((x - .1 - .35 * h, 0, 0), (0, -26, 0), .95): w.geist(s, T, h, f)
+    elif name == 'seeschlange':
+        with s.an((x - .42 - .05 * h, 0, 0), (0, 16, 0), 1.12): w.seeschlange(s, T, h, f)
+        if f: [s.ell((x - .2 + 1.3 * math.cos(i * .7) * f, .02, .3 * math.sin(i * .7)), (.2 * math.sin(math.pi * min(1, f + .12)) + .03, .1, .1), M('#f2f8f0', schraff=.2), d=(KNITTER, .04, 7, i), art=KEIN_SCHATTEN) for i in range(9)]
     else:
-        for dx, dy in ((-14, -34), (0, -37), (14, -34), (-7, -29), (8, -29)):
-            krug(b, x + dx, y + dy, .72)
-    b.form(eckig([(x - 27, y - 26), (x + 27, y - 26), (x + 25, y), (x - 25, y)]), '#b27a45', tief=5, schraff=2.8, w=1.4)
-    for k in (9, 17):
-        b.linie([(x - 26, y - 26 + k), (x + 26, y - 26 + k)], .9, spitz=False)
-    for q in (-22, 22):
-        b.form(rechteck(x + q - 3, y - 26, 6, 26), hell('#b27a45', .2), tief=1.4, w=1)
-        b.flaeche(kreis(x + q, y - 21, 1), INK), b.flaeche(kreis(x + q, y - 5, 1), INK)
-    b.form(kreis(x, y - 12, 8.5), CREME, tief=0, w=1)
-    b.text(x, y - 7.2, '5', 14)
-
-
-# --- Geld
-
-SCHEINE = {1000: ('#c99a62', 'feluke'), 5000: ('#6fa8a6', 'krug'), 10000: ('#d9b04a', 'kamel'), 50000: ('#c4604e', 'stadt'), 250000: ('#5f8f62', 'roch')}
-
-
-def schein(b, wert):
-    f, motiv = SCHEINE[wert]
-    w, h = b.w, b.h
-    b.form(rechteck(2, 2, w - 4, h - 4), hell(f, .5), tief=0, licht=0, w=1.3)
-    b.form(rechteck(6, 6, w - 12, h - 12), f, tief=0, licht=0, w=.9)
-    for i in range(int((w - 12) / 8)):       # Zinnenmuster als Rand
-        for y in (6, h - 11):
-            b.form(eckig([(8 + i * 8, y + 5), (11.5 + i * 8, y), (15 + i * 8, y + 5)]), dunkel(f, .4), tief=0, licht=0, ink=None)
-    k = rechteck(12, 14, 62, h - 28)
-    b.form(k, '#a9d3cf', tief=0, licht=0)
-    with b.maske(k):
-        x, y = 43, h - 14
-        b.flaeche(rechteck(12, y - 14, 62, 14), MEER if motiv == 'feluke' else SAND)
-        if motiv == 'feluke':
-            feluke(b, x, y - 8, .52, 'weiss')
-        elif motiv == 'krug':
-            krug(b, x, y - 16, 1), krug(b, x - 17, y - 11, .7), krug(b, x + 17, y - 11, .7)
-        elif motiv == 'kamel':
-            kamel(b, x - 5, y - 2, .5)
-        elif motiv == 'stadt':
-            stadt(b, x, y - 2, 60, 28, 5)
-        else:
-            roch(b, x, y - 18, .42)
-    b.form(k, f, tief=0, licht=0, deck=0)
-    b.text((w + 74) / 2 - 2, h / 2 + 3, format(wert, ',').replace(',', '.'), 20 if wert < 250000 else 18)
-    b.text((w + 74) / 2 - 2, h / 2 + 16, 'MISKHALS', 9.5)
-
-
-# --- Würfel
-
-def wuerfel_vorn(b, n):
-    g = b.w / 2
-    b.form([(5, 9), (9, 5), (g * 2 - 9, 5), (g * 2 - 5, 9), (g * 2 - 5, g * 2 - 9), (g * 2 - 9, g * 2 - 5), (9, g * 2 - 5), (5, g * 2 - 9)], '#f6ecd6', tief=3.4, licht=2, w=1.5)
-    for x, y in z.AUGEN[n]:
-        b.flaeche(kreis(g + x * g * .42, g + y * g * .42, g * .135), INK)
-
-
-def wuerfel_wurf(b, t):
-    """Echter Würfel im Raum: dreht sich, springt und wird ruhiger. Danach zeigt das Spiel wuerfel/augen-n.svg."""
-    sprung = abs(math.sin(t * math.pi * 2.5)) * (1 - t) ** 1.2
-    d = (1 - t) ** 1.4
-    a, c, e = d * 9.5 + .5, d * 7.2 + .62, d * 4
-    def rot(p):
-        x, y, q = p
-        x, y = x * math.cos(e) - y * math.sin(e), x * math.sin(e) + y * math.cos(e)
-        x, q = x * math.cos(c) + q * math.sin(c), -x * math.sin(c) + q * math.cos(c)
-        y, q = y * math.cos(a) - q * math.sin(a), y * math.sin(a) + q * math.cos(a)
-        return x, y, q
-    cx, cy, g = b.w / 2, b.h - 27 - sprung * 34, 15
-    b.flaeche(kreis(cx, b.h - 7, 19 - sprung * 8, 4.6 - sprung * 2), '#1d1620', .45)
-    seiten = [((0, 0, 1), (1, 0, 0), (0, 1, 0), 1), ((0, 0, -1), (-1, 0, 0), (0, 1, 0), 6), ((1, 0, 0), (0, 0, -1), (0, 1, 0), 3),
-              ((-1, 0, 0), (0, 0, 1), (0, 1, 0), 4), ((0, -1, 0), (1, 0, 0), (0, 0, 1), 2), ((0, 1, 0), (1, 0, 0), (0, 0, -1), 5)]
-    for n, u, v, augen in seiten:
-        rn, ru, rv = rot(n), rot(u), rot(v)
-        if rn[2] <= .03:
-            continue
-        P = lambda i, j: (cx + g * (rn[0] + i * ru[0] + j * rv[0]), cy + g * (rn[1] + i * ru[1] + j * rv[1]))
-        hell_ = max(0, min(1, .5 - rn[1] * .4 - rn[0] * .25))
-        b.form(eckig([P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)]), mix('#b79a86', '#fbf2de', hell_ * .8 + .2), tief=0, licht=0, w=1.4)
-        for x, y in z.AUGEN[augen]:
-            b.flaeche([(P(x * .5 + .2 * math.cos(k), y * .5 + .2 * math.sin(k))) for k in (0, .9, 1.8, 2.7, 3.6, 4.5, 5.4)], INK)
-
-
-# --- Spielsteine: rot = Ungeheuer, schwarz = Piraten; besiegt sind sie zugleich die Trophäe
-
-STEINE = {'spinne': '#c8402f', 'riese': '#c8402f', 'geist': '#c8402f', 'seeschlange': '#c8402f', 'pirat': '#3b3542'}
-
-
-def spielstein(b, art):
-    f, x, y = STEINE[art], b.w / 2, b.h / 2
-    b.form(kreis(x, y + 4, 23, 21, 20), dunkel(f, .5), tief=0, w=1.4)
-    b.form(kreis(x, y - 1, 23, 21, 20), f, tief=3.4, w=1.4)
-    b.form(kreis(x, y - 1, 18, 16, 18), hell(f, .14), tief=0, licht=0, ink=dunkel(f, .5), w=1)
-    c = '#f8ead0'
-    with b.bei(x, y - 1):
-        if art == 'spinne':
-            for s in (-1, 1):
-                for i in range(4):
-                    b.linie([(0, 0), (s * 7, -7 + i * 3), (s * 12, -3 + i * 5)], 1.5, c, spitz=False)
-            b.flaeche(kreis(0, 3, 5, 6), c), b.flaeche(kreis(0, -5, 3.4), c)
-        elif art == 'riese':
-            b.form([(-13, 0, 1), (-6, -7), (0, -8.5), (6, -7), (13, 0, 1), (6, 7), (0, 8.5), (-6, 7)], c, tief=0, w=1)
-            b.form(kreis(0, 0, 5), '#c98a2a', tief=0, w=1), b.flaeche(kreis(0, 0, 2.3), INK)
-        elif art == 'geist':
-            b.form([(-8, 8, 1), (-11, 2), (-4, -2), (6, 0), (13, -4, 1), (10, 3), (5, 8, 1)], c, tief=0, w=1)
-            b.linie([(12, -5), (8, -8), (11, -11), (7, -13)], 1.8, c, spitz=False), b.linie([(-10, 2), (-13, 0), (-12, 5)], 1.3, c, spitz=False)
-        elif art == 'seeschlange':
-            b.linie([(-13, 7), (-9, 0), (-5, 7), (0, 0), (4, 7), (8, -2), (4, -9), (12, -9)], 3.2, c, spitz=False)
-            b.flaeche(eckig([(9, -12), (15, -8.5), (9, -5.5)]), c)
-        else:
-            b.linie([(-11, 0), (11, 9)], 2.4, c, spitz=False), b.linie([(11, 0), (-11, 9)], 2.4, c, spitz=False)
-            b.form([(-8, -4), (-5, -11), (0, -12), (5, -11), (8, -4), (5, 1, 1), (4, 6, 1), (-4, 6, 1), (-5, 1, 1)], c, tief=0, w=1)
-            b.flaeche(kreis(-3, -4, 2.2), INK), b.flaeche(kreis(3, -4, 2.2), INK), b.linie([(0, 3), (0, 6)], .9), b.linie([(-2.4, 3), (-2.4, 6)], .8), b.linie([(2.4, 3), (2.4, 6)], .8)
-
-
-# --- Spielplan
-
-def _strand(b, w, h, sand, seed):
-    r = random.Random(seed)
-    p = [(math.cos(a / 13 * 6.283) * w * r.uniform(.9, 1.06), math.sin(a / 13 * 6.283) * h * r.uniform(.9, 1.06)) for a in range(13)]
-    b.form([(x * 1.13, y * 1.2 + 1) for x, y in p], '#a9ddd0', tief=0, licht=0, ink=None)
-    b.form([(x * 1.06, y * 1.1 + 1) for x, y in p], '#e4f4ea', tief=0, licht=0, ink=None)
-    b.form([(x, y + 3) for x, y in p], dunkel(sand, .35), tief=0, licht=0)
-    b.form(p, sand, tief=0, licht=2)
-    b.punkte(-w * .7, -h * .5, w * 1.4, h, 12, dunkel(sand, .45), .7)
-
-
-def insel_gruen(b, n):
-    with b.bei(b.w / 2, b.h - 27):
-        _strand(b, 45, 19, '#cfc27c', n)
-        b.form([(-36, 4), (-30, -8), (-8, -13), (20, -12), (36, -2), (30, 9), (0, 13), (-26, 11)], '#6fae55', tief=4, schraff=2.6)
-        if n == 1:
-            palme(b, -14, 2, 42, -8, .85), palme(b, 8, 5, 48, 8, .85), busch(b, 22, 6, .7)
-        elif n == 2:
-            fels(b, 4, 4, 48, 42, '#8f8a78', 3), busch(b, -20, 7, .8), busch(b, 24, 8, .7, '#4f8f4c'), palme(b, -26, 2, 26, -5, .7)
-        elif n == 3:
-            for x, y, g in ((-22, 1, .95), (0, -4, 1.15), (22, 1, .95), (-10, 8, .9), (12, 8, .95)):
-                busch(b, x, y, g, '#4f8f4c' if g < 1 else '#5fa04e')
-        elif n == 4:      # Vulkan
-            b.form([(-26, 4, 1), (-14, -22), (-7, -38, 1), (0, -35), (8, -39, 1), (16, -20), (30, 4, 1)], '#7d6a62', tief=7, schraff=2.8)
-            b.form([(-7, -38, 1), (0, -35), (8, -39, 1), (6, -28), (3, -20, 1), (0, -28), (-4, -24, 1)], '#e0603a', tief=0)
-            wolke(b, 3, -47, .5, '#cfc4bc'), busch(b, -24, 9, .7), busch(b, 24, 9, .75)
-        elif n == 5:      # Ruine
-            for x, h in ((-18, 30), (-4, 38), (12, 22)):
-                b.form(rechteck(x - 4, 2 - h, 8, h), '#d4c6a2', tief=2.4, schraff=2.4)
-                b.form(rechteck(x - 6, -h, 12, 4), '#e4d8b8', tief=0)
-            b.form(rechteck(-24, -40, 26, 5), '#e4d8b8', tief=1.4), palme(b, 26, 6, 34, 6, .8), busch(b, -26, 9, .6)
-        else:             # Lagune
-            b.form([(-18, 0), (-4, -6), (14, -4), (18, 3), (2, 8), (-14, 6)], '#5fb9b4', tief=2)
-            palme(b, -26, 4, 40, 12, .85), palme(b, 28, 3, 34, -10, .8), gras(b, 4, 12, .8)
-
-
-def insel_gelb(b, n):
-    with b.bei(b.w / 2, b.h - 27):
-        _strand(b, 45, 19, '#ecc05a', n + 20)
-        b.form([(-34, 4), (-26, -8), (-4, -13), (22, -11), (34, 0), (26, 9), (0, 12), (-24, 10)], '#f2d27c', tief=4)
-        if n == 1:
-            palme(b, -12, 4, 42, 8, .85)
-            b.form(eckig([(6, 6), (18, -16), (32, 6)]), '#c9503e', tief=4), b.form(eckig([(14, 6), (18, -8), (23, 6)]), '#4a3040', tief=0)
-        elif n == 2:
-            b.form([(-30, 6, 1), (-14, -18), (0, -24, 1), (12, -10), (30, 6, 1)], '#e0a850', tief=6), gras(b, -16, 10, .7, '#9a8a3a'), palme(b, 24, 6, 28, 6, .7)
-        elif n == 3:
-            haus(b, -8, 5, 26, 20, PUTZ[0], '#3f8fa8'), haus(b, 14, 7, 18, 14, PUTZ[2], 'zinnen'), palme(b, -28, 6, 32, -4, .75)
-        else:
-            kamel(b, -2, 6, .42), palme(b, 26, 6, 38, 6, .8), palme(b, -30, 4, 30, -6, .7)
-
-
-def hafen_klein(b, n):
-    with b.bei(b.w / 2, b.h - 27):
-        _strand(b, 46, 19, '#ecc05a', n + 40)
-        stadt(b, -2, 5, 68, [34, 38, 32][n - 1], n * 7, tuerme=1)
-        b.form(eckig([(10, 9), (44, 14), (44, 19), (10, 14)]), '#a5774a', tief=1.6)
-        for x in (20, 32, 42):
-            b.linie([(x, 15), (x, 23)], 2.4, '#7d5230', spitz=False)
-        feluke(b, -28 if n % 2 else 26, 21 if n % 2 else 6, .28, ['weiss', 'gelb', 'rot'][n - 1])
-
-
-def insel_pirat(b, n=1):
-    with b.bei(b.w / 2, b.h - 27):
-        _strand(b, 45, 19, '#b8ae8a', 60 + n)
-        b.form([(-34, 4), (-28, -8), (-4, -13), (20, -12), (34, 0), (28, 9), (0, 12), (-24, 10)], '#5f8f58', tief=4, schraff=2.6)
-        for x, h, s in (((-20, 30, 4), (24, 22, 6)), ((-24, 22, 8), (20, 34, 3)), ((-22, 40, 11), (28, 18, 2)), ((-28, 18, 5), (-14, 26, 9)))[n - 1]:
-            fels(b, x, 4, 28, h, '#7d727a', s)
-        if n in (2, 4):
-            palme(b, -30 if n == 2 else 18, 6, 34, -5 if n == 2 else 4, .75)
-        schaedel(b, 0, 2, 1.7), b.linie([(-14, 14), (16, 7)], 3.6, INK, spitz=False), b.linie([(-14, 7), (16, 14)], 3.6, INK, spitz=False)
-        b.linie([(-14, 14), (16, 7)], 1.8, '#efe4c8', spitz=False), b.linie([(-14, 7), (16, 14)], 1.8, '#efe4c8', spitz=False)
-        b.linie([(27, 2), (27, -36)], 2, spitz=False), b.form([(27, -36, 1), (42, -32), (50, -34, 1), (47, -24, 1), (36, -23), (27, -24, 1)], '#2b2430', tief=1.6)
-
-
-def insel_ungeheuer(b, art):
-    with b.bei(b.w / 2, b.h - 30):
-        _strand(b, 56, 22, '#b9ad72' if art != 'seeschlange' else '#8fb0a0', len(art) + 80)
-        if art != 'seeschlange':
-            b.form([(-44, 4), (-36, -10), (-6, -16), (28, -14), (44, 0), (36, 11), (0, 15), (-32, 12)], '#5a9650', tief=5, schraff=2.6)
-        if art == 'spinne':
-            schlauch(b, [(-32, 6), (-28, -20), (-34, -48)], 9, 4, '#6d5140', tief=2), schlauch(b, [(-30, -20), (-14, -38), (2, -44)], 5, 2, '#6d5140', tief=1)
-            schlauch(b, [(34, 6), (30, -20), (36, -46)], 9, 4, '#6d5140', tief=2), schlauch(b, [(32, -20), (18, -40), (4, -46)], 5, 2, '#6d5140', tief=1)
-            for i in range(8):
-                e = polar((1, -24), i * 45, 27)
-                b.linie([(1, -24), e], 1, '#f4f0e6', spitz=False)
-            for r in (9, 17, 24):
-                b.linie([polar((1, -24), i * 45, r * (1 if i % 2 else .9)) for i in range(9)], 1, '#f4f0e6', spitz=False)
-            with b.bei(1, 6, .3):
-                from figuren import spinne
-                spinne(b, 0, 'ruhe')
-        elif art == 'riese':
-            fels(b, 12, 4, 66, 50, '#93806e', 8), b.form([(0, 5, 1), (0, -14), (12, -24), (24, -14), (25, 5, 1)], '#2a1c26', tief=0)
-            b.form(kreis(12, -9, 6, 5), '#fff6e0', tief=0), b.flaeche(kreis(12, -9, 2.4), INK)
-            m.knochen(b, -36, 8, 14, -14), m.schaedel(b, -28, 0, .7), busch(b, 40, 8, .7)
-        elif art == 'geist':
-            for x in (-30, 32):
-                b.form(rechteck(x - 5, -34, 10, 38), '#d9c69a', tief=3, schraff=2.4), b.form(rechteck(x - 8, -38, 16, 5), '#e8dab6', tief=1.4)
-            wolke(b, 4, -30, .9, '#8fc8d6'), wolke(b, 12, -44, .6, '#8fc8d6')
-            with b.bei(-26, 6, .9):
-                b.form([(14, 0, 1), (12, -4), (4, -8), (10, -16), (26, -18), (44, -15), (60, -26, 1), (58, -16), (48, -8), (38, -4), (36, 0, 1)], '#dba93a', tief=4)
-                b.form([(18, -17, 1), (26, -24), (34, -17, 1)], '#dba93a', tief=1.6), b.linie([(9, -14), (0, -13), (0, -6), (8, -7)], 2, spitz=False)
-        else:
-            fels(b, -30, 6, 34, 34, '#6f8a86', 2), fels(b, 34, 6, 30, 26, '#6f8a86', 5)
-            with b.bei(14, 6, .55):
-                from figuren import seeschlange
-                seeschlange(b, 0, 'ruhe')
-
-
-def hafen_gross(b, name):
-    """Die fünf großen Hafenstädte; jede hat ein eigenes Wahrzeichen und die Ware der Stadt am Kai."""
-    with b.bei(b.w / 2, b.h - 42):
-        sand = {'nhill': '#c99a6c', 'souan': '#d4b48a'}.get(name, '#e8c27a')
-        r = random.Random(len(name) + 5)
-        _strand(b, 84, 30, sand, len(name) * 3)
-        if name == 'basra':
-            stadt(b, 0, 6, 150, 62, 5, tuerme=4)
-            haus(b, 0, 9, 40, 34, '#f4e4c0'), kuppel(b, 0, -25, 19, '#e0ac3a'), minarett(b, -28, 10, 74, '#f4e4c0', '#e0ac3a'), minarett(b, 28, 10, 74, '#f4e4c0', '#e0ac3a')
-            b.form([(-8, 9, 1), (-8, -8), (0, -16, 1), (8, -8), (8, 9, 1)], '#4a3040', tief=0)
-        elif name == 'nhill':
-            b.form([(-76, 10, 1), (-66, -12), (-58, -26), (-20, -30), (34, -28), (62, -24), (72, -6), (78, 10, 1), (0, 18)], '#b98a68', tief=9, schraff=3)
-            stadt(b, 0, -24, 116, 48, 12, dach=['#3f8fa8', '#5a9ac0'], tuerme=2)
-            for i in range(6):
-                b.linie([(-6 + i * 5, -20 + i * 5), (8 + i * 5, -20 + i * 5)], 1.4, '#f3e2bb', spitz=False)
-        elif name == 'ayr':
-            stadt(b, 6, 6, 128, 50, 33, ['#e8b48a', '#d99a78', '#f1d2b0'], ['#5a9a6a', '#7ab06a'], 1)
-            palme(b, -66, 12, 56, -8, 1), palme(b, 68, 12, 50, 10, 1), palme(b, -50, 14, 38, 8, .8)
-        elif name == 'souan':
-            stadt(b, 0, 6, 136, 54, 21, ['#cbb4c8', '#e0cfd8', '#b8a0b8'], ['#5a4f98', '#a85a78'], 5)
-        else:
-            b.form(rechteck(-68, -16, 136, 24), '#cfa070', tief=5, schraff=3)
-            for i in range(14):
-                b.form(rechteck(-68 + i * 10, -21, 6, 5), '#cfa070', tief=0)
-            stadt(b, 0, -14, 104, 44, 40, dach=['#c9573f', '#d9a63a'], tuerme=2)
-            for x in (-60, 60):
-                b.form(rechteck(x - 9, -34, 18, 43), '#dcb080', tief=4, schraff=2.6), kuppel(b, x, -34, 9, '#c9573f')
-            b.form([(-10, 9, 1), (-10, -6), (0, -14, 1), (10, -6), (10, 9, 1)], '#4a3040', tief=0)
-        b.form(eckig([(-52, 14), (46, 16), (50, 24), (-56, 22)]), '#a5774a', tief=2.4, schraff=2.6)
-        for x in (-46, -22, 4, 28, 44):
-            b.linie([(x, 23), (x, 31)], 3, '#7d5230', spitz=False)
-        w = {'nhill': 'EEE', 'ayr': 'AAA', 'souan': 'DDD', 'bur': 'EAD', 'basra': 'PEAD'}[name]
-        for i, a in enumerate(w):
-            ware(b, a, -34 + i * 19, 12 if a != 'P' else 14, .72)
-        feluke(b, 58, 30, .42, 'weiss', spiegel=True)
-
-
-def hoehle(b, art):
-    with b.bei(b.w / 2, b.h - 34):
-        _strand(b, 76, 24, '#a89a82' if art == 'diebe' else '#a8a48c', 7)
-        (hand_fels if art == 'diebe' else schaedel_fels)(b, 0, 6, 1)
-
-
-def wasser(b, t, seed=5):
-    """Nahtlos kachelbar: jeder Strich wird über die Ränder hinweg wiederholt."""
-    w = b.w
-    b.flaeche(rechteck(-2, -2, w + 4, w + 4), '#46aaa6')
-    r = random.Random(seed)
-    b.z = 0
-    for i in range(30):
-        x, y, l, ph, art = r.random() * w, r.random() * w, r.uniform(6, 15), r.random(), i % 5
-        a = HUEB((t + ph) % 1)
-        if a < .12:
-            continue
-        dx = 5 * ((t + ph) % 1)
-        ll = l * a
-        for ox in (-w, 0, w):
-            for oy in (-w, 0, w):
-                X, Y = x + dx + ox, y + oy
-                if -20 < X < w + 20 and -6 < Y < w + 6:
-                    alt, b.r = b.r, random.Random(i)
-                    b.linie([(X - ll, Y + .8), (X - ll * .3, Y - 1.4), (X + ll * .35, Y + .6), (X + ll, Y - .8)], 1.5 if art else 1.9, ['#e2f5ec', '#2f8a8c', '#7fcac2', '#2f8a8c', '#7fcac2'][art])
-                    b.r = alt
-
-
-def seepfeil(b, winkel):
-    with b.bei(b.w / 2, b.h / 2, 1, winkel):
-        b.form(eckig([(-9, -3.4), (1, -3.4), (1, -9), (11, 0), (1, 9), (1, 3.4), (-9, 3.4)]), CREME, tief=0, w=1.6)
-
-
-def seepunkt(b):
-    b.form(kreis(b.w / 2, b.h / 2, 4, 3.4), CREME, tief=0, w=1.4)
-
-
-def kompass(b):
-    with b.bei(b.w / 2, b.h / 2 + 4):
-        b.form(kreis(0, 0, 40, n=26), '#ecd9ac', tief=0, w=1.4), b.form(kreis(0, 0, 33, n=24), '#d8bf88', tief=0, w=1)
-        for k, (l, br, f) in enumerate(((26, 5, '#3f7f8a'), (44, 8, '#c4503e'))):
-            for i in range(4):
-                a = i * 90 + (45 if k == 0 else 0)
-                p, q1, q2 = polar((0, 0), a, l), polar((0, 0), a + 45, br), polar((0, 0), a - 45, br)
-                b.form(eckig([(0, 0), q1, p]), f, tief=0, licht=0, w=1), b.form(eckig([(0, 0), q2, p]), '#f6ead2', tief=0, licht=0, w=1)
-        b.form(kreis(0, 0, 4), '#e0ac3a', tief=1, w=1)
-        b.text(0, -45, 'N', 12)
-
-
-def markierung(b, t, farbe='#ffe45a'):
-    """Pulsierender Ring um ein erreichbares Feld."""
-    p = .5 + .5 * math.sin(t * 2 * math.pi)
-    x, y = b.w / 2, b.h / 2
-    for i in range(16):
-        a0 = i * 22.5 + t * 22.5
-        P = kreis(x, y, 52 + 4 * p, 24 + 2 * p, 4, a0, a0 + 13)
-        b.linie(P, 4.4, INK, spitz=False)
-        b.linie(P, 2.4, farbe, spitz=False)
-
-
-# --- Wirkungen (96 x 96, 8 Bilder)
-
-def w_gischt(b, t):
-    for i in range(11):
-        a = -78 + i * 15.6
-        v = 46 * (.7 + .3 * math.sin(i * 2.4))
-        x = 48 + math.sin(math.radians(a)) * v * t * 1.05
-        y = 76 - math.cos(math.radians(a)) * v * 2.6 * t + 118 * t * t
-        r = 5.4 * (1 - t * .75)
-        if y < 84:
-            b.form(kreis(x, y, r, r * 1.2, 9), '#dff3ec', tief=1, ink=dunkel(MEER, .45), w=1)
-    b.form(kreis(48, 80, 14 + 30 * t, 4 + 5 * t, 18), '#dff3ec', tief=0, ink=dunkel(MEER, .45), w=1, deck=1 if t < .7 else 0)
-
-
-def w_treffer(b, t):
-    t *= .9
-    k = min(1, t * 2.2)
-    if t < .8:
-        d = 1 - max(0, (t - .3) / .5)
-        b.form([(12, 84, 1), (30 + 8 * k, 44), (12 + 74 * k, 84 - 74 * k, 1), (44 + 6 * k, 56)], '#fff6d0', tief=0, ink='#c4402f', w=2 * d + .4)
-    if t > .2:
-        r = (t - .2) * 58
-        for i in range(8):
-            a = i * 45 + 12
-            b.linie([polar((48, 48), a, r * .55 + 5), polar((48, 48), a, r + 9 * (1 - t))], 3.4 * (1.1 - t), '#f0a030' if i % 2 else '#fff0a0')
-
-
-def w_goldregen(b, t):
-    r = random.Random(3)
-    for i in range(16):
-        x, ph, v = 10 + r.random() * 76, r.random() * .5, r.uniform(.9, 1.2)
-        u = t * 1.5 - ph
-        if u < 0:
-            continue
-        y = min(84 - (i % 4) * 4, -8 + 100 * u * u * v)
-        with b.bei(x, y):
-            b.form(kreis(0, 0, max(1.6, 6 * abs(math.cos(t * 12 + i))) if y < 70 else 6, 6 if y < 70 else 3.6), '#f0c040', tief=1.4, w=1.2)
-    for i in range(4):
-        if (int(t * 8) + i) % 3 == 0:
-            x, y = 16 + i * 21, 30 + (i * 37) % 40
-            b.form(eckig([(x - 6, y), (x - 1.5, y - 1.5), (x, y - 6), (x + 1.5, y - 1.5), (x + 6, y), (x + 1.5, y + 1.5), (x, y + 6), (x - 1.5, y + 1.5)]), '#fff6c0', tief=0, licht=0, ink='#c98a2a', w=.8)
-
-
-def w_tod(b, t):
-    y = 66 - 34 * t
-    g = 1 + .7 * HUEB(min(1, t * .8 + .1))
-    for i in range(6):
-        a = i * 60 + t * 50
-        p = polar((48, 74 - 18 * t), a, 12 + 24 * t)
-        wolke(b, p[0], p[1], .62 * (1.15 - t), '#6d6478')
-    schaedel(b, 47, y + 8, 1.5 * g)
-
-
-def w_blitz(b, t):
-    i = round(t * 7)
-    if i in (1, 2, 4):
-        blitz(b, 46 if i != 4 else 58, 4, 80), b.schein(46, 82, 26, '#fdf6c8', .9)
-    elif i in (0, 3):
-        blitz(b, 44, 4, 40 if i == 0 else 66)
-    if i >= 2:
-        b.form(kreis(46, 86, 4 + i * 3, 1.6 + i * .7, 12), '#4a3a44', tief=0, ink=None)
-        for k in range(5):
-            p = polar((46, 84), 180 - 60 + k * 30, 5 + (i - 2) * 6)
-            b.linie([p, polar(p, 180 - 60 + k * 30, 6)], 3 * (1.35 - t), '#f0a030', spitz=False)
-
-
-def w_rauch(b, t):
-    for i in range(7):
-        a = i * 51
-        p = polar((48, 56 - 16 * t), a, 26 * t + 3)
-        wolke(b, p[0], p[1], (.95 - .7 * t) * (1 if i % 2 else 1.2), '#d8d0c8' if i % 2 else '#bdb2b0')
-
-
-def w_taube(b, t):
-    taube(b, 48, 52 + 3 * math.sin(t * 2 * math.pi + 1), 1.45, t, zweig=True)
-
-
-def w_sanduhr(b, t):
-    dreh = 0 if t < .74 else 180 * (t - .74) / .26
-    u = min(1, t / .74)
-    with b.bei(48, 48, 1.7, dreh):
-        b.form([(-9, -18, 1), (-9, -9), (-1.6, 0), (-9, 9), (-9, 18, 1), (9, 18, 1), (9, 9), (1.6, 0), (9, -9), (9, -18, 1)], '#dcebe4', tief=2, w=1.3)
-        s = '#e0a848'
-        o, un = 15 * (1 - u), 15 * u
-        if o > 1.5:
-            ww = 8 * min(1, o / 9)
-            b.flaeche([(-ww, -o, 1), (ww, -o, 1), (max(1, ww * .3), -2), (0, 0, 1), (-max(1, ww * .3), -2)], s)
-        if un > 1:
-            b.flaeche([(-8, 18, 1), (-6, 18 - un * .55), (0, 18 - un), (6, 18 - un * .55), (8, 18, 1)], s)
-        if 0 < u < 1:
-            b.linie([(0, -1), (0, 17 - un)], 1.2, s, spitz=False)
-        b.form(rechteck(-12, -22, 24, 5), HOLZ, tief=1.4), b.form(rechteck(-12, 17, 24, 5), HOLZ, tief=1.4)
-
-
-def w_wind(b, t):
-    for i, (y, l) in enumerate(((26, 52), (46, 66), (66, 46))):
-        x = -30 + 130 * ((t + i * .13) % 1)
-        p = [(x - l * .5, y + 2), (x - l * .1, y - 4), (x + l * .25, y + 1), (x + l * .45, y - 6), (x + l * .36, y - 13), (x + l * .24, y - 9)]
-        b.linie(p, 5, '#4a7f8c'), b.linie(p, 3, '#f4f8f0')
-
-
-def w_duell(b, t):
-    """Zwei Säbel schlagen gegeneinander."""
-    zu = min(1, t * 2) if t < .5 else 1 - (t - .5) * .9
-    for q in (-1, 1):
-        with b.bei(48 + q * (38 - 14 * zu), 78, 1, 0, q > 0):
-            saebel(b, 180 + 6 + 34 * zu, 1.5)
-    if .3 < t < .85:
-        r = 6 + 24 * (t - .3)
-        for i in range(10):
-            a = i * 36
-            b.linie([polar((48, 38), a, r * .4 + 2), polar((48, 38), a, r + (3 if i % 2 else 8))], 2.2, '#ffe45a' if i % 2 else '#fff8d8')
-
-
-def w_schatz(b, t):
-    """Verlorener Schatz wird gefunden: Die Truhe springt auf."""
-    o = max(0, min(1, (t - .15) * 2.2))
-    r = 3 * math.sin(t * 40) if t < .15 else 0
-    with b.bei(48, 74, 1, r):
-        truhe(b, 0, 0, 1.55, o if o > .05 else 0)
-    if t > .5:
-        for i in range(6):
-            p = polar((48, 48), 120 + i * 24, 14 + 40 * (t - .5))
-            muenze(b, p[0], p[1], 4.4) if i % 2 else diamant(b, p[0], p[1], .5, i * 20)
-
-
-WIRKUNGEN = {
-    'gischt': (w_gischt, False, 12, 'Aufspritzendes Wasser: Ankunft an einer Insel, Seeschlange, Untergang'),
-    'treffer': (w_treffer, False, 14, 'Schlag im Kampf gegen Ungeheuer oder Piraten'),
-    'goldregen': (w_goldregen, False, 12, 'Miskhals erhalten: Karte 1e, 12, 13, Verkauf, Trophäe eintauschen'),
-    'tod': (w_tod, False, 10, 'Tod des Abenteurers (Wurf 1 bei Karte 21 oder gegen ein Ungeheuer)'),
-    'blitz': (w_blitz, False, 12, 'Unglück: Karte 2 und andere Verluste'),
-    'rauch': (w_rauch, False, 12, 'Etwas verschwindet: besiegte Figur, abgelegte Karten'),
-    'taube': (w_taube, True, 10, 'Erzählung: Taubenkarte in Nhill, Ayr oder Souan vorzeigen'),
-    'sanduhr': (w_sanduhr, True, 6, 'Karte 4: eine Runde aussetzen; auch als Warteanzeige'),
-    'wind': (w_wind, True, 10, 'Karte 5: sofort noch einmal am Zug'),
-    'duell': (w_duell, False, 12, 'Zweikampf: Karten werden ausgelegt'),
-    'schatz': (w_schatz, False, 10, 'Verlorenen Schatz oder Höhleninhalt nehmen'),
-}
-
-
-# --- Kapitäne: je Spielerfarbe ein Porträt
-
+        with s.an((x + .75, 0, -.8), (0, -48, 0), 1.0): mensch(s, (0, .0, 0), 0, hemd='#5f7a8a', hose='#6a4a3a', schaerpe=ROT, hut='tuch', hutfarbe='#3f7a4a', bart='schnurr', handR=(-.3, 1.0 + .25 * h, .5), greifR=1, brauen=1, huefte=(0, .9 + .012 * math.sin(T + 1), 0)) if f < .75 else None
+        with s.an((x - .1 - .35 * h, 0, 0), (0, -52, 0), 1.14): w.pirat(s, T, h, f)
+    return s
+
+
+def spielstein(name):
+    """Stehende Figur für die Insel, im Blickwinkel des Spielplans."""
+    s = Teil(128, 136, 40, unten=.2)
+    if name == 'seeschlange': s.meer(0, '#7fbdbb', '#5a9fa6', amp=.03, freq=1.4)
+    else: s.boden((0, 0, 0), '#fff', art=FAENGER | KEIN_SCHATTEN)
+    p, d, g = {'spinne': ((0, 0, .1), -24, .95), 'riese': ((.2, 0, 0), -14, .82), 'geist': ((-.1, 0, 0), -14, .92), 'seeschlange': ((-.25, 0, 0), 14, .78), 'pirat': ((.08, 0, 0), -24, 1.18)}[name]
+    with s.an(p, (0, d, 0), g): getattr(w, name)(s)
+    return s
+
+
+def trophaee(name):
+    """Goldmedaille mit dem Kopf des Besiegten; 250.000 Miskhals in Basra."""
+    s = Szene(96, 96, fein=4, ort=(0, 0, 9), ziel=(0, 0, 0), ortho=1.0, hintergrund=0, strich=.75, schraffur=.4, sonne=(-.5, .6, .8)); g = M(GOLD, glanz=.6)
+    with s.gruppe(): s.zyl((0, 0, -1.2), .93, .93, .2, g, rot=(90, 0, 0)); s.zyl((0, 0, -1.1), .76, .76, .3, '#1f6f78', rot=(90, 0, 0), op='weg')
+    with s.gruppe(): s.zyl((0, 0, -1.3), .8, .8, .1, M('#2b7f86', 'zacken', f2='#246d76', s=5, par=3), rot=(90, 0, 0))
+    with s.gruppe(): s.ring((0, 0, -.98), .84, .05, M('#f5d368', 'ringe', f2='#c98f2a', s=6, glanz=.6), rot=(90, 0, 0))
+    for i in range(12): a = i * .5236; s.ell((.845 * math.cos(a), .845 * math.sin(a), -.95), .05, M('#fff0b0', glanz=.8))
+    p, d, g = {'spinne': ((0, -.62, -.4), 0, .95), 'riese': ((0, -1.78, -.4), -16, .82), 'geist': ((-.1, -2.62, -.4), -10, .98), 'seeschlange': ((.62, -1.5, -.4), 26, .9), 'pirat': ((.0, -2.72, -.4), -18, 1.72)}[name]
+    n = len(s.gruppen)
+    with s.an(p, (0, d, 0), g): getattr(w, name)(s, **({'lampe': False} if name == 'geist' else {}))
+    im = s.bild(); h, b = im.shape[:2]; y, x = np.mgrid[0:h, 0:b]; r = np.hypot((x + .5) / b * 2 - 1, (y + .5) / h * 2 - 1)      # was über die Medaille ragt, bleibt nur oben stehen
+    im[(r > .985)] = 0
+    return np.ascontiguousarray(im), 96, 96, s.fein
+
+
+# ================================================================ Porträts der Kapitäne
 KAPITAENE = {
-    'rot': dict(haut=0, turban='#cc4636', hemd='#f0e6cc', weste='#7a3038', bart='#2b1c1c', feder=True),
-    'blau': dict(haut=2, turban='#3a6fb8', hemd='#d9c79a', weste='#2f4f80', bart='#3a3038'),
-    'gelb': dict(haut=3, turban='#e6b437', hemd='#8a5a3a', weste='#c98a2a', bart='#e6dccb'),
-    'gruen': dict(haut=1, turban='#3f9257', hemd='#e6d8b4', weste=None, bart=None, tuch=True),
-    'weiss': dict(haut=1, turban='#efe6d2', hemd='#6a7f98', weste='#4a4458', bart='#6a4a2a', feder=True),
+    'rot': dict(haut='#d6a077', hemd='#f1e6cc', weste='#7f2c36', hut='turban', hutfarbe='#cf3f38', bart='spitz', brauen=.4, mund=.4),
+    'blau': dict(haut='#8a5638', hemd='#e6d6ae', weste='#2f4f8a', hut='turban', hutfarbe='#3a72c4', bart='voll', brauen=.8),
+    'gelb': dict(haut='#b9794e', hemd='#7a4a34', weste='#c98a2a', hut='turban', hutfarbe='#efbf3a', bart='lang', bartfarbe='#e9e0d0', nase=1.3, mund=.3),
+    'gruen': dict(haut='#c98d5e', hemd='#efe2c2', weste='#2f6a45', hut='tuch', hutfarbe='#3f9a55', bart=None, haar='#2a1a16', ohrring=True, augen='offen', mund=.5),
+    'weiss': dict(haut='#6f4229', hemd='#5f7a9a', weste='#3f3a54', hut='turban', hutfarbe='#f7f1e2', bart='schnurr', brauen=.2, mund=.3, augen='offen')}
+
+
+def portraet(farbe):
+    f = SEGEL[farbe][0]; s = Szene(128, 128, fein=4, ort=(0, 1.55, 4), ziel=(0, 1.5, 0), fov=20, strich=.9, sonne=(-.5, .55, .85), **{**TAG, 'wolken': .5}); s.meer(-.6)
+    k = dict(KAPITAENE[farbe]); hd = {x: k.pop(x) for x in ('hemd', 'weste')}
+    s.kap((1.0, -1, -2.5), (1.15, 5, -2.5), .1, .08, '#6b4329'); s.platte((0, 0, -3), [(-3, .9), (1.1, 3.4), (.9, 1.2)], .02, f, bauch=.3)
+    mensch(s, (0, 0, 0), {'rot': 16, 'blau': -18, 'gelb': 14, 'gruen': -14, 'weiss': 18}[farbe], 1, hose='#3a4a7a', kopfgross=1.12, **hd, **k); return s
+
+
+def rahmen_rund(farbe):
+    """Goldring für Porträts, in Spielerfarbe eingelegt; liegt über portraets/<farbe>."""
+    s = Szene(128, 128, fein=4, ort=(0, 0, 9), ziel=(0, 0, 0), ortho=1.0, hintergrund=0, strich=.8, schraffur=.3, sonne=(-.5, .6, .8))
+    with s.gruppe(): s.ring((0, 0, 0), .87, .085, M(GOLD, glanz=.6), rot=(90, 0, 0))
+    with s.gruppe(): s.ring((0, 0, .07), .87, .04, M(SEGEL[farbe][0], glanz=.5), rot=(90, 0, 0))
+    for i in range(8): a = i * .7854 + .3927; s.ell((.87 * math.cos(a), .87 * math.sin(a), .08), .065, M('#f8dc7c', glanz=.8))
+    return s
+
+
+# ================================================================ Wirkungen, 128 × 128
+def _w(unten=.5, **o): return Szene(128, 128, **{**dict(fein=3, ort=(0, 0, 9), ziel=(0, 0, 0), ortho=1.0, hintergrund=0, strich=.85, schraffur=.35, sonne=(-.5, .65, .7)), **o})
+def _flach(): return Bild(128, 128, 3, zitter=.1)
+def _polar(x, y, w_, l): return (x + math.cos(math.radians(w_)) * l, y - math.sin(math.radians(w_)) * l)
+WEISS_ = M('#f2f9f4', schraff=.2); SPITZE = '#5a9fa6'
+
+
+def e_gischt(t):
+    s = _w(); r = random.Random(4); T = t * .92
+    with s.gruppe(k=.07):
+      for i in range(26):
+        a, v = r.uniform(-1.05, 1.05), r.uniform(1.3, 2.7); x, y = math.sin(a) * v * T * .75, -.8 + math.cos(a) * v * T * 1.5 - 2.5 * T * T; g = r.uniform(.07, .16) * (1 - T * .8)
+        if y > -.95: s.ell((x, y, r.uniform(-.2, .2)), (g * .8, g * 1.5, g * .8), WEISS_, rot=(0, 0, -math.degrees(a)))
+    with s.gruppe(k=.12): [s.ell((math.sin(i * .9 - 2.7) * (.25 + .55 * T), -.82 + .5 * math.sin(math.pi * min(1, T * 1.5)) * math.cos((i - 3) * .42) * (i % 2 * .4 + .6), 0), .2 * (1 - .75 * T), WEISS_, d=(KNITTER, .05, 7, i)) for i in range(7)]
+    return s
+
+
+def e_treffer(t):
+    b = _flach(); k = min(1, t * 2.4) ** .6; g = 1 - max(0, t - .45) / .6
+    if t < .97:
+        for R, f in ((58, '#c8362e'), (44, '#f2a32c'), (28, '#fff3b8')):
+            p = []
+            for i in range(20): a = i * 18 + 6 + 8 * t; q = R * k * (1 if i % 2 == 0 else .5) * (.85 + .25 * math.sin(i * 2.3)) * (g if f != '#c8362e' else g ** .5); p.append((*_polar(64, 64, a, max(1.5, q)), 1))
+            b.form(p, f, tief=0, w=2 if f == '#c8362e' else 1)
+    if t > .3: [b.linie([_polar(64, 64, i * 45 + 20, 26 + 34 * t), _polar(64, 64, i * 45 + 20, 34 + 34 * t + 8 * g)], 4 * g + .5, '#5a2430') for i in range(8)]
+    return b
+
+
+def e_goldregen(t):
+    s = _w(); r = random.Random(3); g = M(GOLD, glanz=.7)
+    for i in range(20):
+        x, ph, v = r.uniform(-.85, .85), r.random() * .45, r.uniform(.9, 1.25); u = t * 1.2 - ph + .3; q = i % 5
+        if u < 0: continue
+        y = max(-.86 + .1 * q * (1 - abs(x)), 1.1 - 2.1 * u * u * v); liegt = y <= -.8 + .1 * q; muenze(s, (x * (.8 if liegt else 1), y, .1 * q), .15, (72 if liegt else 90 + 300 * u + i * 40, i * 50, 20 * (i % 3)))
+    return s
+
+
+def e_tod(t):
+    s = _w(); r = random.Random(1); a = 1 - (1 - t) ** 2
+    with s.gruppe(KEIN_SCHATTEN, k=.1): [s.ell((math.cos(i * .9 + t) * (.25 + .55 * a), -.45 + .35 * math.sin(i * .9 + t) + .4 * a, -.8), .32 * (1.1 - .8 * t), M('#5f5674', 'flecken', f2='#77698c', s=2), d=(KNITTER, .08, 4, i)) for i in range(7)]
+    with s.an((0, -.35 + .4 * a, 0), (0, 14 * math.sin(t * 9), 0), .62 + .22 * a): totenschaedel(s)
+    return s
+
+
+def totenschaedel(s, f='#f1e6cc', knochen=True):
+    k = M(f, 'flecken', f2=_heller(f, .9), s=2.5)
+    if knochen:
+        for q in (1, -1):
+            with s.gruppe(k=.05): s.kap((-.75 * q, -.62, -.3), (.75 * q, .05 - .1, -.3), .075, .075, k); [s.ell((x * q, y, -.3), .11, k) for x, y in ((-.78, -.53), (-.72, -.7), (.78, -.17), (.72, 0.0))]
+    with s.gruppe(k=.1):
+        s.ell((0, .22, 0), (.6, .55, .55), k); s.ell((0, -.28, .2), (.36, .24, .3), k); s.ell((.36, -.05, .3), (.15, .1, .13), k); s.ell((-.36, -.05, .3), (.15, .1, .13), k)
+        for x in (.22, -.22): s.ell((x, .08, .5), (.155, .15, .25), '#241720', op='weg', k=.04)
+        s.ell((0, -.13, .56), (.06, .1, .2), '#241720', op='weg', k=.02)
+    for i in range(5): s.box(((i - 2) * .11, -.42, .42 - .02 * (i - 2) ** 2), (.045, .09, .04), '#fbf4e0', rund=.03)
+
+
+def e_blitz(t):
+    b = _flach(); i = round(t * 9)
+    def zacke(x, h, br):
+        p = [(x + 14, 2), (x - 10, h * .42), (x + 4, h * .42), (x - 14, h)]; q = [(x + 10, h * .34), (x - 2, h * .34), (x + 14 + br, 2)]; b.form(eckig(p + q), '#fff0a0', tief=0, w=2.2, ink='#5a4a9a'); b.flaeche(eckig([(x + 15, 6), (x - 4, h * .39), (x + 8, h * .39), (x - 8, h * .8), (x + 6, h * .37), (x + 1, h * .37), (x + 18, 6)]), '#ffffff')
+    if i in (1, 2, 4, 5): b.flaeche(kreis(60, 112, 34 - 4 * (i % 2), 10), '#fbe58a'); zacke(66 if i < 3 else 74, 114, 10)
+    elif i in (0, 3): zacke(66, 60 if i == 0 else 100, 6)
+    if i >= 2:
+        b.form(kreis(60, 114, 10 + 3 * i, 3 + .8 * i, 20), '#4a3a48', tief=0, w=1)
+        for k in range(7): a = 20 + k * 23; q = 12 + (i - 2) * 6; b.linie([_polar(60, 112, a, q), _polar(60, 112, a, q + 9)], 4 * (1.25 - t), '#f0932c')
+    return b
+
+
+def e_rauch(t):
+    s = _w()
+    with s.gruppe(KEIN_SCHATTEN, k=.13 * (1 - t) + .01):
+      for i in range(9): a = i * .7 + .4 * t; q = .12 + .62 * t ** .7; g = (.4 if i % 2 else .3) * (1 - t ** 2.2) + .015; s.ell((math.cos(a) * q, -.1 + math.sin(a) * q * .85 + .25 * t, .2 * math.sin(i * 2)), g, M(('#ddd3cc', '#c4b9bb', '#cfc4c8')[i % 3], 'flecken', f2='#ece4dc', s=2.4), d=(KNITTER, .09 * (1 - t), 4, i))
+    return s
+
+
+def e_taube(t):
+    s = _w()
+    with s.an((0, -.05 + .08 * math.sin(TAU * t), 0), m=w.flug((-.75, .12, .6), (.15, .85, .5)), skal=.92): w.taube(s, .75 * math.sin(TAU * t)); s.bez((.42, .02, 0), (.5, -.1, .05), (.6, -.2, .12), .012, .008, '#4f7a3a'); [s.blatt((.5 + .03 * i, -.1 - .04 * i, .05), (.55 + .03 * i, -.1 - .04 * i, .14), (.6 + .03 * i, -.16 - .04 * i, .2), .03, '#5f9a44') for i in range(3)]
+    return s
+
+
+def e_sanduhr(t):
+    s = _w(); u = min(1, t / .78); dreh = 0 if t < .78 else 180 * (t - .78) / .22; sand = M('#efb648', schraff=.4)
+    with s.an((0, 0, 0), (0, 12, dreh), .92):
+        for y in (-.88, .88):
+            with s.gruppe(): s.zyl((0, y - .07, 0), .58, .58, .14, holz('#8a4f2c', 5)); s.zyl((0, y - .1 if y > 0 else y + .04, 0), .5, .5, .06, M(GOLD, glanz=.5))
+        for i in range(4): a = i * 1.571 + .785; s.kap((.5 * math.cos(a), -.85, .5 * math.sin(a)), (.5 * math.cos(a), .85, .5 * math.sin(a)), .035, .035, M(GOLD, glanz=.5))
+        o = (1 - u) ** .6; d = u ** .6
+        if o > .06: s.dreh((0, .07, 0), [(.03, 0), (.36 * o, .62 * o), (.36 * o, .62 * o + .01)], sand, art=KEIN_SCHATTEN)
+        if d > .06: s.dreh((0, -.8, 0), [(.4, 0), (.38, .1 * d), (.03, .62 * d)], sand, art=KEIN_SCHATTEN)
+        if 0 < u < 1: s.kap((0, .08, 0), (0, -.78, 0), .018, .018, sand, art=KEIN_SCHATTEN | OHNE_TUSCHE)
+        for q in (1, -1):                                                  # Glas nur als Kontur
+            for a in (-1, 1): s.bez((a * .43, q * .8, .0), (a * .46, q * .32, .0), (a * .05, 0, .0), .018, .018, M('#cfe9ee', glanz=.8, leucht=.6), art=KEIN_SCHATTEN)
+        s.bez((-.3, .7, .3), (-.33, .45, .3), (-.2, .3, .3), .022, .01, M('#ffffff', leucht=1), art=KEIN_SCHATTEN | OHNE_TUSCHE)
+    return s
+
+
+def e_wind(t):
+    b = _flach()
+    for i, (y, l, dy) in enumerate(((34, 74, -1), (64, 92, 1), (92, 60, -1))):
+        x = -56 + 220 * ((t + i * .29) % 1); p = [(x - l * .5, y + 3), (x - l * .15, y - 5 * dy), (x + l * .22, y + 1), (x + l * .46, y - 10 * dy), (x + l * .36, y - 21 * dy), (x + l * .2, y - 15 * dy), (x + l * .25, y - 7 * dy)]
+        b.linie(p, 8, '#2f7683'); b.linie(p, 5, '#f4faf4')
+    return b
+
+
+def e_duell(t):
+    s = _w(); zu = min(1, t * 2.3) ** 2 if t < .45 else 1 - .7 * ((t - .45) / .55)
+    for q in (1, -1):
+        a = math.radians(8 + 36 * zu); p = np.array((q * (.95 - .42 * zu), -.72, .12 * q)); 
+        with s.an(p, m=np.diag([q, 1., 1.])): saebel(s, (0, 0, 0), (-math.sin(a), math.cos(a), 0), 1.5)
+    if .36 < t < .85:
+        g = 1 - (t - .36) / .5
+        for i in range(10): a = i * .628; R = .12 + .75 * (t - .36); s.kap((math.cos(a) * R, .28 + math.sin(a) * R, .5), (math.cos(a) * (R + .2 * g), .28 + math.sin(a) * (R + .2 * g), .5), .045 * g + .005, .005, M(('#ffd23f', '#fff6c8')[i % 2], leucht=1.2), art=KEIN_SCHATTEN)
+    return s
+
+
+def e_schatz(t):
+    s = _w(ort=(0, 3.2, 8.4), ziel=(0, 0, 0)); o = max(0, min(1, (t - .12) * 2.4)); r = 4 * math.sin(t * 60) if t < .14 else 0
+    with s.an((0, -.78, 0), (0, -22, r), 1.0): truhe(s, (0, 0, 0), .62, auf=95 * (1 - (1 - o) ** 2), fuell=1 if o > .1 else None)
+    if t > .4:
+        T = t - .4; q = random.Random(7)
+        for i in range(12): a = q.uniform(-.75, .75); v = q.uniform(1.6, 2.7); p = (math.sin(a) * v * T * .8, -.2 + math.cos(a) * v * T - 1.9 * T * T, .3); (muenze(s, p, .11, (90 + 500 * T, i * 40, 0)) if i % 3 else brillant(s, p, .12, (200 * T, 40 * i, 0)))
+    return s
+
+
+def e_funkeln(t):
+    b = _flach()
+    for i, (x, y, g) in enumerate(((40, 44, 20), (88, 34, 15), (78, 86, 22), (34, 92, 13))):
+        q = max(0, math.sin(math.pi * ((t + i * .27) % 1))) ** 1.5 * g
+        if q > 1: b.form(eckig([(x, y - q), (x + q * .2, y - q * .2), (x + q, y), (x + q * .2, y + q * .2), (x, y + q), (x - q * .2, y + q * .2), (x - q, y), (x - q * .2, y - q * .2)]), '#fff6c0', tief=0, w=1.3, ink='#c98a2a')
+    return b
+
+
+WIRKUNGEN = {                                                                       # Zeichner, Bilder, Schleife, Bilder je Sekunde, Einsatz
+    'gischt': (e_gischt, 10, False, 14, 'Aufspritzendes Wasser: Ankunft an einer Insel, Seeschlange, Untergang'),
+    'treffer': (e_treffer, 8, False, 16, 'Schlag im Kampf gegen Ungeheuer oder Piraten'),
+    'goldregen': (e_goldregen, 14, False, 14, 'Miskhals erhalten: Karte 1e, 12, 13, Verkauf, Trophäe eintauschen'),
+    'tod': (e_tod, 10, False, 10, 'Tod des Abenteurers (Wurf 1 bei Karte 21 oder gegen ein Ungeheuer)'),
+    'blitz': (e_blitz, 10, False, 14, 'Unglück: Karte 2 und andere Verluste'),
+    'rauch': (e_rauch, 10, False, 14, 'Etwas verschwindet: besiegte Figur, abgelegte Karten'),
+    'taube': (e_taube, 10, True, 12, 'Erzählung: Taubenkarte in Nhill, Ayr oder Souan vorzeigen'),
+    'sanduhr': (e_sanduhr, 16, True, 8, 'Karte 4: eine Runde aussetzen; auch als Warteanzeige'),
+    'wind': (e_wind, 10, True, 12, 'Karte 5: sofort noch einmal am Zug'),
+    'duell': (e_duell, 10, False, 14, 'Zweikampf: Karten werden ausgelegt'),
+    'schatz': (e_schatz, 14, False, 12, 'Verlorenen Schatz oder Höhleninhalt nehmen'),
+    'funkeln': (e_funkeln, 10, True, 10, 'Hervorhebung: neue Ware, gewonnene Trophäe'),
 }
-
-
-def portraet(b, farbe):
-    b.verlauf([(0, '#6fbcd0'), (.62, '#cfe6d2'), (.63, '#46a09c'), (1, '#2f7f82')])
-    wolke(b, 22, 24, .7), wolke(b, 82, 36, .5)
-    k = dict(KAPITAENE[farbe])
-    figur(b, 46, 226, 1.72, arme=((8, 20), (-8, -10)), **k)
-    if farbe == 'gruen':       # Ohrring der Kapitänin
-        b.linie(kreis(37, 71, 3.4, n=8), 1.8, '#e8bd4a', spitz=False)
-    if farbe == 'blau':        # Narbe
-        b.linie([(56, 53), (60, 65)], 1.4, '#c98a7a', spitz=False)
-    b.linie(eckig([(1, 1), (95, 1), (95, 95), (1, 95), (1, 1)]), 4.6, INK, spitz=False)
-    b.linie(eckig([(2, 2), (94, 2), (94, 94), (2, 94), (2, 2)]), 2.4, SEGEL[farbe], spitz=False)
-
-
-# --- Bedienelemente
-
-def tafel(b):
-    """Pergament für Dialoge, als border-image mit 24 Pixeln Randbreite schneidbar."""
-    w, h = b.w, b.h
-    b.form(rechteck(3, 3, w - 6, h - 6), '#8a5a34', tief=0, licht=2, w=1.6)
-    b.form(rechteck(9, 9, w - 18, h - 18), '#f3e3bd', tief=0, licht=0, w=1.2)
-    b.linie(eckig([(13, 13), (w - 13, 13), (w - 13, h - 13), (13, h - 13), (13, 13)]), 1, '#c09a5c', spitz=False)
-    for x in (9, w - 9):
-        for y in (9, h - 9):
-            b.form(eckig([(x - 7, y), (x, y - 7), (x + 7, y), (x, y + 7)]), '#e0ac3a', tief=2, w=1.2), b.flaeche(kreis(x, y, 1.6), INK)
-
-
-def knopf(b, zustand):
-    f = {'normal': '#c4503e', 'aktiv': '#dc6a4c', 'gedrueckt': '#9a3a34', 'gesperrt': '#a59a90'}[zustand]
-    d = 2 if zustand == 'gedrueckt' else 0
-    w, h = b.w, b.h
-    b.form([(8, 3 + d, 1), (w - 8, 3 + d, 1), (w - 3, 8 + d, 1), (w - 3, h - 8, 1), (w - 8, h - 3, 1), (8, h - 3, 1), (3, h - 8, 1), (3, 8 + d, 1)], dunkel(f, .45), tief=0, licht=0, w=1.6)
-    b.form([(8, 3 + d, 1), (w - 8, 3 + d, 1), (w - 3, 8 + d, 1), (w - 3, h - 12 + d, 1), (w - 8, h - 7 + d, 1), (8, h - 7 + d, 1), (3, h - 12 + d, 1), (3, 8 + d, 1)], f, tief=0, licht=2, w=1.4)
-    b.linie([(9, h - 10 + d), (w - 9, h - 10 + d)], 1, dunkel(f, .4), spitz=False)
-    for x in (10, w - 10):
-        b.flaeche(eckig([(x - 3, h / 2 - 2 + d), (x, h / 2 - 5 + d), (x + 3, h / 2 - 2 + d), (x, h / 2 + 1 + d)]), '#f0c45a')
-
-
-def logo(b):
-    w, h = b.w, b.h
-    b.text(w / 2, 88, 'SINDBAD', 88, '#7a2a2a', schrift='Nimbus Roman', rand=(INK, 9))
-    b.text(w / 2, 85, 'SINDBAD', 88, '#eeb63c', schrift='Nimbus Roman', rand=('#7a2a2a', 3))
-    k = [(0, 0), (w, 0), (w, 56), (0, 56)]
-    with b.maske(eckig(k)):
-        b.text(w / 2, 85, 'SINDBAD', 88, '#fbdc7c', schrift='Nimbus Roman')
-    b.linie([(40, 102), (w / 2, 106), (w - 40, 102)], 3, INK), b.linie([(44, 102), (w / 2, 106), (w - 44, 102)], 1.5, '#eeb63c')
-
-
-def kartenruecken(b, farbe):
-    """Grün: unerforschte Welt mit Seeungeheuer. Gelb: bekannte Welt mit Hafenstadt."""
-    from karten import rund, X0, Y0, X1, Y1, PAPIER, BREITE, HOEHE
-    f, tiefe = ('#3f9e6c', '#1f6a4c') if farbe == 'gruen' else ('#e6b437', '#b9762a')
-    b.flaeche(rund(0, 0, BREITE, HOEHE, 17), PAPIER)
-    innen = rund(X0, Y0, X1 - X0, Y1 - Y0, 12)
-    with b.maske(innen):
-        b.flaeche(rechteck(0, 0, BREITE, HOEHE), f)
-        for i in range(-2, 13):
-            for j in range(-2, 19):
-                x, y = 24 + i * 24 + (j % 2) * 12, 20 + j * 21
-                b.form(eckig([(x - 8, y), (x, y - 8), (x + 8, y), (x, y + 8)]), mix(f, tiefe, .35), tief=0, licht=0, ink=mix(f, tiefe, .8), w=.8)
-        b.form(kreis(120, 188, 88, 118, 30), tiefe, tief=0, licht=0, w=1.6), b.form(kreis(120, 188, 82, 111, 30), '#f3dfae', tief=0, licht=0, w=1.2)
-        k = kreis(120, 188, 76, 105, 30)
-        with b.maske(k):
-            with b.bei(40, 80):
-                if farbe == 'gruen':
-                    himmel(b, 'nacht', 160, 130), b.flaeche(kreis(112, 40, 13), '#f6eed0')
-                    meer(b, 124, 160, 100, '#2f7f7a')
-                    from figuren import seeschlange
-                    with b.bei(82, 176, 1.05):
-                        seeschlange(b, 0, 'ruhe')
-                    feluke(b, 116, 132, .4, 'weiss')
-                else:
-                    himmel(b, 'abend', 160, 130, 2), stadt(b, 82, 134, 160, 66, 5, tuerme=2)
-                    meer(b, 130, 160, 100), feluke(b, 82, 182, .95, 'rot')
-        b.form(k, f, tief=0, licht=0, deck=0, w=1.4)
-        for y in (46, 330):
-            b.form(kreis(120, y, 15), '#f3dfae', tief=0, w=1.4)
-            with b.bei(120, y, .52):
-                z.totenkopf(b, '#f3dfae') if farbe == 'gruen' else z.waage(b, '#f3dfae')
-    b.linie(innen + [innen[0]], 1.6, spitz=False)

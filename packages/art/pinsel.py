@@ -1,7 +1,6 @@
-"""Zeichenwerkzeug: Tuschelinie, Aquarellfläche, Schraffur und der Export als Pixel-SVG.
+"""Flache Zeichnungen: Tuschelinie, Fläche, Schraffur, Schrift. Für Symbole, Kartenfelder und Bedienelemente.
 
-Gezeichnet wird in Zielpixeln. `Bild.rastern` rendert vierfach vergrößert über resvg,
-verkleinert, legt Papierkorn darüber und `als_svg` fasst gleichfarbige Pixel zu Pfaden zusammen.
+Gezeichnet wird in Zielpixeln. `Bild.pixel` rendert groß über resvg, `modell.vektor` macht daraus glatte Pfade ohne Schriften.
 """
 import math, random, subprocess, tempfile, os
 from contextlib import contextmanager
@@ -9,7 +8,6 @@ import numpy as np
 from PIL import Image
 
 INK = '#1d1620'
-SS = 4  # Überabtastung
 
 
 def rgb(c):
@@ -74,7 +72,7 @@ def kurve(pts, zu):
             m = max(1, int(d / 5))
             out += [(a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m) for j in range(m)]
         else:
-            out += _cr(vor, a, b, nach, max(2, min(24, int(d / 2.2))))
+            out += _cr(vor, a, b, nach, max(4, min(60, int(d * 1.3))))
     if not zu:
         out.append(P[-1])
     return out
@@ -131,14 +129,14 @@ class Bild:
         n = len(P)
         if n < 2:
             return
-        phase = s.r.uniform(0, 6)
+        phase, weg, L = s.r.uniform(0, 6), 0, max(1e-6, sum(math.dist(P[i], P[i + 1]) for i in range(n - 1)))
         teile = []
-        for i in range(0, n - 1, 2):
-            u = i / max(1, n - 1)
-            druck = .82 + .28 * math.sin(phase + i * .33) + s.r.uniform(-.08, .08)
+        for i in range(n - 1):
+            weg += math.dist(P[i], P[i + 1])
+            druck = .92 + .2 * math.sin(phase + weg * .13)
             if spitz:
-                druck *= .35 + .85 * math.sin(math.pi * min(1, max(0, u * .92 + .06)))
-            teile.append('<path d="%s" stroke-width="%.2f"/>' % (pfad(P[i:i + 3], False), max(.3, w * druck)))
+                druck *= .3 + .9 * math.sin(math.pi * min(1, max(0, weg / L * .92 + .06)))
+            teile.append('<path d="%s" stroke-width="%.2f"/>' % (pfad(P[i:i + 2], False), max(.3, w * druck)))
         s.el.append('<g fill="none" stroke="%s" stroke-linecap="round" stroke-linejoin="round">%s</g>' % (farbe, ''.join(teile)))
 
     def linie(s, pts, w=None, farbe=INK, spitz=True):
@@ -232,120 +230,10 @@ class Bild:
     def svg(s):
         return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d"><defs>%s</defs>%s</svg>' % (s.w, s.h, ''.join(s.defs), ''.join(s.el)))
 
-    def rastern(s, korn=4, seed=7, ruhe=None):
+    def pixel(s, fein):
+        """RGBA in fein-facher Größe."""
         with tempfile.TemporaryDirectory() as tmp:
             a, b = os.path.join(tmp, 'a.svg'), os.path.join(tmp, 'a.png')
             open(a, 'w').write(s.svg())
-            subprocess.run(['resvg', '-w', str(s.w * SS), a, b], check=True, capture_output=True)
-            im = np.asarray(Image.open(b).convert('RGBA')).astype(float)
-        im = im.reshape(s.h, SS, s.w, SS, 4)
-        al = im[..., 3:4] / 255
-        A = al.mean((1, 3))
-        F = (im[..., :3] * al).sum((1, 3)) / np.maximum(al.sum((1, 3)), 1e-6)
-        if korn:
-            k = _korn(s.w, s.h, seed)[..., None] * korn
-            if ruhe:    # der Papierrand bleibt fast glatt
-                k = np.where(np.abs(F - np.array(rgb(ruhe))).max(-1, keepdims=True) < 6, k * .15, k)
-            F = F + k
-        # Tuschelinien nach dem Verkleinern wieder kräftigen
-        lum = F.mean(-1, keepdims=True)
-        F = np.where(lum < 88, F * (.55 + .45 * lum / 88), F)
-        return np.dstack([np.clip(F, 0, 255), (A[..., 0] >= .5) * 255.])
-
-
-def _korn(w, h, seed):
-    """Pigmentflecken: weiches Rauschen in zwei Größen."""
-    g = np.random.default_rng(seed)
-    out = np.zeros((h, w))
-    for zelle, st in ((26, 1.), (7, .65)):
-        k = Image.fromarray(g.standard_normal((h // zelle + 3, w // zelle + 3)).astype('f4'))
-        k = k.resize(((w // zelle + 3) * zelle, (h // zelle + 3) * zelle), Image.BICUBIC)
-        out += np.asarray(k)[:h, :w] * st
-    return out
-
-
-BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 - .47
-
-
-def palette(raster, farben):
-    """Gemeinsame Palette für ein Bild oder alle Frames einer Animation."""
-    px = np.concatenate([r[r[..., 3] > 0][:, :3] for r in raster]).astype(int)
-    grob = px >> 2
-    _, erste, zahl = np.unique(grob[:, 0] * 4096 + grob[:, 1] * 64 + grob[:, 2], return_index=True, return_counts=True)
-    # Wurzel der Häufigkeit: kleine Farbtupfer behalten eine eigene Farbe
-    q = np.repeat(px[erste], np.ceil(np.sqrt(zahl) * 1.5).astype(int), axis=0)
-    p = Image.fromarray(q[None].astype('uint8')).quantize(farben, method=Image.MEDIANCUT, kmeans=3)
-    pal = np.array(p.getpalette()[:farben * 3]).reshape(-1, 3)
-    return np.unique(pal, axis=0)
-
-
-def zuordnen(r, pal, dither=0):
-    h, w = r.shape[:2]
-    F = r[..., :3].copy()
-    if dither:
-        F += np.tile(BAYER, (h // 4 + 1, w // 4 + 1))[:h, :w, None] * dither
-    g = np.array([.55, 1, .4])  # grobe Wahrnehmungsgewichtung
-    d = (((F[:, :, None] - pal[None, None]) ** 2) * g).sum(-1)
-    idx = d.argmin(-1)
-    idx[r[..., 3] == 0] = -1
-    # einzelne Ausreißerpixel an die Umgebung angleichen
-    if not dither:
-        P = np.pad(idx, 1, constant_values=-2)
-        n = [P[:-2, 1:-1], P[2:, 1:-1], P[1:-1, :-2], P[1:-1, 2:]]
-        allein = (n[0] != idx) & (n[1] != idx) & (n[2] != idx) & (n[3] != idx) & (n[0] == n[1]) & (n[2] == n[3]) & (n[0] == n[2]) & (n[0] >= 0) & (idx >= 0)
-        idx = np.where(allein, n[0], idx)
-    return idx
-
-
-def _umriss(m):
-    """Außenkanten einer Pixelmaske als geschlossene Züge."""
-    P = np.pad(m, 1)
-    kanten = {}
-    def add(ys, xs, dx0, dy0, dx1, dy1):
-        for y, x in zip(ys.tolist(), xs.tolist()):
-            kanten.setdefault((x + dx0, y + dy0), []).append((x + dx1, y + dy1))
-    i = P[1:-1, 1:-1]
-    add(*np.nonzero(i & ~P[:-2, 1:-1]), 0, 0, 1, 0)
-    add(*np.nonzero(i & ~P[1:-1, 2:]), 1, 0, 1, 1)
-    add(*np.nonzero(i & ~P[2:, 1:-1]), 1, 1, 0, 1)
-    add(*np.nonzero(i & ~P[1:-1, :-2]), 0, 1, 0, 0)
-    teile, letzter = [], None
-    while kanten:
-        start = next(iter(kanten))
-        zug, cur, richt = [start], start, None
-        while True:
-            opt = kanten[cur]
-            j = 0
-            if len(opt) > 1 and richt:   # an Berührungsecken rechts abbiegen: Pixel bleiben getrennt
-                for k, o in enumerate(opt):
-                    if (o[0] - cur[0], o[1] - cur[1]) == (-richt[1], richt[0]):
-                        j = k
-            nxt = opt.pop(j)
-            if not opt:
-                del kanten[cur]
-            r = (nxt[0] - cur[0], nxt[1] - cur[1])
-            if r == richt:
-                zug[-1] = nxt
-            else:
-                zug.append(nxt)
-            richt, cur = r, nxt
-            if cur == start:
-                break
-        s = 'M%d %d' % zug[0] if letzter is None else 'm%d %d' % (zug[0][0] - letzter[0], zug[0][1] - letzter[1])
-        for a, b in zip(zug, zug[1:-1]):
-            s += 'h%d' % (b[0] - a[0]) if a[1] == b[1] else 'v%d' % (b[1] - a[1])
-        teile.append(s + 'z')
-        letzter = zug[0]
-    return ''.join(teile).replace(' -', '-')
-
-
-def als_svg(idx, pal, titel):
-    h, w = idx.shape
-    werte, zahl = np.unique(idx[idx >= 0], return_counts=True)
-    out = []
-    voll = (idx >= 0).all()
-    for k, i in enumerate(werte[np.argsort(-zahl)]):
-        d = 'M0 0h%dv%dh-%dz' % (w, h, w) if voll and k == 0 else _umriss(idx == i)
-        out.append('<path fill="%s" d="%s"/>' % (hexa(pal[i]), d))
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" shape-rendering="crispEdges">'
-            '<title>%s</title>%s</svg>\n' % (w, h, w, h, titel, ''.join(out)))
+            subprocess.run(['resvg', '-w', str(s.w * fein), a, b], check=True, capture_output=True)
+            return np.ascontiguousarray(np.asarray(Image.open(b).convert('RGBA')))
