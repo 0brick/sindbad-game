@@ -277,8 +277,10 @@ class _TopBar extends StatelessWidget {
             liveRegion: true,
             child: Container(
               constraints: const BoxConstraints(maxWidth: 560),
-              margin: const EdgeInsets.only(top: 9),
-              child: Text(text, textAlign: TextAlign.center, style: title.copyWith(fontSize: wide ? 21 : 18, height: 1.3, fontWeight: FontWeight.w400, color: const Color(0xffffedc2), shadows: const [Shadow(color: ink, blurRadius: 3), Shadow(color: ink, blurRadius: 6), Shadow(color: ink, blurRadius: 12), Shadow(color: ink, blurRadius: 16)])),
+              margin: const EdgeInsets.fromLTRB(10, 9, 10, 0),
+              padding: const EdgeInsets.fromLTRB(18, 7, 18, 9),
+              decoration: BoxDecoration(color: const Color(0xc72a1710), borderRadius: BorderRadius.circular(18)),
+              child: Text(text, textAlign: TextAlign.center, style: title.copyWith(fontSize: wide ? 21 : 18, height: 1.3, fontWeight: FontWeight.w400, color: const Color(0xffffedc2))),
             ),
           ),
         if (s.deadline != null && !d.busy && s.myDecision) Container(margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.fromLTRB(6, 3, 12, 4), decoration: BoxDecoration(color: const Color(0xd92a1710), borderRadius: BorderRadius.circular(16)), child: _Clock(s.deadline!)),
@@ -442,7 +444,7 @@ class _Tools extends StatelessWidget {
       RoundButton('menue', 'Menü', size: small ? 46 : 52, onPressed: () => showSettings(context, onLeave: app.leave)),
       RoundButton('logbuch', 'Logbuch', size: small ? 46 : 52, onPressed: () => showLog(context, d, s)),
       RoundButton('hilfe', 'Spielregeln', size: small ? 46 : 52, onPressed: () => showHelp(context)),
-      if (!small) Semantics(label: 'Runde ${s.game!.round}', child: Padding(padding: const EdgeInsets.only(left: 4), child: Text('Runde ${s.game!.round}', style: strong.copyWith(color: cream, fontSize: 18, shadows: onDark)))),
+      if (!small) Flexible(child: Padding(padding: const EdgeInsets.only(left: 4), child: FittedBox(fit: BoxFit.scaleDown, child: Text('Runde ${s.game!.round}', style: strong.copyWith(color: cream, fontSize: 18, shadows: onDark))))),
     ],
   );
 }

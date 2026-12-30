@@ -172,6 +172,7 @@ class Stage {
     ships.clear();
     figures.clear();
     _figureNodes.clear();
+    _diving.clear();
     _actors.clear();
     _lamps.clear();
     rig.limit = next.half;
@@ -279,11 +280,17 @@ class Stage {
     ]);
   }
 
+  final _diving = <Node>{};
+
+  /// Lässt eine Figur im Wasser versinken, bis [removeFigure] sie wegräumt.
+  void dive(String id) => _diving.addAll(_figureNodes[id] ?? const []);
+
   void removeFigure(String id) {
     figures.remove(id);
     for (final node in _figureNodes.remove(id) ?? const <Node>[]) {
       _actors.removeWhere((a) => a.node == node);
       _map.remove(node);
+      _diving.remove(node);
     }
   }
 
@@ -463,6 +470,9 @@ class Stage {
     final turn = (dayTo - day + .5) % 1 - .5;
     day = (day + turn.clamp(-dt * .05, dt * .05)) % 1;
     _light();
+    for (final node in _diving) {
+      node.position = node.position + vm.Vector3(0, -1.5 * dt, 0);
+    }
     for (final a in _actors) {
       a.update(dt);
     }

@@ -609,12 +609,27 @@ class Director extends ChangeNotifier {
     banner = null;
   }
 
+  /// Holt das Schiff ins Bild, falls die Karte gerade woanders steht.
+  Future<void> _attend(int seat) async {
+    final at = stage.ships[seat]?.at;
+    if (at == null || ((at - stage.rig.target).distance < 5 && stage.rig.distance < 20)) return;
+    _fly(at, distance: 11, seconds: .9);
+    await _wait(.9);
+  }
+
   Future<void> _defeat(int seat, String figure) async {
+    await _attend(seat);
     final actor = stage.figures[figure], node = actor?.node.position ?? _ship(seat);
     effects.hit(vm.Vector3(node.x, .4, node.z));
     unawaited(sound.fx('treffer'));
     await _wait(.35);
-    actor?.once('besiegt', hold: true);
+    if (figure == 'serpent') {
+      actor?.once('angriff');
+      stage.dive(figure);
+      effects.splash(vm.Vector3(node.x, .3, node.z), power: 1.2);
+    } else {
+      actor?.once('besiegt', hold: true);
+    }
     unawaited(sound.fx('niederlage'));
     await _wait(1.6);
     effects.smoke(vm.Vector3(node.x, .2, node.z));
@@ -631,6 +646,7 @@ class Director extends ChangeNotifier {
   }
 
   Future<void> _die(int seat) async {
+    await _attend(seat);
     if (_figure case final f?) stage.figures[f]?.once('angriff');
     if (!calm()) effects.lightning(_ship(seat));
     unawaited(sound.fx('donner'));
