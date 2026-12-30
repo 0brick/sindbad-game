@@ -127,7 +127,8 @@ class _PressState extends State<Press> {
         mouseCursor: on ? SystemMouseCursors.click : SystemMouseCursors.basic,
         onShowHoverHighlight: (v) => setState(() => _over = v),
         onShowFocusHighlight: (v) => setState(() => _focus = v),
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _tap())},
+        // Im Browser meldet Flutter die Eingabetaste als eigene Absicht
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _tap()), ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(onInvoke: (_) => _tap())},
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: on ? (_) => setState(() => _down = true) : null,

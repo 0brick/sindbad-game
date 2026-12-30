@@ -50,6 +50,19 @@ void main() {
     ),
   );
 
+  testWidgets('Knöpfe gehen mit Eingabe- und Leertaste, auch mit der Belegung im Browser', (tester) async {
+    var hits = 0;
+    Widget page(Map<ShortcutActivator, Intent>? keys) => App(state: app, child: MaterialApp(shortcuts: keys, home: GameButton('Los', autofocus: true, onPressed: () => hits++)));
+    await tester.pumpWidget(page(null));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(hits, 2);
+    await tester.pumpWidget(page(const {SingleActivator(LogicalKeyboardKey.enter): ButtonActivateIntent()}));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(hits, 3);
+  });
+
   for (final MapEntry(key: name, value: view) in views.entries) {
     if ((view['options'] as List).isEmpty) continue;
     testWidgets('$name passt in schmale Fenster und bietet alles an', (tester) async {

@@ -361,7 +361,7 @@ class _JoinFormState extends State<_JoinForm> {
         spacing: 13,
         children: [
           const Text('Den Einladungscode bekommst du von der Spielleitung.', style: body),
-          Field('Einladungscode', _code, hint: 'ABCD-EFGH', autofocus: true, error: _error, spacing: 3, maxLength: 9, capitals: TextCapitalization.characters, formatters: [_CodeFormat()], onSubmitted: (_) => _check()),
+          Field('Einladungscode', _code, key: const ValueKey('code'), hint: 'ABCD-EFGH', autofocus: true, error: _error, spacing: 3, maxLength: 9, capitals: TextCapitalization.characters, formatters: [_CodeFormat()], onSubmitted: (_) => _check()),
           if (widget.base.scheme == 'http') const Hint('Die Verbindung zu diesem Server ist unverschlüsselt. Im eigenen Heimnetz ist das üblich.'),
           GameButton(_busy ? 'Wird geprüft …' : 'Weiter', icon: 'weiter', tone: Tone.green, onPressed: _busy ? null : _check),
         ],
@@ -374,7 +374,7 @@ class _JoinFormState extends State<_JoinForm> {
       children: [
         Text('Tisch „${table['title']}“', style: strong.copyWith(fontSize: 20)),
         if (colors != null) ...[
-          Field('Dein Name', _name, maxLength: 20, autofocus: true, error: _error, capitals: TextCapitalization.words, onSubmitted: (_) => _join()),
+          Field('Dein Name', _name, key: const ValueKey('name'), maxLength: 20, autofocus: true, error: _error, capitals: TextCapitalization.words, onSubmitted: (_) => _join()),
           const Text('Deine Feluke', style: strong),
           Wrap(
             spacing: 8,
