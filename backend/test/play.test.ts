@@ -12,22 +12,61 @@ async function running(t: TestContext, players = 2, options: Parameters<typeof s
   const server = await startServer(t, options)
   await server.app.listen({ host: '127.0.0.1', port: 0 })
   const game = await lobby(server, players, extra)
-  const clients = game.seats.map((cookie) => new Client(server.app, cookie))
+  const clients = game.seats.map((token) => new Client(server.app, token))
   for (const c of clients) await c.first('view')
   return { server, ...game, clients }
 }
 const stateOf = (server: Server, id: number) =>
   JSON.parse((server.db.prepare('SELECT state FROM games WHERE id = ?').get(id) as { state: string }).state) as State
 
-test('Verbindung nur mit gültigem Platz und eigener Herkunft', async (t) => {
-  const { server, seats, clients } = await running(t, 2)
-  for (const c of [new Client(server.app, ''), new Client(server.app, 'sindbad-seat=falsch'), new Client(server.app, seats[0]!, { origin: 'https://boese.example' })]) {
+test('Verbindung nur mit gültigem Zugang, die Herkunft ist egal', async (t) => {
+  const { server, admin, id, seats, clients } = await running(t, 2)
+  for (const token of ['falsch', 'x'.repeat(43)]) {
+    const c = new Client(server.app, token)
     await c.until(() => c.closed)
     assert.equal(c.messages.length, 0)
   }
-  const own = new Client(server.app, seats[0]!, { origin: 'http://localhost:8080' })
+  // Ohne das eigene Unterprotokoll zählt auch ein gültiger Zugang nicht.
+  const { statusCode } = await server.app.inject({ url: '/api/play/ws', headers: { 'sec-websocket-protocol': `anderes, ${seats[0]}` } })
+  assert.notEqual(statusCode, 101)
+  const own = new Client(server.app, seats[0]!, { origin: 'https://anderer-server.example' })
   assert.equal((await own.first('view')).you, 0)
+  assert.equal(own.socket.protocol, 'sindbad', 'der Zugang wird nicht zurückgeschickt')
   await clients[1]!.until(() => clients[1]!.messages.some((m) => m.type === 'presence' && m.connected.length === 2))
+  await admin('POST', `/games/${id}/seats/0/release`).then(() => admin('POST', `/games/${id}/abort`))
+})
+
+test('jede Partie bekommt ihren eigenen Plan, alle sehen denselben', async (t) => {
+  const { server, admin, id, seats, clients: [a, b] } = await running(t, 2)
+  assert.equal(a!.messages.some((m) => m.type === 'board'), false, 'im Wartebereich gibt es noch keinen Plan')
+  await admin('POST', `/games/${id}/start`)
+  await a!.until(() => a!.view!.status === 'running')
+  const { plan } = await a!.first('board')
+  assert.deepEqual((await b!.first('board')).plan, plan)
+  assert.ok(a!.messages.findIndex((m) => m.type === 'board') < a!.messages.findIndex((m) => m.type === 'view' && m.game), 'der Plan kommt vor der Ansicht')
+  const { world } = stateOf(server, id)
+  assert.deepEqual(Object.keys(plan.nodes), Object.keys(world.nodes))
+  assert.ok(Object.values(a!.view!.game!.figures).every((node) => plan.nodes[node!]))
+  const again = new Client(server.app, seats[0]!)
+  assert.deepEqual((await again.first('board')).plan, plan, 'nach dem Wiederverbinden derselbe Plan')
+
+  const other = await lobby(server, 2)
+  await admin('POST', `/games/${other.id}/start`)
+  assert.notEqual(stateOf(server, other.id).world.seed, world.seed)
+  assert.notDeepEqual(stateOf(server, other.id).world.nodes, world.nodes)
+  assert.equal((await admin('GET', `/games/${id}`)).body.kinds.basra, 'city')
+})
+
+test('Partien aus der Zeit vor den erzeugten Plänen laufen weiter', async (t) => {
+  const { server, admin, id, seats, clients } = await running(t, 2)
+  await admin('POST', `/games/${id}/start`)
+  await clients[0]!.until(() => clients[0]!.view!.status === 'running')
+  for (const c of clients) c.close()
+  await clients[1]!.until(() => clients[1]!.closed)
+  const { world: _world, ...old } = stateOf(server, id)
+  server.db.prepare('UPDATE games SET state = ? WHERE id = ?').run(JSON.stringify({ ...old, figures: { spider: 'nhill-4' } }), id)
+  const c = new Client(server.app, seats[0]!)
+  assert.ok((await c.first('board')).plan.nodes['nhill-4'])
 })
 
 test('Wartebereich: bereit melden und verlassen, Start nur durch die Spielleitung', async (t) => {
@@ -151,7 +190,7 @@ test('vollständige Partie über das Netz mit Serverneustart, keine Nachricht ve
   for (const c of clients) c.close()
 
   const connect = async () => {
-    clients = seats.map((cookie) => new Client(server.app, cookie))
+    clients = seats.map((token) => new Client(server.app, token))
     for (const c of clients) await c.first('view')
   }
   await connect()

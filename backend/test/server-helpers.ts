@@ -40,7 +40,7 @@ export async function startServer(t: TestContext, options: { path?: string; now?
   return { app, db, games, call, login, stop }
 }
 
-/** Legt eine Partie an und setzt so viele Spieler hinein. Liefert deren Cookies. */
+/** Legt eine Partie an und setzt so viele Spieler hinein. Liefert deren Zugänge. */
 export async function lobby(server: Awaited<ReturnType<typeof startServer>>, players: number, extra: object = {}) {
   const admin = await server.login()
   const game: GameDetail = (await admin('POST', '/games', { title: 'Runde', maxSeats: 5, ...extra })).body
@@ -49,7 +49,7 @@ export async function lobby(server: Awaited<ReturnType<typeof startServer>>, pla
     const color = ['rot', 'blau', 'gelb', 'gruen', 'weiss'][i]
     const r = await server.call('POST', '/api/join', { code: game.code, name: `Spieler ${i}`, color }, { 'x-test': '1' })
     assert.equal(r.status, 201, JSON.stringify(r.body))
-    seats.push(r.cookie)
+    seats.push(r.body.token)
   }
   return { admin, id: game.id, code: game.code!, seats }
 }
@@ -63,11 +63,11 @@ export class Client {
   socket: WebSocket
   #waiting: (() => void)[] = []
 
-  constructor(app: FastifyInstance, cookie: string, headers: Record<string, string> = {}) {
+  constructor(app: FastifyInstance, token: string, headers: Record<string, string> = {}) {
     const address = app.server.address()
     assert.ok(address && typeof address === 'object', 'Server lauscht nicht')
     // Node erlaubt hier anders als der Browser eigene Kopfzeilen.
-    this.socket = new WebSocket(`ws://127.0.0.1:${address.port}/api/play/ws`, { headers: { cookie, ...headers } } as never)
+    this.socket = new WebSocket(`ws://127.0.0.1:${address.port}/api/play/ws`, { protocols: ['sindbad', token], headers } as never)
     this.socket.onmessage = ({ data }) => {
       this.messages.push(JSON.parse(String(data)))
       this.#wake()

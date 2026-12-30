@@ -16,6 +16,22 @@ import { FailLimiter, hash, newToken, sameText } from './secrets.ts'
 const LOGIN_MS = 12 * 60 * 60_000
 const MESSAGES_PER_SECOND = 10
 const DASHBOARD = fileURLToPath(new URL('../../admin/dist', import.meta.url))
+const GAME = fileURLToPath(new URL('../../../app/build/web', import.meta.url))
+
+/** Steigt, wenn ältere Apps den Server nicht mehr verstehen. Die Serverliste der App vergleicht sie. */
+export const PROTOCOL = 1
+/** Unterprotokoll des WebSockets. An zweiter Stelle nennt die App ihren Zugang, denn Browser können dort keine Kopfzeilen setzen. */
+export const SUBPROTOCOL = 'sindbad'
+
+/**
+ * Wege der Spieler. Die App kann von überall kommen: als Programm oder im Browser von einem anderen Server.
+ * Sie brauchen keinen Herkunftsschutz, weil der Zugang nie von selbst mitgeschickt wird wie ein Cookie.
+ */
+const isPlayerPath = (url: string) => /^\/api\/(server|join|play)\b/.test(url)
+
+const DASHBOARD_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+/** Flutter übersetzt WebAssembly und verbindet sich mit den Servern, die jemand in seine Liste einträgt. */
+const GAME_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' data: blob: http: https: ws: wss:; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 /** Sichtbare Zeichen und einfache Leerzeichen, keine Steuer- oder unsichtbaren Formatzeichen */
 const text = (max: number) => z.string().trim().normalize('NFC').min(1).max(max).regex(/^[\p{L}\p{M}\p{N}\p{P}\p{S} ]+$/u)
@@ -65,7 +81,7 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
   })
 
   const prefix = config.secure ? '__Host-' : ''
-  const cookies = { admin: `${prefix}sindbad-admin`, seat: `${prefix}sindbad-seat` }
+  const adminCookie = `${prefix}sindbad-admin`
   const cookieOptions = { path: '/', httpOnly: true, secure: config.secure, sameSite: 'strict' } as const
 
   /** Anmeldungen leben nur im Speicher: Ein Neustart, etwa nach einem neuen Passwort, beendet alle. */
@@ -75,7 +91,8 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
   const client = (request: FastifyRequest) => normalizeIP(request.ip, 64)
 
   await app.register(cookie)
-  await app.register(rateLimit, { max: 300, timeWindow: 60_000 })
+  // Nur Anfragen, die etwas auslösen. Beim Öffnen lädt das Spiel auf einen Schlag viele Dateien.
+  await app.register(rateLimit, { max: 300, timeWindow: 60_000, allowList: (request) => !request.url.startsWith('/api/') })
   await app.register(websocket, { options: { maxPayload: 4096 } })
 
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
@@ -91,7 +108,7 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
 
   app.addHook('onRequest', async (request, reply) => {
     reply.headers({
-      'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      'content-security-policy': /^\/(admin|api)\b/.test(request.url) ? DASHBOARD_CSP : GAME_CSP,
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
       'x-robots-tag': 'noindex, nofollow',
@@ -100,6 +117,15 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
       ...(config.secure && { 'strict-transport-security': 'max-age=31536000' }),
       ...(request.url.startsWith('/api/') && { 'cache-control': 'no-store' }),
     })
+    if (isPlayerPath(request.url)) {
+      reply.headers({
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': 'authorization, content-type',
+        'access-control-max-age': '86400',
+        'cross-origin-resource-policy': 'cross-origin',
+      })
+      return
+    }
     // Browser nennen bei Änderungen und beim WebSocket immer ihre Herkunft. Fehlt sie, ist es kein Browser,
     // und fremde Seiten können dann auch keine Cookies mitschicken.
     const { origin } = request.headers
@@ -124,12 +150,12 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
     }
     const token = newToken()
     logins.set(hash(token), Date.now() + LOGIN_MS)
-    reply.setCookie(cookies.admin, token, { ...cookieOptions, maxAge: LOGIN_MS / 1000 })
+    reply.setCookie(adminCookie, token, { ...cookieOptions, maxAge: LOGIN_MS / 1000 })
     return { user: config.adminUser }
   })
 
   await app.register(async (admin) => {
-    const session = (request: FastifyRequest) => hash(request.cookies[cookies.admin] ?? '')
+    const session = (request: FastifyRequest) => hash(request.cookies[adminCookie] ?? '')
     admin.addHook('onRequest', async (request) => {
       if ((logins.get(session(request)) ?? 0) <= Date.now()) throw new ApiError(401, 'login_required')
     })
@@ -138,7 +164,7 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
 
     admin.post('/logout', async (request, reply) => {
       logins.delete(session(request))
-      reply.clearCookie(cookies.admin, cookieOptions)
+      reply.clearCookie(adminCookie, cookieOptions)
       return { ok: true }
     })
     admin.get('/me', async () => ({ user: config.adminUser }))
@@ -184,20 +210,26 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
     }
   }
 
+  /** Für die Serverliste der App: Antwortet hier ein Sindbad-Server, und versteht er sie? */
+  app.get('/api/server', async () => ({ game: 'sindbad', protocol: PROTOCOL }))
+  for (const url of ['/api/join', '/api/join/check']) app.options(url, async (_request, reply) => reply.code(204).send())
+
   app.post('/api/join/check', async (request) => {
     const body = z.strictObject({ code }).parse(request.body)
     return guardCode(request, () => games.checkCode(body.code))
   })
 
+  /** Der Zugang steht nur in dieser Antwort. Er gilt bis zum Ende der Partie, längstens bis zur Löschfrist von 90 Tagen. */
   app.post('/api/join', async (request, reply: FastifyReply) => {
     const body = joinBody.parse(request.body)
-    const { token, seat: taken } = guardCode(request, () => games.join(body, request.cookies[cookies.seat]))
-    // Der Zugang gilt bis zum Ende der Partie, längstens bis zur Löschfrist von 90 Tagen.
-    reply.setCookie(cookies.seat, token, { ...cookieOptions, maxAge: 90 * 24 * 60 * 60 })
-    return reply.code(201).send({ seat: taken })
+    const current = request.headers.authorization?.match(/^Bearer (\S+)$/)?.[1]
+    return reply.code(201).send(guardCode(request, () => games.join(body, current)))
   })
 
-  const seatOf = (request: FastifyRequest) => games.seatOf(request.cookies[cookies.seat] ?? '')
+  const seatOf = (request: FastifyRequest) => {
+    const [name, token = ''] = (request.headers['sec-websocket-protocol'] ?? '').split(',').map((part) => part.trim())
+    return name === SUBPROTOCOL ? games.seatOf(token) : null
+  }
 
   app.get('/api/play/ws', {
     websocket: true,
@@ -249,8 +281,8 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
 
   if (existsSync(DASHBOARD)) await app.register(fastifyStatic, { root: DASHBOARD, prefix: '/admin/' })
   app.get('/admin', async (_request, reply) => reply.redirect('/admin/'))
-  // Bis es das Spiel gibt, führt die Startseite zum Dashboard.
-  app.get('/', async (_request, reply) => reply.redirect('/admin/'))
+  if (existsSync(GAME)) await app.register(fastifyStatic, { root: GAME, prefix: '/', decorateReply: !existsSync(DASHBOARD) })
+  else app.get('/', async (_request, reply) => reply.redirect('/admin/'))
 
   // Regelmäßige Aufgaben
 

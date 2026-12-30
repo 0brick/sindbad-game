@@ -7,11 +7,11 @@
 | Schummeln über die Entwicklerwerkzeuge | Der Server würfelt, prüft jede Aktion und verschickt keine fremden Handkarten |
 | Einladungscodes erraten | Großer Coderaum und begrenzte Versuche |
 | Passwörter erraten | Mindestlänge und begrenzte Versuche |
-| Zugriff auf fremde Partien | Der Platz folgt allein aus dem Zugang im Cookie, nie aus einer Angabe des Browsers |
+| Zugriff auf fremde Partien | Der Platz folgt allein aus dem Zugangs-Token, nie aus einer anderen Angabe der App |
 | Partie durch Nichtstun blockieren | Zeitlimit je Partie, Hin und Her im Hafen verlängert es nicht, höchstens drei Tauschangebote je Besuch; die Spielleitung kann Plätze freigeben und Spieler entfernen |
 | Server mit Anfragen fluten | Grenzen je IP, Nachricht und Verbindung, siehe unten |
 | Entfernte Spieler machen weiter | Zugang und Verbindung enden sofort |
-| Fremde Webseiten lösen Aktionen aus | `SameSite=Strict` und Prüfung des `Origin`, auch beim WebSocket |
+| Fremde Webseiten lösen Aktionen aus | Dashboard: `SameSite=Strict` und Prüfung des `Origin`. Spieler: Kein Cookie, die App nennt ihr Token bei jeder Verbindung selbst, eine fremde Seite kennt es nicht |
 
 ## Anmeldung im Backend
 
@@ -28,7 +28,15 @@
 - Erzeugt mit `crypto.randomInt`, nie mit `Math.random`.
 - Ungültige, abgelaufene und volle Partien ergeben beim Beitritt dieselbe Meldung.
 - Der Code endet mit der Partie und ist jederzeit erneuerbar. Er steht im Klartext in der Datenbank, weil die Spielleitung ihn erneut ansehen können muss.
-- Der Code ist **kein** Ausweis für einen bestimmten Platz. Dafür bekommt jeder Spieler ein eigenes Token als Cookie, mit denselben Eigenschaften wie oben und gültig bis zum Ende der Partie.
+- Der Code ist **kein** Ausweis für einen bestimmten Platz. Dafür bekommt jeder Spieler ein eigenes Token mit 256 Bit, gültig bis zum Ende der Partie. Der Server speichert nur dessen SHA-256-Wert.
+
+## Zugang der Spieler
+
+Früher lag der Zugang in einem `HttpOnly`-Cookie. Das geht nicht mehr, seit die App sich aus einer Serverliste mit beliebigen Servern verbindet und auch als Programm ohne Browser läuft.
+
+- Die App speichert den Zugang auf dem Gerät. In der Webfassung liegt er im `localStorage`: Schadcode auf derselben Seite könnte ihn lesen. Dagegen hilft die Content-Security-Policy, die nur eigene Skripte zulässt. Der mögliche Schaden bleibt auf einen Platz in einer Partie begrenzt.
+- Ohne `https://` gehen Zugang und Spielzüge lesbar durchs Netz. Die App kennzeichnet solche Server als unverschlüsselt. Fürs Heimnetz ist das vertretbar, fürs Internet nicht.
+- Eine über `https://` geladene Webfassung darf keine unverschlüsselten Server ansprechen, das verbietet der Browser. Dafür braucht es die installierte App oder einen Server mit Zertifikat.
 
 ## Grenzen
 
@@ -36,7 +44,7 @@
 |---|---|
 | Anmeldung | 5 Fehlversuche je 15 Minuten und IP |
 | Code prüfen und beitreten | 10 Fehlversuche je 15 Minuten und IP |
-| Alle Anfragen | 300 je Minute und IP |
+| Anfragen unter `/api/` | 300 je Minute und IP |
 | WebSocket-Nachricht | höchstens 4 KB, 10 je Sekunde, sonst wird getrennt |
 | Verbindungen | 3 je Platz, die älteste weicht |
 | Name und Titel | 1–20 und 1–60 Zeichen, reine Textausgabe |
@@ -45,7 +53,7 @@ Die IP stammt nur dann aus dem Proxy-Header, wenn `PUBLIC_URL` mit `https://` be
 
 ## Antworten und Inhalte
 
-- Strikte Content-Security-Policy ohne fremde Quellen. Schriften, Bilder und Töne liegen auf dem eigenen Server.
+- Strikte Content-Security-Policy ohne fremde Quellen. Schriften, Bilder und Töne liegen auf dem eigenen Server. Die Seiten des Spiels dürfen zusätzlich WebAssembly ausführen, das braucht Flutter, und Verbindungen zu fremden Servern öffnen, das braucht die Serverliste.
 - Unbekannte Felder und Aktionen werden abgelehnt, Fehler verraten keine internen Einzelheiten.
 - `noindex` und `robots.txt` halten Suchmaschinen fern. Das ist kein Zugriffsschutz: Die Startseite kann jeder mit der Adresse öffnen.
 

@@ -23,7 +23,7 @@ test('ohne Anmeldung ist jede Dashboard-Route gesperrt', async (t) => {
   const server = await startServer(t)
   const { seats } = await lobby(server, 1)
   for (const [method, url] of ADMIN_ROUTES) {
-    for (const cookie of ['', 'sindbad-admin=falsch', seats[0]!, seats[0]!.replace('seat', 'admin')]) {
+    for (const cookie of ['', 'sindbad-admin=falsch', `sindbad-admin=${seats[0]!}`]) {
       const r = await server.call(method, `/api/admin${url}`, method === 'POST' ? {} : undefined, { cookie })
       assert.deepEqual([r.status, r.body], [401, { error: 'login_required' }], `${method} ${url} mit "${cookie}"`)
     }
@@ -82,11 +82,29 @@ test('fremde Herkunft wird abgelehnt, Sicherheits-Kopfzeilen sind gesetzt', asyn
   assert.equal(r.headers['cache-control'], 'no-store')
 })
 
+test('Spielerwege sind von jeder Herkunft erreichbar, das Dashboard nicht', async (t) => {
+  const server = await startServer(t)
+  const { code } = await lobby(server, 0)
+  const origin = 'https://anderer-server.example'
+  const info = await server.call('GET', '/api/server', undefined, { origin })
+  assert.deepEqual(info.body, { game: 'sindbad', protocol: 1 })
+  assert.equal(info.headers['access-control-allow-origin'], '*')
+  assert.equal(info.headers['access-control-allow-credentials'], undefined, 'Cookies bleiben außen vor')
+  const preflight = await server.call('OPTIONS', '/api/join', undefined, { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' })
+  assert.deepEqual([preflight.status, preflight.headers['access-control-allow-headers']], [204, 'authorization, content-type'])
+  const joined = await server.call('POST', '/api/join', { code, name: 'Gast', color: 'rot' }, { origin })
+  assert.equal(joined.status, 201)
+  assert.deepEqual(server.games.seatOf(joined.body.token), { gameId: 1, seat: 0 })
+  assert.equal(joined.headers['set-cookie'], undefined)
+  for (const url of ['/api/admin/me', '/api/adminserver', '/admin/']) assert.equal((await server.call('GET', url, undefined, { origin })).headers['access-control-allow-origin'], undefined, url)
+})
+
 test('zu viele Anfragen einer Adresse werden gebremst', async (t) => {
   const { call } = await startServer(t)
   let last = 200
-  for (let i = 0; i < 301; i++) last = (await call('GET', '/healthz')).status
+  for (let i = 0; i < 301; i++) last = (await call('GET', '/api/server')).status
   assert.equal(last, 429)
+  assert.equal((await call('GET', '/healthz')).status, 200, 'Dateien und Zustandsprüfung sind ausgenommen')
 })
 
 test('Partie erstellen: gültig, ungültig, unbekannte Felder', async (t) => {
@@ -135,7 +153,7 @@ test('Partie steuern: Code erneuern, starten, Platz freigeben, entfernen, abbrec
 
   const released = (await admin('POST', `/games/${id}/seats/0/release`)).body
   assert.equal(released.seats[0].released, true)
-  assert.equal(server.games.seatOf(seats[0]!.split('=')[1]!), null, 'der alte Zugang ist ungültig')
+  assert.equal(server.games.seatOf(seats[0]!), null, 'der alte Zugang ist ungültig')
   const check = (await server.call('POST', '/api/join/check', { code: renewed })).body
   assert.deepEqual(check.seats, [{ seat: 0, name: 'Spieler 0', color: 'rot' }])
   assert.deepEqual((await server.call('POST', '/api/join', { code: renewed, seat: 1 })).body, { error: 'seat_taken' })
@@ -164,13 +182,13 @@ test('bleibt nur einer übrig, endet die Partie ohne Sieger', async (t) => {
   assert.deepEqual({ status, winner, code }, { status: 'finished', winner: null, code: null })
 })
 
-test('Beitritt: Schreibweise des Codes egal, Name und Farbe eindeutig, ein Platz je Browser, volle Partie', async (t) => {
+test('Beitritt: Schreibweise des Codes egal, Name und Farbe eindeutig, ein Platz je Gerät, volle Partie', async (t) => {
   const server = await startServer(t)
   const { code, seats } = await lobby(server, 1, { maxSeats: 2 })
   const typed = ` ${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `
   const check = await server.call('POST', '/api/join/check', { code: typed })
   assert.deepEqual(check.body, { title: 'Runde', status: 'lobby', colors: ['blau', 'gelb', 'gruen', 'weiss'] })
-  const join = async (body: object, cookie = '') => (await server.call('POST', '/api/join', { code: typed, ...body }, { cookie })).body.error
+  const join = async (body: object, token = '') => (await server.call('POST', '/api/join', { code: typed, ...body }, { authorization: `Bearer ${token}` })).body.error
   assert.equal(await join({ name: 'SPIELER 0', color: 'blau' }), 'name_taken')
   assert.equal(await join({ name: 'Neu', color: 'rot' }), 'color_taken')
   assert.equal(await join({ name: 'Neu', color: 'blau' }, seats[0]), 'already_joined')
