@@ -17,7 +17,14 @@ class Rig {
   /// Ruckeln bei Treffern, klingt von selbst ab
   double shake = 0;
   double _time = 0;
-  ({Offset target, double distance, double yaw, double t, double seconds})? _from;
+  ({Offset target, double distance, double yaw, Offset pan, double zoom, double turn, double t, double seconds})? _from;
+
+  /// Was die Kamera im Blick behält, solange niemand die Karte verschiebt
+  Offset Function()? _follow;
+
+  /// Geschwindigkeit im letzten Bild. Ein neuer Flug übernimmt sie, statt aus dem Stand zu beginnen.
+  Offset _pan = Offset.zero;
+  double _zoom = 0, _turn = 0;
 
   static double _pitch(double distance) => vm.radians(36 + 30 * smooth(10, 58, distance));
   double get pitch => _pitch(distance);
@@ -25,6 +32,7 @@ class Rig {
   /// Verschiebt den Ausschnitt um eine Strecke auf der Karte.
   void pan(Offset world) {
     _from = null;
+    _follow = null;
     _wantTarget = _clamp(_wantTarget - world);
   }
 
@@ -32,7 +40,7 @@ class Rig {
     _from = null;
     final before = _wantDistance;
     _wantDistance = (_wantDistance * factor).clamp(near, far);
-    if (towards != null) _wantTarget = _clamp(towards + (_wantTarget - towards) * (_wantDistance / before));
+    if (towards != null && _follow == null) _wantTarget = _clamp(towards + (_wantTarget - towards) * (_wantDistance / before));
   }
 
   void rotate(double angle) {
@@ -40,9 +48,13 @@ class Rig {
     _wantYaw += angle;
   }
 
-  /// Fliegt in einem Bogen zu einer Stelle.
-  void flyTo(Offset to, {double? distance, double? yaw, double seconds = 1.4}) {
-    _from = seconds <= 0 ? null : (target: target, distance: this.distance, yaw: this.yaw, t: 0, seconds: seconds);
+  /// Lässt los, was die Kamera verfolgt, und bleibt stehen.
+  void release() => _follow = null;
+
+  /// Fliegt in einem Bogen zu einer Stelle. Mit `follow` bleibt die Kamera danach an dem, was sich dort bewegt.
+  void flyTo(Offset to, {double? distance, double? yaw, double seconds = 1.4, Offset Function()? follow}) {
+    _follow = follow;
+    _from = seconds <= 0 ? null : (target: target, distance: this.distance, yaw: this.yaw, pan: _pan, zoom: _zoom, turn: _turn, t: 0, seconds: seconds);
     _wantTarget = _clamp(to);
     _wantDistance = (distance ?? _wantDistance).clamp(near, far);
     // Den kürzeren Drehsinn nehmen
@@ -74,19 +86,33 @@ class Rig {
   void update(double dt) {
     _time += dt;
     shake = math.max(0, shake - dt * 1.6);
+    final before = (target, distance, yaw);
+    if (_follow case final at?) {
+      final now = _clamp(at());
+      // Der Ausschnitt fährt mit, ein Rest an Abstand klingt darunter ab
+      if (_from == null) target += now - _wantTarget;
+      _wantTarget = now;
+    }
     if (_from case final f?) {
       final t = math.min(1.0, f.t + dt / f.seconds), e = t * t * t * (t * (6 * t - 15) + 10);
       // Lange Flüge steigen unterwegs auf, damit man sieht, wohin es geht
       final lift = math.sin(e * math.pi) * math.min(14.0, (_wantTarget - f.target).distance * .35);
-      target = Offset.lerp(f.target, _wantTarget, e)!;
-      distance = f.distance + (_wantDistance - f.distance) * e + lift;
-      yaw = f.yaw + (_wantYaw - f.yaw) * e;
-      _from = t >= 1 ? null : (target: f.target, distance: f.distance, yaw: f.yaw, t: t, seconds: f.seconds);
+      // Mitgebrachter Schwung läuft in gut einer Sekunde aus
+      final out = math.min(1.2, f.seconds), u = math.min(1.0, t * f.seconds / out), drift = out * (u - u * u * u * (6 - u * (8 - 3 * u)));
+      target = Offset.lerp(f.target, _wantTarget, e)! + f.pan * drift;
+      distance = f.distance + (_wantDistance - f.distance) * e + lift + f.zoom * drift;
+      yaw = f.yaw + (_wantYaw - f.yaw) * e + f.turn * drift;
+      _from = t >= 1 ? null : (target: f.target, distance: f.distance, yaw: f.yaw, pan: f.pan, zoom: f.zoom, turn: f.turn, t: t, seconds: f.seconds);
     } else {
       final k = 1 - math.exp(-dt * 11);
       target = Offset.lerp(target, _wantTarget, k)!;
       distance += (_wantDistance - distance) * k;
       yaw += (_wantYaw - yaw) * k;
+    }
+    if (dt > 0) {
+      _pan = (target - before.$1) / dt;
+      _zoom = (distance - before.$2) / dt;
+      _turn = (yaw - before.$3) / dt;
     }
   }
 

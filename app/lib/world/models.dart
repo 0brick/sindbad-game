@@ -45,7 +45,7 @@ class Models {
 
 /// Spielt benannte Abläufe eines Modells und blendet zwischen ihnen über.
 class Actor {
-  Actor(this.node, {required String idle}) : _idle = idle {
+  Actor(this.node, {required String idle, this.blend = 5}) : _idle = idle {
     for (final a in node.children.first.parsedAnimations) {
       final clip = node.children.first.createAnimationClip(a)
         ..loop = true
@@ -57,6 +57,9 @@ class Actor {
   }
 
   final Node node;
+
+  /// Wie schnell ein Ablauf in den nächsten übergeht, in Anteilen je Sekunde
+  final double blend;
   final String _idle;
   final _clips = <String, AnimationClip>{};
   late String _current;
@@ -87,7 +90,7 @@ class Actor {
     if (_left <= 0) loop(_idle);
     for (final MapEntry(:key, value: clip) in _clips.entries) {
       final want = key == _current ? 1.0 : 0.0;
-      clip.weight = (clip.weight + (want - clip.weight).clamp(-dt * 5, dt * 5)).clamp(0.0, 1.0);
+      clip.weight = (clip.weight + (want - clip.weight).clamp(-dt * blend, dt * blend)).clamp(0.0, 1.0);
     }
   }
 }

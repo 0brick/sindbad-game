@@ -598,13 +598,16 @@ class Director extends ChangeNotifier {
     } else {
       unawaited(sound.fx('segel'));
       final done = Completer<void>();
-      _fly(plan.toWorld(plan.nodes[path.last]!.at), distance: 15 + 1.5 * path.length, seconds: 1.4 + .9 * path.length);
+      final to = plan.toWorld(plan.nodes[path.last]!.at);
+      // Der Blick fährt mit und eilt ein Stück voraus
+      calm() || hurry ? _fly(to, distance: 15 + 1.5 * path.length) : stage.rig.flyTo(to, distance: 14 + 1.2 * path.length, yaw: 0, seconds: 1.6, follow: () => Offset.lerp(ship.at, to, .22)!);
       stage.sail(seat, [from, ...path], done.complete, pace: hurry || calm() ? 3 : 1);
       await done.future.timeout(Duration(seconds: 6 + 4 * path.length), onTimeout: () => stage.jumpTo(seat, path.last));
+      stage.rig.release();
     }
     if (seat == _latest?.you && const ['nhill', 'ayr', 'souan', 'bur'].contains(path.last)) unawaited(_tell(path.last));
-    effects.splash(_ship(seat), power: .8);
-    unawaited(sound.fx('platschen'));
+    effects.splash(_ship(seat), power: jump ? .8 : .35);
+    unawaited(sound.fx('platschen', volume: jump ? 1 : .6));
     await _wait(.5);
   }
 

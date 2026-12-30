@@ -12,6 +12,7 @@ import 'models.dart';
 import 'outline_pass.dart';
 import 'plan.dart';
 import 'rig.dart';
+import 'seaway.dart';
 
 enum Quality { low, medium, high }
 
@@ -35,10 +36,15 @@ class Ship {
   /// 1 sichtbar, 0 im Nebel verschwunden
   double shown = 1, showTo = 1;
   List<Offset>? _path;
-  double _done = 0, _length = 0, speed = 0;
+  Glide _glide = Glide(0);
+  double _clock = 0, _pace = 1, _spin = 0;
+  bool _coasting = false;
   void Function()? _arrived;
   Node get node => actor.node;
   bool get sailing => _path != null;
+
+  /// Fahrt von 0 bis 1
+  double way = 0;
 }
 
 class _Drifter {
@@ -316,7 +322,7 @@ class Stage {
   Future<void> addShip(int seat, String color, String field) async {
     final node = await models.get('feluke-$color', scale: .46 * plan!.scale);
     _map.add(node);
-    final ship = ships[seat] = Ship(seat, Actor(node, idle: 'anker'), berth(field, seat), math.pi * .62);
+    final ship = ships[seat] = Ship(seat, Actor(node, idle: 'anker', blend: 1.4), berth(field, seat), math.pi * .62);
     _actors.add(ship.actor);
     _place(ship);
   }
@@ -332,25 +338,17 @@ class Stage {
   void sail(int seat, List<String> path, void Function() arrived, {double pace = 1}) {
     final ship = ships[seat];
     if (ship == null || path.length < 2) return arrived();
-    final raw = [ship.at, ...plan!.voyage(path).skip(1).take(plan!.voyage(path).length - 2), berth(path.last, seat)];
-    // Inseln auf dem Weg umfahren: Zwischenhalte liegen vor dem Ufer, nicht mitten im Land
-    final around = [
-      for (final p in raw)
-        () {
-          final d = fields!.sample(fields!.shore, p.dx, p.dy);
-          return d > -.55 && p != raw.first && p != raw.last ? p + Offset(0, (1.5 + d.clamp(0, .8)) * plan!.scale) : p;
-        }(),
-    ];
-    final smoothPath = _spline(around);
+    final line = course(plan!, (p) => fields!.sample(fields!.shore, p.dx, p.dy), path, ship.at, berth(path.last, seat));
     var length = 0.0;
-    for (var i = 1; i < smoothPath.length; i++) {
-      length += (smoothPath[i] - smoothPath[i - 1]).distance;
+    for (var i = 1; i < line.length; i++) {
+      length += (line[i] - line[i - 1]).distance;
     }
     ship
-      .._path = smoothPath
-      .._length = length
-      .._done = 0
-      ..speed = pace
+      .._path = line
+      .._glide = Glide(length)
+      .._clock = 0
+      .._pace = pace
+      .._coasting = false
       .._arrived = arrived;
     ship.actor.loop('fahrt');
   }
@@ -366,21 +364,10 @@ class Stage {
     if (ship == null) return;
     ship
       ..at = berth(field, seat)
-      .._path = null;
+      .._path = null
+      ..way = 0
+      .._spin = 0;
     ship.actor.loop('anker');
-  }
-
-  static List<Offset> _spline(List<Offset> p) {
-    final out = <Offset>[p.first];
-    for (var i = 0; i < p.length - 1; i++) {
-      final a = p[math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[math.min(p.length - 1, i + 2)];
-      if ((c - b).distance < .02) continue;
-      for (var k = 1; k <= 6; k++) {
-        final t = k / 6, t2 = t * t, t3 = t2 * t;
-        out.add((b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t2 + (b * 3 - a - c * 3 + d) * t3) * .5);
-      }
-    }
-    return out;
   }
 
   Future<void> setTreasures(Iterable<String> at) async {
@@ -590,35 +577,45 @@ class Stage {
 
   void _advance(Ship ship, double dt) {
     if (ship._path case final path?) {
-      // An- und Ablegen brauchen Zeit, dazwischen zügige Fahrt
-      final ease = smooth(-.6, 1.6, ship._done) * smooth(-.35, 1.8, ship._length - ship._done);
-      ship._done += dt * 5.2 * ship.speed * math.max(.12, ease);
-      var left = ship._done, i = 1;
-      while (i < path.length - 1 && left > (path[i] - path[i - 1]).distance) {
-        left -= (path[i] - path[i - 1]).distance;
-        i++;
+      final glide = ship._glide;
+      Offset on(double way) {
+        final at = (way / glide.length * (path.length - 1)).clamp(0.0, path.length - 1.0), i = math.min(at.floor(), path.length - 2);
+        return Offset.lerp(path[i], path[i + 1], at - i)!;
       }
-      final a = path[i - 1], b = path[i], step = (b - a).distance;
-      ship.at = step == 0 ? b : Offset.lerp(a, b, (left / step).clamp(0, 1))!;
-      final ahead = path[math.min(path.length - 1, i + 2)] - ship.at;
-      if (ahead.distance > .05) {
-        final want = math.atan2(ahead.dx, ahead.dy), diff = math.atan2(math.sin(want - ship.heading), math.cos(want - ship.heading));
-        ship.heading += diff * (1 - math.exp(-dt * 4.5));
+
+      final done = glide.at(ship._clock), ahead = on(done + .7) - on(done - .1);
+      final off = ahead.distance < 1e-3 ? 0.0 : _turn(ship.heading, math.atan2(ahead.dx, ahead.dy));
+      // Liegt der Bug noch falsch, dreht die Feluke erst bei und nimmt dann Fahrt auf
+      ship._clock += dt * ship._pace * (.12 + .88 * smooth(-.1, .9, math.cos(off)));
+      ship
+        ..at = on(glide.at(ship._clock))
+        ..way = glide.way(ship._clock)
+        .._spin += (off * 20 - ship._spin * 9) * dt
+        ..heading += ship._spin * dt;
+      if (!ship._coasting && glide.seconds - ship._clock < glide.ramp) {
+        ship._coasting = true;
+        ship.actor.loop('anker');
       }
-      if (ship._done >= ship._length) {
+      if (ship._clock >= glide.seconds) {
         ship
           ..at = path.last
+          ..way = 0
           .._path = null;
-        ship.actor.loop('anker');
         final arrived = ship._arrived;
         ship._arrived = null;
         arrived?.call();
       }
+    } else if (ship._spin != 0) {
+      ship._spin *= math.exp(-dt * 5);
+      ship.heading += ship._spin * dt;
+      if (ship._spin.abs() < 1e-3) ship._spin = 0;
     }
     ship.shown += (ship.showTo - ship.shown).clamp(-dt * 2.2, dt * 2.2);
     ship.sunk += (ship.sinkTo - ship.sunk).clamp(-dt * .5, dt * .5);
     _place(ship);
   }
+
+  static double _turn(double from, double to) => math.atan2(math.sin(to - from), math.cos(to - from));
 
   void _place(Ship ship) {
     final t = time + ship.seat * 2.1, s = ship.sunk, y = vm.Vector3(0, 1, 0);
@@ -626,7 +623,7 @@ class Stage {
       ..visible = ship.shown > .02
       ..scale = vm.Vector3.all(math.max(.01, ship.shown) * .46 * plan!.scale)
       ..position = vm.Vector3(ship.at.dx, .02 + .025 * math.sin(t * 1.6) - 1.9 * s * s, ship.at.dy)
-      ..rotation = vm.Quaternion.axisAngle(y, ship.heading) * vm.Quaternion.axisAngle(vm.Vector3(1, 0, 0), .035 * math.sin(t * 1.25) - .9 * s) * vm.Quaternion.axisAngle(vm.Vector3(0, 0, 1), .055 * math.sin(t * .95) + .5 * s);
+      ..rotation = vm.Quaternion.axisAngle(y, ship.heading) * vm.Quaternion.axisAngle(vm.Vector3(1, 0, 0), .035 * math.sin(t * 1.25) - .05 * ship.way - .9 * s) * vm.Quaternion.axisAngle(vm.Vector3(0, 0, 1), .055 * math.sin(t * .95) + .13 * ship._spin.clamp(-1.4, 1.4) + .5 * s);
   }
 
   // ------------------------------------------------------------ Netze

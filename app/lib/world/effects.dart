@@ -252,7 +252,7 @@ class Effects {
   }
 
   void tick(double dt) {
-    _wake.spawner.rate = 46.0 * stage.ships.values.where((s) => s.sailing).length;
+    _wake.spawner.rate = 46.0 * stage.ships.values.fold(0.0, (n, s) => n + s.way);
     for (final r in [..._running]) {
       if (r.$2(dt) > 0) continue;
       _running.remove(r);
