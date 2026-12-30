@@ -1,0 +1,135 @@
+# Die App
+
+Die Spieloberfläche ist eine Flutter-App in `app/`. Ein Quelltext läuft im Browser, unter Android, iOS, Windows und Linux. Sie kennt keine Regeln: Der Server nennt die erlaubten Aktionen, die App zeigt sie und spielt vor, was passiert ist.
+
+## Bildidee
+
+Eine Seekarte liegt auf dem Kapitänstisch, und aus ihr wächst die Welt heraus. Pergament, Tusche und gestochene Wasserlinien bleiben sichtbar, Inseln, Städte, Schiffe und Ungeheuer stehen als 3D-Modelle darauf. Mit jeder Runde wandert die Sonne weiter: Morgen, Mittag, Abendrot, dann Nacht mit Lichtern in den Häfen und einer Laterne auf dem Tisch. Acht Runden sind ein Tag.
+
+Zu Beginn jeder Partie erzeugt der Server eine neue Karte (`packages/board`). Sie entsteht vor den Augen aller: erst das leere Pergament, dann läuft das Meer von Basra aus über das Blatt, zuletzt tauchen Inseln und Städte auf.
+
+## Aufbau
+
+| Ordner in `app/lib` | Aufgabe |
+|---|---|
+| `net/` | Adressen verstehen, Serverliste, Beitritt, Verbindung mit Wiederaufnahme |
+| `model.dart`, `rules.dart`, `texts.dart` | Ansicht des Servers, Kartentabelle, alle deutschen Sätze |
+| `world/` | 3D-Welt: Karte, Küsten, Modelle, Kamera, Tageszeit, Würfel, Teilchen |
+| `game/director.dart` | Regie: macht aus Ereignissen Fahrt, Kampf, Ton und Kamera |
+| `audio/` | Musik in vier Spuren je Thema, Einwürfe, Geräusche, Erzähler |
+| `ui/` | Bildschirme und Bausteine |
+
+```mermaid
+flowchart LR
+  S[Spielserver] -->|board, view| V[Connection]
+  V -->|Snapshot| D[Director]
+  D --> W[Stage, Effects, Würfel]
+  D --> T[Sound]
+  D -->|shown| U[GameScreen]
+  U -->|Aktion| V
+```
+
+**Die Regie zeigt nie den neuesten Stand, sondern den gerade erzählten.** Ansichten kommen in eine Warteschlange. Der `Director` spielt zu jeder die Ereignisse nacheinander ab und gibt erst danach die Bedienung frei. Hängt er mehr als vier Ansichten hinterher, springt er direkt zum Stand. Der Knopf mit dem Doppelpfeil spult vor.
+
+## 3D-Bibliothek
+
+[`flutter_scene`](https://pub.dev/packages/flutter_scene) 0.25.1, MIT-Lizenz. Sie rendert unter Android, iOS, Windows und Linux über Flutter GPU, im Browser über WebGL 2. Flutter GPU ist je Plattform eingeschaltet:
+
+| Plattform | Stelle |
+|---|---|
+| Android | `AndroidManifest.xml`, `EnableFlutterGPU` |
+| iOS | `Info.plist`, `FLTEnableFlutterGPU` |
+| Windows | `runner/main.cpp`, `set_enable_flutter_gpu` |
+| Linux | `runner/my_application.cc`, `fl_dart_project_set_enable_flutter_gpu` |
+
+Eigene Materialien liegen in `assets/stoffe`: `karte` (Pergament, Meer, Wasserlinien, Brandung), `gelaende`, `tusche` (Aquarellstufen und Schraffur für alle Modelle) und `tisch`. `shaders/kontur.frag` zeichnet die Tuschekonturen über das fertige Bild. Die drei Grafikstufen „Einfach“, „Schön“ und „Prächtig“ ändern Auflösung, Schatten und Konturen.
+
+## Modelle
+
+`packages/art/spielmodelle.py` macht aus den großen Modellen des Grafikpakets (286 MB) spieltaugliche GLB-Dateien (15 MB): Punkte verschweißen, vereinfachen, Kanten erhalten, Farben in die Eckpunkte schreiben, Abläufe einbacken. Es ergänzt, was es noch nicht gab: Segelbahnen und Liegeplatz der Feluken mit Kapitän in Spielerfarbe, Truhe, Wal, Möwe, Wolke, Fische und die Dinge auf dem Tisch. `spielbilder.py` rastert die Bilder der Oberfläche und der Karten.
+
+| Modell | Abläufe |
+|---|---|
+| Feluken | `fahrt`, `anker` |
+| Ungeheuer und Piraten | `ruhe`, `angriff`, `besiegt` |
+
+Untergang, Auftauchen, Kielwasser, Gischt, Blitz, Rauch, Gold, Funkeln, Wind, Feuerwerk, Taube und Schatztruhe baut die App selbst (`world/effects.dart`, `world/stage.dart`).
+
+## Würfeln
+
+Gewürfelt wird mit der Hand: Würfel greifen, schütteln, loslassen. Schwung und Richtung kommen aus der Bewegung. Wer nur hält und loslässt, wirft umso kräftiger, je länger er schüttelt. Ein kurzes Antippen wirft nicht, sondern erklärt den Griff.
+
+**Die Zahl bestimmt trotzdem der Server**, sonst ließe sich schummeln. Beim Loslassen geht die Aktion ab, und die Physik (`world/dice_physics.dart`) rechnet den ganzen Flug im Voraus. Trifft die Zahl ein, solange der Würfel noch taumelt, dreht er sich unmerklich so, dass sie am Ende oben liegt. Würfe der anderen spielt die App mit derselben Physik nach.
+
+Mit der Tastatur: Leertaste halten, loslassen. Vorleseprogramme lösen denselben Wurf über die normale Aktivierung aus.
+
+## Server hinzufügen
+
+Wie bei Minecraft führt der Startbildschirm eine Liste gemerkter Server. Eingegeben wird eine IP-Adresse oder Domain, wahlweise mit Port.
+
+| Eingabe | Versuche der Reihe nach |
+|---|---|
+| `spiel.example.org` | HTTPS auf 443, HTTP auf 8080, HTTP auf 80 |
+| `192.168.2.10`, `localhost` | HTTP auf 8080, HTTP auf 80, HTTPS auf 443 |
+| `spiel.example.org:9000` | HTTPS auf dem Port, dann HTTP; im Heimnetz umgekehrt |
+| `https://spiel.example.org` | nur so |
+
+Die App fragt `/api/server` ab, zeigt Antwortzeit und Verschlüsselung und merkt sich die Adresse, die geantwortet hat. Gespeichert wird auf dem Gerät mit `shared_preferences`, im Browser im lokalen Speicher. Zu jedem Beitritt merkt sich die App den Platz samt Zugangsschlüssel, unter „Deine Plätze“ geht es nach einer Unterbrechung weiter.
+
+**Grenze des Browsers:** Eine über HTTPS geladene Seite darf keine unverschlüsselten Server ansprechen. Die App erkennt das und sagt es. Die installierten Fassungen haben diese Grenze nicht. Liefert ein Sindbad-Server die Webfassung selbst aus, steht er von allein als „Dieser Server“ in der Liste.
+
+## Musik, Geräusche, Erzähler
+
+Die Musik aus `packages/music` ist als Assetpaket eingebunden und folgt der Tabelle in [07-musik.md](07-musik.md). Die Dateien liegen als Opus in WebM vor. Weil die Ton-Bibliothek [`flutter_soloud`](https://pub.dev/packages/flutter_soloud) kein WebM liest, verpackt `audio/webm.dart` sie beim Laden verlustfrei in Ogg um.
+
+31 Geräusche erzeugt `packages/sounds/klaenge.py` rein rechnerisch, ohne fremde Aufnahmen: Würfel in der Schale, Segel, Wellen, Donner, Münzen und die Stimmen der Ungeheuer.
+
+```bash
+python packages/sounds/klaenge.py     # braucht numpy und ffmpeg
+```
+
+Der Erzähler meldet sich an den großen Stellen, jeder Anlass höchstens einmal je Partie. Seine Sätze stehen in `app/assets/erzaehler/texte.json` und erscheinen als Untertitel. **Eine Computerstimme ist nicht eingebaut.** Liegt im selben Ordner eine Aufnahme mit passendem Namen, wird der Satz zusätzlich gesprochen und die Musik tritt zurück. Der Name ist Anlass plus Nummer, etwa `beginn-1.mp3`, `beginn-2.mp3`, `spinne-1.mp3`. Danach neu bauen.
+
+## Barrierefreiheit
+
+- Alles geht mit Tastatur, Maus und Finger. Was sich ziehen lässt, hat auch einen Knopf.
+- Die Karte nennt mögliche Ziele zusätzlich als Liste mit Himmelsrichtung und Ortsname.
+- Ansagen, Ereignisse und Erzähler sind für Vorleseprogramme als Live-Bereich ausgezeichnet.
+- „Weniger Bewegung“ schaltet Kameraflüge, Ruckeln und Blitze ab. Voreinstellung ist die des Systems.
+- Tafeln passen auch bei 140 % Schriftgröße in ein 308 Pixel breites Fenster, das prüft `test/panels_test.dart`.
+
+## Bauen
+
+Flutter kommt über [fvm](https://fvm.app), Version 3.50.4 (stable).
+
+```bash
+fvm install 3.50.4 && cd app
+fvm flutter pub get
+fvm flutter run -d chrome                                    # entwickeln
+fvm flutter build web --release --wasm --no-web-resources-cdn
+fvm flutter build linux --release
+fvm flutter build apk --release                              # braucht das Android-SDK
+fvm flutter build windows --release                          # nur unter Windows
+fvm flutter build ipa --release                              # nur unter macOS mit Xcode
+```
+
+`--no-web-resources-cdn` ist Pflicht: Der Server verbietet dem Spiel, Dateien von fremden Rechnern zu laden. Den Ordner `app/build/web` liefert das Backend unter `/` aus.
+
+Für Android fehlt noch ein eigener Signaturschlüssel, für iOS ein Entwicklerkonto, siehe [offene Punkte](README.md#offene-punkte).
+
+## Prüfen
+
+```bash
+fvm flutter analyze lib tool test
+fvm flutter test                                   # braucht Node für den Abgleich mit dem Server
+node tool/ansichten.ts > test/ansichten.json       # Lagen neu erzeugen, wenn sich Regeln ändern
+fvm flutter run -d chrome -t tool/schaukasten.dart # Karte, Figuren und Tageszeiten einzeln ansehen
+```
+
+| Test | sichert |
+|---|---|
+| `dice_physics_test` | Der Würfel bleibt in der Schale, liegt flach und zeigt die Zahl des Servers |
+| `rules_test` | Kartentabelle und Bildrezepte stimmen mit dem Server überein |
+| `panels_test` | Jede von 60 echten Lagen ist bedienbar, jede Aktion versteht der Server, jedes Ereignis hat einen Satz |
+| `address_test`, `servers_test` | Adressen, Serverliste, Beitritt und Fehlermeldungen |
+| `webm_test` | Musik wird unverändert umgepackt, kaputte Dateien werden abgewiesen |

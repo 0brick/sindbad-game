@@ -1,6 +1,6 @@
 # Konzept Sindbad
 
-**Ziel:** 2 bis 5 Leute spielen Sindbad nach den Originalregeln im Browser gegeneinander, jeder an seinem Gerät. Eine angemeldete Person erstellt die Partie im Backend, alle anderen kommen mit einem achtstelligen Einladungscode hinein.
+**Ziel:** 2 bis 5 Leute spielen Sindbad nach den Originalregeln gegeneinander, jeder an seinem Gerät, im Browser oder in der App. Eine angemeldete Person erstellt die Partie im Backend, alle anderen kommen mit einem achtstelligen Einladungscode hinein.
 
 | Dokument | Inhalt |
 |---|---|
@@ -12,9 +12,8 @@
 | [06-umsetzungsplan.md](06-umsetzungsplan.md) | Schritte mit Abnahmekriterien |
 | [07-musik.md](07-musik.md) | Themen, Stimmungswechsel, Zuordnung zu Spielmomenten |
 | [08-grafik.md](08-grafik.md) | Stil, Bildteile, Kartengenerator, welche Grafik zu welcher Regel gehört |
+| [10-app.md](10-app.md) | Die App: 3D-Welt, Würfeln, Serverliste, Ton, Bauen, Prüfen |
 | [original/spielanleitung-de.pdf](original/spielanleitung-de.pdf) | Scan der deutschen Originalanleitung, 16 Seiten |
-
-Geräusche sind hier bewusst noch nicht ausgearbeitet.
 
 ## Begriffe
 
@@ -36,8 +35,11 @@ Die Anleitung beschreibt die Regeln vollständig, verweist für Preise und Wege 
 2. `[[PLATZHALTER: Fotos der übrigen Karten, bisher 18 grüne und 12 gelbe – wer das Originalspiel besitzt]]`
 3. `[[PLATZHALTER: Server und Domain für den Betrieb – Projektinhaber]]`
 4. `[[PLATZHALTER: privat unter Freunden oder im Namen einer Organisation betrieben? – Projektinhaber]]` (entscheidet über die DSGVO-Pflichten)
+5. `[[PLATZHALTER: Signaturschlüssel für die Android-Fassung – Projektinhaber]]`
+6. `[[PLATZHALTER: Apple-Entwicklerkonto und ein Mac zum Bauen der iOS-Fassung – Projektinhaber]]`
+7. `[[PLATZHALTER: gesprochene Erzählersätze aus ElevenLabs, Texte in app/assets/erzaehler/texte.json – Projektinhaber]]`
 
-Punkt 1 und 2 blockieren den Start nicht, siehe [Ersatzdaten](02-spielregeln.md#fehlende-daten).
+Punkt 1, 2, 5, 6 und 7 blockieren den Start nicht, siehe [Ersatzdaten](02-spielregeln.md#fehlende-daten).
 
 ## Quellen
 

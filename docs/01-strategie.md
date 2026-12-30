@@ -45,12 +45,13 @@ Die Rezensionen nennen dieselben Schwächen. Sie lassen sich digital lösen, ohn
 | Spielerkonten, Ranglisten, Statistik | Der Einladungscode reicht |
 | Chat, Sprache | Die Gruppe hat dafür bereits Werkzeuge |
 | Zuschauer | Niemand hat danach gefragt |
-| App-Store-Fassung, Offline-Modus | Der Browser reicht |
+| Offline-Modus | Der Server entscheidet jeden Zug |
+| Eintrag in App-Stores | Internes Projekt, die App wird direkt weitergegeben |
 
 ## Leitlinien
 
 1. **Originalregel vor eigener Idee.** Abweichungen stehen mit Begründung in [02-spielregeln.md](02-spielregeln.md).
-2. **Der Server entscheidet.** Der Browser zeigt an und schickt Wünsche.
+2. **Der Server entscheidet.** Die App zeigt an und schickt Wünsche.
 3. **Ein Dienst, eine Datenbankdatei.** Für wenige gleichzeitige Partien wären Microservices, Redis oder Kubernetes reiner Mehraufwand.
 4. **Erst Regeln, dann Optik.** Die Regel-Engine wird vollständig getestet, bevor Grafik entsteht.
 

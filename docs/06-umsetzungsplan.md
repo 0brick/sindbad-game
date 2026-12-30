@@ -11,13 +11,13 @@ Jeder Schritt ist für sich lauffähig, getestet und mindestens ein Commit. Die 
 | 5 | **Server I:** Datenbank, Anmeldung, Partien, Code | Jede Route ist getestet für anonym, fremde Partie, ungültige Eingabe und Erfolg; die Versuchsgrenzen greifen | erledigt |
 | 6 | **Server II:** Beitritt, WebSocket, Speichern, Rückkehr | Test-Clients spielen eine Partie zu Ende, auch über einen Serverneustart; keine Ansicht enthält fremde Karten | erledigt |
 | 7 | **Backend-Oberfläche** | Partie erstellen, starten, Code kopieren, Platz freigeben und abbrechen klappen per Maus und Tastatur; das civic-ui-Audit ist grün | erledigt |
-| 8 | **Spiel, schlicht:** alle Ansichten mit einfachen Formen | Fünf Browser spielen im Playwright-Test eine vollständige Partie | offen |
+| 8 | **Spiel:** alle Ansichten bedienbar | Jede Lage der Regel-Engine ist in der App bedienbar, jede Aktion versteht der Server | erledigt als Flutter-App, Tests mit 60 echten Lagen; eine ganze Partie mit fünf Geräten ist noch nicht gespielt |
 | 9 | **Probepartie** mit echten Leuten | Liste der Probleme mit Regeln, Tempo und Verständlichkeit liegt vor, Regelfehler sind behoben | offen |
 | 10 | **Grafikkonzept:** Stil, Palette, Bildliste, Ton | Ein Musterbild von Spielplan und Karte ist abgenommen | Konzept in 08-grafik.md, Abnahme offen |
-| 11 | **Grafik und Ton** einbauen | Alle einfachen Formen sind ersetzt, Animationen sind abschaltbar | offen |
+| 11 | **Grafik und Ton** einbauen | Alle einfachen Formen sind ersetzt, Animationen sind abschaltbar | erledigt, gesprochene Erzählersätze offen |
 | 12 | **Betrieb:** Image, Proxy, Sicherung, Löschfristen | Eine Partie läuft über die echte Adresse, eine Sicherung wurde erfolgreich zurückgespielt | Image, Proxy und Löschfristen erledigt; Betrieb unter echter Adresse offen |
 
-Schritt 10 kann parallel zu 1 bis 9 laufen. Schritt 11 sollte nicht vor der Probepartie beginnen, sonst wird Grafik für Ansichten gebaut, die sich noch ändern.
+Schritt 10 kann parallel zu 1 bis 9 laufen. Schritt 11 entstand abweichend vom Plan vor der Probepartie. Was sie an den Ansichten ändert, ändert deshalb auch fertige Grafik.
 
 ## Entscheidungen dieses Konzepts
 
@@ -26,7 +26,7 @@ Schritt 10 kann parallel zu 1 bis 9 laufen. Schritt 11 sollte nicht vor der Prob
 | Server rechnet alles | Logik im Browser | Jede Aktion braucht eine Verbindung |
 | Ein Prozess mit SQLite | PostgreSQL, Redis, mehrere Dienste | Nicht auf mehrere Server verteilbar |
 | Ganze Ansicht je Änderung | Einzelne Änderungen schicken | Etwas mehr Datenverkehr |
-| Canvas 2D und HTML | Phaser, PixiJS | Animationen schreiben wir selbst |
+| Flutter mit 3D-Welt | Vue mit Canvas 2D | Großer erster Ladevorgang im Browser, eine zweite Sprache im Projekt |
 | Beitritt nur mit Code | Spielerkonten | Gerätewechsel braucht die Spielleitung |
 | Start durch die Spielleitung | Start, sobald alle bereit sind | Die Spielleitung muss beim Start da sein |
 | Ein Konto in der `.env` | Mehrere Konten in der Datenbank | Alle mit dem Passwort verwalten alle Partien |

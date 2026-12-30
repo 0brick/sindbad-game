@@ -10,7 +10,7 @@ chmod 600 .env
 docker compose up -d
 ```
 
-Dashboard: `http://localhost:8080`. Partie erstellen, Code weitergeben, ab zwei Spielern starten. Das Spiel selbst hat noch keine Oberfläche, Spieler nehmen bisher nur über die [API](../docs/04-schnittstellen.md) teil.
+Dashboard: `http://localhost:8080`. Partie erstellen, Code weitergeben, ab zwei Spielern starten. Gespielt wird unter `http://localhost:8080` oder mit der installierten [App](../docs/10-app.md). Die Webfassung muss vor dem Bauen des Images in `app/build/web` liegen, sonst liefert der Server nur das Dashboard aus.
 
 | Betrieb | `COMPOSE_PROFILES` | `PUBLIC_URL` | `BIND_ADDRESS` |
 |---|---|---|---|

@@ -2,14 +2,12 @@
 
 ## Überblick
 
-Ein Server-Prozess, zwei Weboberflächen, eine Datenbankdatei.
+Ein Server-Prozess, eine Weboberfläche für die Spielleitung, eine App zum Spielen, eine Datenbankdatei.
 
 ```mermaid
 flowchart LR
-  subgraph Browser
-    A["Backend-Oberfläche<br>/admin"]
-    S["Spiel<br>/"]
-  end
+  A["Backend-Oberfläche<br>Browser, /admin"]
+  S["Spiel<br>App oder Browser, /"]
   subgraph Server["Server (ein Node-Prozess)"]
     H["HTTP-API"]
     W["WebSocket"]
@@ -28,7 +26,7 @@ flowchart LR
 
 | Teil | Aufgabe |
 |---|---|
-| **Spiel** (Frontend) | Code eingeben, Wartebereich, Spielplan, Karten, Kämpfe. Kennt keine geheimen Daten. |
+| **Spiel** (App) | Server wählen, Code eingeben, Wartebereich, Spielplan, Karten, Kämpfe. Kennt keine geheimen Daten. |
 | **Backend-Oberfläche** | Anmelden, Partien erstellen und verwalten |
 | **Partienverwaltung** | Lädt Partien, nimmt Aktionen nacheinander an, speichert, verteilt Ansichten |
 | **Regel-Engine** | Reine Spiellogik ohne Netzwerk, Datenbank und Oberfläche |
@@ -41,31 +39,33 @@ sindbad/
     src/rules/      Regel-Engine, Spielplan- und Kartendaten, Typen des Protokolls
     src/server/     HTTP, WebSocket, Datenbank
     admin/          Backend-Oberfläche (Dashboard)
+  app/              das Spiel als Flutter-App, siehe 10-app.md
   packages/music/   Themen, Einwürfe und Abspielmodul, siehe 07-musik.md
   packages/art/     erzeugt die Grafiken, siehe 08-grafik.md
   packages/board/   erzeugt Spielpläne und setzt Karten zusammen, siehe 08-grafik.md
+  packages/sounds/  erzeugt die Geräusche, siehe 10-app.md
 ```
 
-Das Spiel-Frontend kommt später dazu und bezieht die Typen des Protokolls aus `@sindbad/backend/rules`.
+Die App spricht dasselbe Protokoll in Dart nach. Tests gleichen ihre Kartentabelle, Aktionen und Ereignisse mit dem Quelltext des Servers ab, siehe [10-app.md](10-app.md#prüfen).
 
 ## Technik
 
-Versionen am 29.12.2026 in der npm-Registry geprüft, alle MIT- oder Apache-2.0-lizenziert.
+Versionen am 29.12.2026 in der npm-Registry geprüft, alle MIT- oder Apache-2.0-lizenziert. Flutter steht unter der BSD-3-Lizenz, `flutter_scene` und `flutter_soloud` unter MIT.
 
 | Zweck | Wahl | Begründung |
 |---|---|---|
-| Sprache | TypeScript 6.0 | Eine Sprache für alles, die Typen des Protokolls gelten auf beiden Seiten. `vue-tsc` 3.4 bricht mit TypeScript 7.1 ab. |
+| Sprache | TypeScript 6.0, für das Spiel Dart 3.14 | Server und Dashboard teilen sich die Typen. `vue-tsc` 3.4 bricht mit TypeScript 7.1 ab. |
 | Laufzeit | Node.js 26, ab 24 | Führt TypeScript direkt aus, der Server braucht keinen Build |
 | HTTP | Fastify 5.12 mit `cookie`, `static`, `rate-limit` | Kleiner Kern, die drei Erweiterungen decken den Bedarf |
-| Echtzeit | `@fastify/websocket` 11.3 | Zugriff auf dieselben Cookies und Prüfungen wie HTTP |
+| Echtzeit | `@fastify/websocket` 11.3 | Läuft durch dieselben Prüfungen wie HTTP |
 | Eingabeprüfung | Zod 4.6 | Ein Schema je Nachricht, daraus folgt der Typ |
 | Datenbank | SQLite über `node:sqlite` | In Node eingebaut, lokal erfolgreich ausprobiert, keine weitere Abhängigkeit |
-| Oberflächen | Vue 3.5, Vite 8.4 | Hausstandard |
+| Dashboard | Vue 3.5, Vite 8.4 | Hausstandard |
 | Backend-Bausteine | civic-ui 1.3 | Bringt unter anderem `AppShell`, `DataTable`, `Modal` und Formulare mit |
-| Spielplan | Canvas 2D, ohne Spiele-Engine | Rundenbasiert, wenige bewegte Bilder. PixiJS oder Phaser lohnen sich hier nicht. |
-| Tests | `node --test`, später Playwright 1.66 | In Node eingebaut und schon in `packages/music` benutzt. Playwright kommt mit dem Spiel-Frontend für den Durchlauf mit mehreren Browsern. |
+| Spiel | Flutter 3.50 mit `flutter_scene` 0.25 | Ein Quelltext für Web, Android, iOS, Windows und Linux, die Welt ist echtes 3D |
+| Tests | `node --test`, `flutter test` | Beides ist eingebaut |
 
-**Abweichung vom Hausstandard:** Das Spiel selbst nutzt Vue, aber nicht civic-ui. Dessen ruhige Behörden-Optik passt nicht zu einem Pixel-Spiel. Menüs, Karten und Dialoge sind trotzdem HTML und kein Canvas, damit Tastatur, Screenreader und Zoom funktionieren.
+**Abweichung vom Hausstandard:** Das Spiel selbst nutzt Flutter statt Vue und civic-ui, weil es auch als installierte App läuft und eine 3D-Welt zeigt. Tastatur, Vorleseprogramme und große Schrift sind dort eigens eingebaut, siehe [10-app.md](10-app.md#barrierefreiheit).
 
 ## Regel-Engine
 

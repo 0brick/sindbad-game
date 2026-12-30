@@ -1,6 +1,6 @@
 # Musik
 
-19 Themen, 8 Einwürfe, 2 Anläufe und ein Abspielmodul liegen fertig in `packages/music`. Technik, Einbindung und Rendern beschreibt dessen [README](../packages/music/README.md).
+19 Themen, 8 Einwürfe, 2 Anläufe und ein Abspielmodul liegen fertig in `packages/music`. Technik, Einbindung und Rendern beschreibt dessen [README](../packages/music/README.md). Die App bindet sie als Assetpaket ein, siehe [10-app.md](10-app.md#musik-geräusche-erzähler).
 
 **Anhören:** `cd packages/music && npm run demo`, dann `http://127.0.0.1:5180` öffnen. Es ist keine Installation nötig. „Geschichte erzählen“ spielt eine Reise Sindbads mit Erzählerstimme zur passenden Musik.
 
