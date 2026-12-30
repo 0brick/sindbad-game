@@ -42,7 +42,7 @@ def main():
     for n, e in M.items():
         if 'motive' in e:
             pruefe(e['motive'] and all(m in bilder for m in e['motive']) and e['feld'] in bilder, 'Rezept unvollständig: ' + n)
-            pruefe(e['ablehnbar'] == bool(re.match(r'(17|18|19|20|21)', e['typ'])), 'Fragezeichen: ' + n)
+            pruefe(e['ablehnbar'] == bool(re.match(r'(17|18|19|20|21|30)', e['typ'])), 'Fragezeichen: ' + n)
     import karten
     gefahr = {n: v[1:] for n, v in karten.FELDER.items() if v[0] == 'gefahr'}
     pruefe(gefahr == {'21a': ([(18, 'E')], 5, 5), '21b': ([(9, 'A')], 5, 5), '21c': ([(6, 'A')], 4, 4), '21d': ([(5, 'D')], 4, 4), '21e': ([(7, 'D')], 5, 5), '21f': ([(12, 'P')], 3, 2), '21g': ([(7, 'P'), (1, 'D')], 3, 3), '21h': ([(12, 'E')], 4, 4)}, 'Werte Typ 21')

@@ -10,7 +10,7 @@ os.environ.setdefault('OMP_NUM_THREADS', '2')
 from concurrent.futures import ProcessPoolExecutor
 import modell
 from pinsel import Bild
-import bedien, dinge, karten, motive, plan, szenen, zeichen
+import bedien, dinge, karten, motive, motive_eigene, plan, szenen, zeichen
 
 ZIEL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'images'))
 A, REZEPTE = {}, {}                                                                 # Pfad -> (Text, Zeichner je Bild, Farben, Angaben)
@@ -39,12 +39,14 @@ def _t(fn, *vor): return lambda t: fn(*vor, t)                                  
 TYP = {'karten-verlieren': '2', 'tauben-verlieren': '3', 'aussetzen': '4', 'nochmal': '5', 'tausch-perlen-diamanten': '6', 'tausch-diamanten-perlen': '7', 'schiff-vor': '8', 'schiff-zurueck': '9', 'hoehle-diebe': '10', 'hoehle-piraten': '11',
        'stadt-nhill': '12', 'stadt-souan': '13', 'raub-perlen-diamanten': '14a', 'raub-ambra-elfenbein': '14b', 'verlust-elfenbein': '15a', 'verlust-perlen-diamanten': '15b', 'verlust-ambra-elfenbein': '15c', 'verlust-perlen': '15d', 'verlust-ambra': '15e', 'verlust-diamanten': '15f',
        'diebstahl-ambra-elfenbein': '16a', 'diebstahl-diamanten': '16b', 'diebstahl-geld': '16c', 'diebstahl-elfenbein': '16d', 'diebstahl-perlen': '16e', 'diebstahl-ambra': '16f', 'ueberfahrt-piraten': '17', 'ueberfahrt-diebe': '18', 'gluecksspiel-perlen-diamanten': '19a', 'gluecksspiel-ambra-elfenbein': '19b',
-       'markt': '20a', 'verkauf-perlen': '20b', 'verkauf-diamanten': '20c', 'verkauf-elfenbein': '20d', 'verkauf-ambra': '20e', 'gefahr-elfenbein-18': '21a', 'gefahr-ambra-9': '21b', 'gefahr-ambra-6': '21c', 'gefahr-diamanten-5': '21d', 'gefahr-diamanten-7': '21e', 'gefahr-perlen': '21f', 'gefahr-perlen-diamant': '21g', 'gefahr-elfenbein-12': '21h'}
-GEWINN = {'nest': '1a-1', 'pelikane': '1a-2', 'versunkene-truhe': '1b-1', 'stosszaehne-am-strand': '1b-2', 'verbundener-fuss': '1b-4', 'gerippe': '1c-2', 'rappe': '1c-2', 'rochen': '1d-5', 'kerzengasse': '1e'}
+       'markt': '20a', 'verkauf-perlen': '20b', 'verkauf-diamanten': '20c', 'verkauf-elfenbein': '20d', 'verkauf-ambra': '20e', 'gefahr-elfenbein-18': '21a', 'gefahr-ambra-9': '21b', 'gefahr-ambra-6': '21c', 'gefahr-diamanten-5': '21d', 'gefahr-diamanten-7': '21e', 'gefahr-perlen': '21f', 'gefahr-perlen-diamant': '21g', 'gefahr-elfenbein-12': '21h',
+       'teppich': '24', 'magnetberg': '25', 'kalif': '26', 'karawane': '28', 'hochzeit': '29', 'sesam': '30'}
+GEWINN = {'nest': '1a-1', 'pelikane': '1a-2', 'versunkene-truhe': '1b-1', 'stosszaehne-am-strand': '1b-2', 'verbundener-fuss': '1b-4', 'gerippe': '1c-2', 'rappe': '1c-2', 'rochen': '1d-5', 'kerzengasse': '1e',
+          'flaschengeist': '22', 'schwimmer': '23', 'affe-am-wrack': '27', 'wasserfall': '27', 'raeuber-in-kruegen': '31'}      # Motiv → Feld: Funde laut Foto, dazu Motive für eigene Karten
 FOTO = {'versunkene-truhe': (4, 0), 'nest': (3, 0), 'grube': (5, 0), 'vulkan': (6, 1), 'stosszaehne-am-strand': (4, 0), 'gerippe': (1, 0), 'wasserfall': (5, 0), 'affe-am-wrack': (5, 0), 'verbundener-fuss': (1, 0), 'alter-vom-meer': (5, 1), 'piratenduell': (1, 0),
         'flaschengeist': (5, 1), 'rappe': (1, 0), 'meergeist': (6, 1), 'vogel-roch': (6, 1), 'harpyie': (2, 1), 'schwimmer': (2, 0), 'riesenaffe': (6, 0), 'rochen': (4, 0)}   # Wert und Taube laut Foto
-MENGE = {'1a': '1a-1', '1b': '1b-2', '1c': '1c-1', '1d': '1d-5', '1e': '1e'}       # Mengen aus der Anleitung
-STAPEL = {'gruen': '1a 1b 1c 1d 1e 2 3 4 5 8 9 10 11 12 13 14a 14b 21a 21b 21c 21d 21e 21f 21g 21h', 'gelb': '4 5 6 7 15a 15b 15c 15d 15e 15f 16a 16b 16c 16d 16e 16f 17 18 19a 19b 20a 20b 20c 20d 20e'}
+MENGE = {'1a': '1a-2', '1b': '1b-5', '1c': '1c-3', '1d': '1d-10', '1e': '1e'}      # Mengen wie in backend/src/rules/cards.ts
+STAPEL = {'gruen': '1a 1b 1c 1d 1e 2 3 4 5 8 9 10 11 12 13 14a 14b 21a 21b 21c 21d 21e 21f 21g 21h 22 23 24 25 26 27', 'gelb': '4 5 6 7 15a 15b 15c 15d 15e 15f 16a 16b 16c 16d 16e 16f 17 18 19a 19b 20a 20b 20c 20d 20e 28 29 30 31'}
 
 
 def kartenteile():
@@ -60,7 +62,7 @@ def kartenteile():
     for satz, typen in STAPEL.items():
         for t in typen.split():                                                    # eigene Farbe zuerst, sonst das Motiv des anderen Stapels
             eigene = [n for n in typ if typ[n] == t and motive.MOTIVE[n][2] == satz]; m = eigene or [n for n in typ if typ[n] == t]
-            REZEPTE['karten/%s/%s' % (satz, t)] = {'text': 'Karte Typ %s, %s' % (t, 'unerforschte Welt' if satz == 'gruen' else 'bekannte Welt'), 'breite': karten.BREITE, 'hoehe': karten.HOEHE, 'typ': t, 'ablehnbar': t[:2] in ('17', '18', '19', '20', '21'),
+            REZEPTE['karten/%s/%s' % (satz, t)] = {'text': 'Karte Typ %s, %s' % (t, 'unerforschte Welt' if satz == 'gruen' else 'bekannte Welt'), 'breite': karten.BREITE, 'hoehe': karten.HOEHE, 'typ': t, 'ablehnbar': t[:2] in ('17', '18', '19', '20', '21', '30'),
                 'motive': ['karten/motive/' + n for n in m], 'feld': 'karten/felder/' + MENGE.get(t, t)}
 
 

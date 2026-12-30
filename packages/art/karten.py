@@ -162,6 +162,48 @@ def _feld_inhalt(b, art):
             for (n, x), y in zip(w, (19, 51)):
                 _t(b, 80, y + 6, n, 18); _s(b, WARE[x], 104, y, GRUEN, .72)
         _rettung(b, 134, KW - 134, v[1], v[2])
+    # Eigene Karten
+    elif a == 'wunsch':                                # 22
+        _feld(b, 0, 68, GRUEN); _feld(b, 68, 68, GELB); _feld(b, 136, KW - 136, BLAU); _trenn(b, 68); _trenn(b, 136)
+        _t(b, 20, 42, v[0], 21); _s(b, z.diamant, 44, 35, GRUEN, .95)
+        _t(b, 86, 42, '+%d' % v[1], 19); _s(b, z.karte, 115, 35, GELB, 1.5)
+        _s(b, z.wellen, 170, 35, BLAU, .8)
+    elif a == 'tauchen':                               # 23
+        _feld(b, 0, 52, GELB); _feld(b, 52, 92, GRUEN); _feld(b, 144, KW - 144, ROT); _trenn(b, 52); _trenn(b, 144)
+        _s(b, z.wurfhand, 26, 36, GELB, .9)
+        _s(b, z.wuerfel, 71, 35, GRUEN, 1.05, 6); _s(b, z.pfeil, 92, 35, GRUEN, .6); _t(b, 108, 42, 6, 19); _s(b, z.perle, 128, 35, GRUEN, .66)
+        _s(b, z.wuerfel, 160, 35, ROT, 1.05, 1); _s(b, z.pfeil, 176, 35, ROT, .4); _t(b, 192, 42, 0, 20)
+    elif a == 'teppich':                               # 24
+        _feld(b, 0, KW, BLAU); _s(b, z.feluke, 40, 36, BLAU, 1.1); _s(b, z.pfeil, 88, 35, BLAU)
+        _t(b, 148, 32, 'STADT', 16.5); _t(b, 148, 56, 'NACH WAHL', 11.5)
+    elif a == 'magnet':                                # 25
+        _feld(b, 0, KW, BLAU); _s(b, z.feluke, 24, 36, BLAU, .8); _s(b, z.pfeil, 59, 35, BLAU, .7); _s(b, z.feluke, 102, 35, BLAU, 1.25); _s(b, z.pfeil_zurueck, 146, 35, BLAU, .7)
+        with b.bei(X0 + 180, YS + 36, .8, spiegel=True):
+            z.feluke(b, BLAU)
+    elif a == 'urteil':                                # 26
+        _feld(b, 0, 76, ROT); _feld(b, 76, 52, GELB); _feld(b, 128, KW - 128, GRUEN); _trenn(b, 76); _trenn(b, 128)
+        _s(b, z.diamant, 24, 24, ROT, .75); _s(b, z.diamant, 48, 24, ROT, .75); _s(b, z.diamant, 24, 49, ROT, .75); _s(b, z.diamant, 48, 49, ROT, .75)
+        _s(b, z.waage, 102, 35, GELB, .9); _s(b, z.diamant, 153, 36, GRUEN, .85); _s(b, z.diamant, 180, 36, GRUEN, .85)
+    elif a == 'affen':                                 # 27
+        _feld(b, 0, 134, ROT); _feld(b, 134, KW - 134, GELB); _trenn(b, 134)
+        _t(b, 26, 43, '½', 26); _s(b, z.pfeil, 58, 35, ROT, .85); _s(b, z.truhe, 100, 35, ROT, 1.05)
+        _rettung(b, 134, KW - 134, v[0], v[1])
+    elif a == 'mischung':                              # 28
+        _feld(b, 0, KW, GRUEN)
+        for k, (n, w) in enumerate(v[0]): x = KW * (k + .5) / len(v[0]); _t(b, x - 14, 42, n, 20); _s(b, WARE[w], x + 11, 35, GRUEN, .74)
+    elif a == 'fest':                                  # 29
+        _feld(b, 0, KW, GRUEN); _trenn(b, 102)
+        for x, name, menge in ((0, 'DU', v[0]), (102, 'ALLE ANDEREN', v[1])):
+            _t(b, x + 51, 16, name, 10.5)
+            for k, (n, w) in enumerate(menge): _t(b, x + 18 + k * 46, 50, n, 19); _s(b, WARE[w], x + 39 + k * 46, 43, GRUEN, .66)
+    elif a == 'sesam':                                 # 30
+        _feld(b, 0, 62, ROT); _feld(b, 62, 72, BLAU); _feld(b, 134, KW - 134, GELB); _trenn(b, 62); _trenn(b, 134)
+        _s(b, z.wuerfel, 14, 35, ROT, .95, 1); _s(b, z.pfeil, 29, 35, ROT, .4); _s(b, z.truhe, 46, 36, ROT, .56)
+        _s(b, z.pfeil, 78, 35, BLAU, .55); _s(b, z.hoehle_diebe, 109, 35, BLAU, .74)
+        _rettung(b, 134, KW - 134, v[0], v[1])
+    elif a == 'raeuber':                               # 31
+        _feld(b, 0, KW, ROT); _s(b, z.feluke, 24, 27, ROT, .72); _s(b, z.feluke, 52, 46, ROT, .72); _t(b, 84, 43, '½', 24)
+        _s(b, z.pfeil, 114, 35, ROT, .9); _s(b, z.hoehle_diebe, 164, 35, ROT, 1.2)
 
 
 PD, AE = 'PD', 'AE'
@@ -174,11 +216,14 @@ FELDER = {                                             # Kartentyp aus docs/02-s
     '17': ('ueberfahrt', '40.000', 'piraten'), '18': ('ueberfahrt', '50.000', 'diebe'), '19a': ('gluecksspiel', PD), '19b': ('gluecksspiel', AE),
     '20a': ('markt',), '20b': ('verkauf', 'P', '8.000'), '20c': ('verkauf', 'D', '40.000'), '20d': ('verkauf', 'E', '16.000'), '20e': ('verkauf', 'A', '32.000'),
     '21a': ('gefahr', [(18, 'E')], 5, 5), '21b': ('gefahr', [(9, 'A')], 5, 5), '21c': ('gefahr', [(6, 'A')], 4, 4), '21d': ('gefahr', [(5, 'D')], 4, 4),
-    '21e': ('gefahr', [(7, 'D')], 5, 5), '21f': ('gefahr', [(12, 'P')], 3, 2), '21g': ('gefahr', [(7, 'P'), (1, 'D')], 3, 3), '21h': ('gefahr', [(12, 'E')], 4, 4)}
+    '21e': ('gefahr', [(7, 'D')], 5, 5), '21f': ('gefahr', [(12, 'P')], 3, 2), '21g': ('gefahr', [(7, 'P'), (1, 'D')], 3, 3), '21h': ('gefahr', [(12, 'E')], 4, 4),
+    '22': ('wunsch', 3, 3), '23': ('tauchen',), '24': ('teppich',), '25': ('magnet',), '26': ('urteil',), '27': ('affen', 4, 3),
+    '28': ('mischung', [(3, 'P'), (1, 'D'), (2, 'E'), (1, 'A')]), '29': ('fest', [(6, 'P'), (2, 'E')], [(3, 'P'), (1, 'E')]), '30': ('sesam', 4, 3), '31': ('raeuber',)}
 for _typ, _w in (('1a', 'D'), ('1b', 'E'), ('1c', 'A'), ('1d', 'P')):
     for _n in range(1, 6):                             # die Menge wechselt im Original von Karte zu Karte
         FELDER['%s-%d' % (_typ, _n)] = ('gewinn', _n, _w)
-FELDER['1e'] = ('gewinn', '30.000', 'M')
+FELDER['1d-10'] = ('gewinn', 10, 'P')
+FELDER['1e'] = ('gewinn', '50.000', 'M')
 
 
 def rahmen():
