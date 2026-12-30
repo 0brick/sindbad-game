@@ -1,0 +1,670 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' show Offset, Size;
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_scene/scene.dart';
+import 'package:vector_math/vector_math.dart' as vm;
+
+import 'fields.dart';
+import 'ink.dart';
+import 'models.dart';
+import 'outline_pass.dart';
+import 'plan.dart';
+import 'rig.dart';
+
+enum Quality { low, medium, high }
+
+const _figureModel = {
+  'spider': ('spinne', .74), 'giant': ('riese', .50), 'genie': ('geist', .62), 'serpent': ('seeschlange', .66),
+  'pirates-1': ('pirat', .44), 'pirates-2': ('pirat', .44), 'pirates-3': ('pirat', .44), 'pirates-4': ('pirat', .44),
+};
+
+/// Ein Schiff auf der Karte
+class Ship {
+  Ship(this.seat, this.actor, this.at, this.heading);
+  final int seat;
+  final Actor actor;
+  Offset at;
+  double heading;
+
+  /// 0 auf dem Meer, 1 untergegangen
+  double sunk = 0;
+  double sinkTo = 0;
+
+  /// 1 sichtbar, 0 im Nebel verschwunden
+  double shown = 1, showTo = 1;
+  List<Offset>? _path;
+  double _done = 0, _length = 0, speed = 0;
+  void Function()? _arrived;
+  Node get node => actor.node;
+  bool get sailing => _path != null;
+}
+
+class _Drifter {
+  _Drifter(this.node, this.kind, this.base, this.phase) : size = node.scale.x;
+  final Node node;
+  final String kind;
+  final vm.Vector3 base;
+  final double phase, size;
+}
+
+/// Die 3D-Welt: Tisch, Seekarte und alles, was darauf lebt. Kennt keine Regeln und keine Bedienung.
+class Stage {
+  Stage._(this.quality, this.models, this._sea, this._land, this._outlines, this.outline);
+
+  final Quality quality;
+  final Models models;
+  final FmatMaterial _sea, _land;
+  final Map<String, dynamic> _outlines;
+  final OutlinePass? outline;
+  final scene = Scene(), rig = Rig();
+  final ships = <int, Ship>{};
+  final figures = <String, Actor>{};
+  final _figureNodes = <String, List<Node>>{};
+  final _sun = DirectionalLight(castsShadow: true, intensity: 3);
+  final _lantern = PointLight(color: vm.Vector3(1, .62, .28), intensity: 0, range: 70);
+  final _map = Node(name: 'karte');
+  final _sprites = <(Node, Offset, double)>[];
+  final _drifters = <_Drifter>[];
+  final _marks = <(Node, String)>[];
+  final _treasures = <String, Node>{};
+  final _actors = <Actor>[];
+  final _lamps = <PointLight>[];
+  late final Geometry _ringGeometry, _gemGeometry, _poleGeometry;
+  late final Node _gem;
+
+  Plan? plan;
+  Fields? fields;
+  double time = 0;
+
+  /// Tageszeit: 0 Morgen, 0.5 Abend, 0.75 Mitternacht. Läuft weich auf `dayTo` zu.
+  double day = .12, dayTo = .12;
+  double _grown = 1;
+  int? activeSeat;
+
+  static Future<Stage> load(Quality quality, {void Function(double)? onProgress}) async {
+    await Scene.initializeStaticResources();
+    onProgress?.call(.2);
+    final models = await Models.load();
+    final [sea, land, table] = await Future.wait([for (final f in ['karte', 'gelaende', 'tisch']) loadFmatMaterial('assets/stoffe/$f.fmat')]);
+    final outlines = jsonDecode(await rootBundle.loadString('assets/modelle/umrisse.json')) as Map<String, dynamic>;
+    onProgress?.call(.4);
+    final stage = Stage._(quality, models, sea, land, outlines, await OutlinePass.load());
+    await stage._furnish(table);
+    onProgress?.call(.7);
+    return stage;
+  }
+
+  Future<void> _furnish(FmatMaterial table) async {
+    final high = quality == Quality.high;
+    _sun
+      ..shadowMapResolution = high ? 2048 : 1024
+      ..shadowCascadeCount = high ? 3 : 2
+      ..shadowMaxDistance = 110
+      ..shadowSoftness = .05;
+    scene.directionalLight = _sun;
+    scene.environment = EnvironmentMap.fromSky(GradientSkySource(zenithColor: vm.Vector3(.62, .72, .84), horizonColor: vm.Vector3(.92, .80, .62), groundColor: vm.Vector3(.30, .20, .13)));
+    scene.toneMapping = ToneMappingMode.pbrNeutral;
+    scene.antiAliasingMode = quality == Quality.low ? AntiAliasingMode.fxaa : AntiAliasingMode.auto;
+    scene.fog
+      ..enabled = true
+      ..mode = FogMode.exponentialSquared
+      ..color = vm.Vector3(.028, .016, .012)
+      ..density = .0065;
+    scene.postProcess
+      ..bloom.enabled = quality != Quality.low
+      ..bloom.intensity = .12
+      ..bloom.threshold = 1.05
+      ..vignette.enabled = true
+      ..vignette.intensity = .42
+      ..vignette.radius = .82
+      ..colorGrading.enabled = true
+      ..colorGrading.saturation = 1.06
+      ..colorGrading.contrast = 1.04;
+    scene.ambientOcclusion
+      ..enabled = high
+      ..radius = .5
+      ..intensity = .9;
+    if (outline case final o? when quality != Quality.low) scene.addRenderPass(o);
+
+    scene.add(Node(name: 'tisch', mesh: Mesh(PlaneGeometry(width: 260, depth: 200), table))..position = vm.Vector3(0, -.34, 0));
+    scene.add(_map);
+    scene.add(
+      Node(name: 'laternenlicht')
+        ..position = vm.Vector3(-33, 13, -15)
+        ..addComponent(PointLightComponent(_lantern)),
+    );
+    // Gerät auf dem Tisch, rund um das Blatt
+    for (final (name, x, z, scale, turn) in const [
+      ('laterne', -34.0, -15.0, 9.0, .3), ('zirkel', 31.5, 4.0, 5.2, 2.4), ('kompass', 33.5, -13.0, 4.2, -.4), ('rolle', 6.0, -26.5, 6.5, .12),
+      ('becher', -34.5, 6.0, 5.2, 0.0), ('muenzen', 32.5, 15.0, 3.6, .8), ('truhe', -35.0, 19.0, 7.0, .9), ('muenze', 28.0, 23.5, 1.9, .5), ('muenze', -26.0, 23.6, 1.9, 2.0),
+    ]) {
+      final prop = await models.get(name, scale: scale);
+      prop
+        ..position = vm.Vector3(x, name == 'muenzen' ? .8 : -.34, z)
+        ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), turn);
+      _still(prop);
+      scene.add(prop);
+    }
+    _ringGeometry = _annulus(.94, 1.06);
+    _gemGeometry = _gemMesh();
+    _poleGeometry = _poleMesh();
+    _gem = Node(name: 'am-zug', mesh: Mesh(_gemGeometry, models.jewel))
+      ..shadowCastingMode = ShadowCastingMode.off
+      ..visible = false;
+    scene.add(_gem);
+  }
+
+  static void _still(Node node) {
+    node.shadowStatic = true;
+    node.children.forEach(_still);
+  }
+
+  /// Legt eine neue Karte auf den Tisch. Mit `grow` wächst sie von Basra aus aus dem Papier.
+  Future<void> setPlan(Plan next, {bool grow = false, void Function(double)? onProgress}) async {
+    plan = next;
+    _map.removeAll();
+    _sprites.clear();
+    _drifters.clear();
+    _marks.clear();
+    _treasures.clear();
+    ships.clear();
+    figures.clear();
+    _figureNodes.clear();
+    _actors.clear();
+    _lamps.clear();
+    rig.limit = next.half;
+    final f = fields = Fields(next, _outlines);
+    onProgress?.call(.2);
+    final sheet = next.half + const Offset(Fields.margin, Fields.margin), home = next.toWorld(next.nodes['basra']!.at);
+    _sea.parameters
+      ..setVec2('halb', vm.Vector2(next.half.dx, next.half.dy))
+      ..setVec2('blatt', vm.Vector2(sheet.dx, sheet.dy))
+      ..setVec2('ursprung', vm.Vector2(home.dx, home.dy))
+      ..setTextureSource('feld', f.shoreTexture())
+      ..setTextureSource('tinte', await inkTexture(next, width: switch (quality) { Quality.low => 2048, Quality.medium => 3072, Quality.high => 4096 }));
+    _land.parameters.setVec2('ursprung', vm.Vector2(home.dx, home.dy));
+    onProgress?.call(.5);
+    _map
+      ..add(Node(name: 'blatt', mesh: Mesh(_sheet(sheet), _sea)))
+      ..add(Node(name: 'festland', mesh: Mesh(f.terrain(), _land)));
+
+    final random = math.Random(next.seed.hashCode);
+    await Future.wait([
+      for (final s in next.sprites)
+        if (s.model != 'rauch' && s.model != 'kompassrose')
+          () async {
+            final node = await models.get(s.model, scale: s.scale), p = next.toWorld(s.at), y = f.height(p.dx, p.dy);
+            node
+              ..position = vm.Vector3(p.dx, y > 0 ? y - .02 : 0, p.dy)
+              ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), -s.turn * math.pi / 180);
+            _map.add(node);
+            // Nachts brennt in Städten und kleinen Häfen Licht
+            if (s.model.startsWith(RegExp('stadt-|insel-gelb|hafen-klein'))) {
+              final city = s.model.startsWith('stadt-'), lamp = PointLight(color: vm.Vector3(1, .58, .22), intensity: 0, range: city ? 9 : 5);
+              _lamps.add(lamp);
+              _map.add(
+                Node(name: 'licht')
+                  ..position = vm.Vector3(p.dx, city ? 2.6 : 1.9, p.dy + (city ? .6 : .9))
+                  ..addComponent(PointLightComponent(lamp)),
+              );
+            }
+            if (s.model.startsWith('schiff-') || s.model == 'wal' || s.model == 'fische') {
+              _drifters.add(_Drifter(node, s.model.split('-').first, node.position, random.nextDouble() * 20));
+            } else {
+              _sprites.add((node, p, s.scale));
+            }
+          }(),
+      for (final MapEntry(:key, :value) in next.basins.entries)
+        for (final side in const [-1, 1])
+          () async {
+            final sea = next.nodes[key]!.sea ?? const Offset(0, 1), a = math.atan2(sea.dy, sea.dx) + side * 1.86, c = next.toWorld(value);
+            final buoy = await models.get('boje', scale: .62 * next.scale);
+            // Die Stange unter der Laterne ist im Modell zu dünn und fehlt dort
+            buoy.add(Node(mesh: Mesh(_poleGeometry, models.matt))..position = vm.Vector3(0, .5, 0));
+            buoy.position = vm.Vector3(c.dx + math.cos(a) * 1.8 * next.scale, 0, c.dy + math.sin(a) * 1.8 * next.scale);
+            _map.add(buoy);
+            _drifters.add(_Drifter(buoy, 'boje', buoy.position, random.nextDouble() * 9));
+          }(),
+      for (var i = 0; i < 7; i++)
+        () async {
+          final gull = await models.get('moewe', scale: .17), actor = Actor(gull, idle: 'flug');
+          _map.add(gull);
+          _actors.add(actor);
+          _drifters.add(_Drifter(gull, 'moewe', vm.Vector3((random.nextDouble() * 1.7 - .85) * next.half.dx, 2.6 + random.nextDouble() * 2.2, (random.nextDouble() * 1.7 - .85) * next.half.dy), i * 7.3));
+        }(),
+      for (var i = 0; i < 5; i++)
+        () async {
+          final cloud = await models.get('wolke', scale: .8 + random.nextDouble() * .5);
+          _map.add(cloud);
+          _drifters.add(_Drifter(cloud, 'wolke', vm.Vector3((i / 5 * 2 - 1) * (next.half.dx + 6), 6 + random.nextDouble() * 2, (i.isEven ? -1 : 1) * next.half.dy * (.82 + random.nextDouble() * .3)), i * 13.0));
+        }(),
+    ]);
+    onProgress?.call(.9);
+    _grown = grow ? 0 : 1;
+    _applyGrowth();
+  }
+
+  // ------------------------------------------------------------ Figuren, Schiffe, Schätze
+
+  /// Zeigt genau die Figuren, die noch nicht besiegt sind.
+  Future<void> setFigures(Map<String, String> at) async {
+    for (final id in [..._figureNodes.keys]) {
+      if (!at.containsKey(id)) removeFigure(id);
+    }
+    await Future.wait([
+      for (final MapEntry(key: id, value: field) in at.entries)
+        if (!_figureNodes.containsKey(id))
+          () async {
+            _figureNodes[id] = [];
+            final (model, scale) = _figureModel[id]!;
+            final k = plan!.scale, pirates = id.startsWith('pirates'), c = plan!.toWorld(plan!.nodes[field]!.at);
+            for (final (name, size, dx, dz) in [
+              (model, scale, pirates ? 1.32 : 0.0, pirates ? .40 : (model == 'seeschlange' ? .1 : .05)),
+              if (pirates) ('kumpan', .40, 1.75, .12),
+              if (pirates) ('kumpan', .38, .98, .66),
+            ]) {
+              final node = await models.get(name, scale: size * k), x = c.dx + dx * k, z = c.dy + dz * k;
+              node
+                ..position = vm.Vector3(x, model == 'seeschlange' ? -.05 : _ground(x, z), z)
+                ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), pirates ? -.35 : -.5);
+              _map.add(node);
+              final actor = Actor(node, idle: 'ruhe');
+              _actors.add(actor);
+              figures.putIfAbsent(id, () => actor);
+              _figureNodes[id]!.add(node);
+            }
+          }(),
+    ]);
+  }
+
+  void removeFigure(String id) {
+    figures.remove(id);
+    for (final node in _figureNodes.remove(id) ?? const <Node>[]) {
+      _actors.removeWhere((a) => a.node == node);
+      _map.remove(node);
+    }
+  }
+
+  /// Boden unter einem Punkt, auch auf Inselmodellen
+  double _ground(double x, double z) {
+    final hit = scene.raycast(vm.Ray.originDirection(vm.Vector3(x, 12, z), vm.Vector3(0, -1, 0)), maxDistance: 20, where: (n) => !n.name.startsWith('wolke'));
+    return hit == null ? 0 : math.max(0, hit.worldPoint.y);
+  }
+
+  /// Liegeplatz eines Schiffs auf einem Feld: vor der Insel oder im Hafenbecken, für jeden Platz ein eigener
+  Offset berth(String field, int seat) {
+    final node = plan!.nodes[field]!, k = plan!.scale, c = plan!.toWorld(node.at), slot = seat - 2;
+    if (plan!.basins[field] case final basin?) return plan!.toWorld(basin) + Offset(slot * .62, slot.isEven ? .28 : -.38) * k;
+    if (node.kind == 'cave') return c + Offset(slot * 1.15, 2.35 + (slot.isEven ? 0 : .35)) * k;
+    return c + Offset(slot * .92, 1.42 + (slot.isEven ? 0 : .42)) * k;
+  }
+
+  Future<void> addShip(int seat, String color, String field) async {
+    final node = await models.get('feluke-$color', scale: .46 * plan!.scale);
+    _map.add(node);
+    final ship = ships[seat] = Ship(seat, Actor(node, idle: 'anker'), berth(field, seat), math.pi * .62);
+    _actors.add(ship.actor);
+    _place(ship);
+  }
+
+  void removeShip(int seat) {
+    final ship = ships.remove(seat);
+    if (ship == null) return;
+    _actors.remove(ship.actor);
+    _map.remove(ship.node);
+  }
+
+  /// Fährt den Seeweg ab. `arrived` kommt am Ziel.
+  void sail(int seat, List<String> path, void Function() arrived, {double pace = 1}) {
+    final ship = ships[seat];
+    if (ship == null || path.length < 2) return arrived();
+    final raw = [ship.at, ...plan!.voyage(path).skip(1).take(plan!.voyage(path).length - 2), berth(path.last, seat)];
+    // Inseln auf dem Weg umfahren: Zwischenhalte liegen vor dem Ufer, nicht mitten im Land
+    final around = [
+      for (final p in raw)
+        () {
+          final d = fields!.sample(fields!.shore, p.dx, p.dy);
+          return d > -.55 && p != raw.first && p != raw.last ? p + Offset(0, (1.5 + d.clamp(0, .8)) * plan!.scale) : p;
+        }(),
+    ];
+    final smoothPath = _spline(around);
+    var length = 0.0;
+    for (var i = 1; i < smoothPath.length; i++) {
+      length += (smoothPath[i] - smoothPath[i - 1]).distance;
+    }
+    ship
+      .._path = smoothPath
+      .._length = length
+      .._done = 0
+      ..speed = pace
+      .._arrived = arrived;
+    ship.actor.loop('fahrt');
+  }
+
+  /// Punkt auf dem Bildschirm über einer Stelle der Karte, `null` hinter der Kamera
+  Offset? project(vm.Vector3 p, Size view) {
+    final s = rig.camera.worldToScreen(p, Size2D(view.width, view.height));
+    return s == null ? null : Offset(s.x, s.y);
+  }
+
+  void jumpTo(int seat, String field) {
+    final ship = ships[seat];
+    if (ship == null) return;
+    ship
+      ..at = berth(field, seat)
+      .._path = null;
+    ship.actor.loop('anker');
+  }
+
+  static List<Offset> _spline(List<Offset> p) {
+    final out = <Offset>[p.first];
+    for (var i = 0; i < p.length - 1; i++) {
+      final a = p[math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[math.min(p.length - 1, i + 2)];
+      if ((c - b).distance < .02) continue;
+      for (var k = 1; k <= 6; k++) {
+        final t = k / 6, t2 = t * t, t3 = t2 * t;
+        out.add((b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t2 + (b * 3 - a - c * 3 + d) * t3) * .5);
+      }
+    }
+    return out;
+  }
+
+  Future<void> setTreasures(Iterable<String> at) async {
+    for (final id in [..._treasures.keys]) {
+      if (!at.contains(id)) _map.remove(_treasures.remove(id)!);
+    }
+    for (final id in at) {
+      if (_treasures.containsKey(id)) continue;
+      final p = plan!.toWorld(plan!.nodes[id]!.at) + Offset(-1.15, .45) * plan!.scale;
+      final node = _treasures[id] = Node(name: 'schatz-$id');
+      node.add(await models.get('truhe', scale: .62 * plan!.scale));
+      node.position = vm.Vector3(p.dx, math.max(.02, _ground(p.dx, p.dy)), p.dy);
+      _map.add(node);
+    }
+  }
+
+  /// Hebt wählbare Felder hervor.
+  void markFields(Iterable<String> ids) {
+    for (final (node, _) in _marks) {
+      _map.remove(node);
+    }
+    _marks.clear();
+    for (final id in ids) {
+      final base = plan!.basins[id] ?? plan!.nodes[id]!.at, p = plan!.toWorld(base), k = plan!.scale;
+      final node = Node(name: 'marke-$id')
+        ..position = vm.Vector3(p.dx, .06, p.dy)
+        ..add(
+          Node(mesh: Mesh(_ringGeometry, models.glow))
+            ..scale = vm.Vector3.all(1.95 * k)
+            ..shadowCastingMode = ShadowCastingMode.off,
+        )
+        ..add(
+          Node(mesh: Mesh(_gemGeometry, models.jewel))
+            ..scale = vm.Vector3.all(.5)
+            ..shadowCastingMode = ShadowCastingMode.off,
+        );
+      _map.add(node);
+      _marks.add((node, id));
+    }
+  }
+
+  /// Hervorgehobenes Feld unter einem Bildpunkt
+  String? markAt(Offset point, Size view) {
+    final p = rig.ground(point, view);
+    if (p == null) return null;
+    String? best;
+    var near = 3.2;
+    for (final (node, id) in _marks) {
+      final d = (Offset(node.position.x, node.position.z) - p).distance;
+      if (d < near) (near, best) = (d, id);
+    }
+    return best;
+  }
+
+  // ------------------------------------------------------------ Ablauf je Bild
+
+  /// 0 bis 1 während die Karte aus dem Papier wächst
+  double get grown => _grown;
+  void grow([double seconds = 7]) => _growSpeed = 1 / seconds;
+  double _growSpeed = 1 / 7;
+
+  void _applyGrowth() {
+    _sea.parameters.setFloat('wuchs', _grown);
+    _land.parameters.setFloat('wuchs', _grown);
+    final home = plan!.toWorld(plan!.nodes['basra']!.at);
+    for (final (node, p, scale) in _sprites) {
+      final far = (p - home).distance / 58, t = ((_grown * 1.2 - far - .06) / .12).clamp(0.0, 1.0);
+      // Kurz über das Ziel hinaus, dann zurück: die Häuser springen auf wie in einem Aufklappbuch
+      final s = t == 0 ? 0.0 : 1 + 2.4 * math.pow(t - 1, 3) + 1.4 * math.pow(t - 1, 2);
+      node
+        ..visible = s > .01
+        ..scale = vm.Vector3.all(math.max(.01, s * scale));
+    }
+    final done = _grown >= 1;
+    for (final d in _drifters) {
+      d.node.visible = _grown > .8;
+    }
+    if (done) {
+      for (final (node, _, _) in _sprites) {
+        _still(node);
+      }
+    }
+  }
+
+  void tick(double dt) {
+    dt = math.min(dt, .1);
+    time += dt;
+    if (_grown < 1 && plan != null) {
+      _grown = math.min(1, _grown + dt * _growSpeed);
+      _applyGrowth();
+    }
+    final turn = (dayTo - day + .5) % 1 - .5;
+    day = (day + turn.clamp(-dt * .05, dt * .05)) % 1;
+    _light();
+    for (final a in _actors) {
+      a.update(dt);
+    }
+    _drift();
+    for (final ship in [...ships.values]) {
+      _advance(ship, dt);
+    }
+    for (final (i, (node, _)) in _marks.indexed) {
+      final beat = .5 + .5 * math.sin(time * 3.2 + i);
+      node.children[0].scale = vm.Vector3.all((1.85 + .16 * beat) * plan!.scale);
+      node.children[1]
+        ..position = vm.Vector3(0, 2.7 + .25 * beat, 0)
+        ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), time * 2);
+    }
+    final active = ships[activeSeat];
+    _gem.visible = active != null && active.sunk < .5;
+    if (active != null) {
+      _gem
+        ..position = vm.Vector3(active.at.dx, 2.25 + .12 * math.sin(time * 2.6), active.at.dy)
+        ..scale = vm.Vector3.all(.34)
+        ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), time * 1.7);
+    }
+    rig.update(dt);
+  }
+
+  double get night => 1 - smooth(.0, .06, day) * (1 - smooth(.44, .52, day)) - smooth(.97, 1, day);
+
+  void _light() {
+    final sunny = day < .5, d = (sunny ? day : day - .5) * 2, up = math.sin(d * math.pi);
+    final strength = smooth(0, .16, d) * (1 - smooth(.84, 1, d)), low = 1 - smooth(.15, .7, up);
+    _sun
+      ..direction = -vm.Vector3(-math.cos(d * math.pi) * .95, .42 + .75 * up, .52).normalized()
+      ..color = sunny ? vm.Vector3(1, .93 - .28 * low, .80 - .46 * low) : vm.Vector3(.46, .62, 1)
+      ..intensity = strength * (sunny ? 3.6 : .85)
+      ..shadowStrength = strength;
+    final dark = night.clamp(0.0, 1.0);
+    scene
+      ..environmentIntensity = .62 - .47 * dark
+      ..exposure = 1.02;
+    _lantern.intensity = (120 + 520 * dark) * (1 + .05 * math.sin(time * 11) + .04 * math.sin(time * 17.3));
+    for (final (i, lamp) in _lamps.indexed) {
+      lamp.intensity = (lamp.range > 6 ? 26 : 9) * dark * (1 + .10 * math.sin(time * 9 + i * 1.7) * math.sin(time * 5.3 + i));
+    }
+    scene.postProcess.colorGrading.temperature = -.10 * dark;
+    _sea.parameters.setFloat('nacht', dark);
+  }
+
+  void _drift() {
+    for (final d in _drifters) {
+      final t = time + d.phase, b = d.base;
+      switch (d.kind) {
+        case 'moewe':
+          final a = t * .42 * (d.phase.floor().isEven ? 1 : -1), r = 2.4 + math.sin(t * .13);
+          d.node
+            ..position = vm.Vector3(b.x + math.cos(a) * r, b.y + .4 * math.sin(t * .7), b.z + math.sin(a) * r)
+            ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), -a + (d.phase.floor().isEven ? -math.pi / 2 : math.pi / 2) + math.pi / 2);
+        case 'wolke':
+          final span = plan!.half.dx * 2 + 16, x = (b.x + span / 2 + t * .22) % span - span / 2;
+          d.node
+            ..position = vm.Vector3(x, b.y + .2 * math.sin(t * .2), b.z)
+            // Aus der Nähe betrachtet stünden Wolken im Weg
+            ..visible = _grown > .8 && rig.distance > 30;
+        case 'schiff':
+          final a = t * .05, near = smooth(18, 30, rig.distance);
+          d.node
+            // Zierde für den Blick von oben; im Spiel nah am Wasser stünde sie den Feluken im Weg
+            ..visible = near > .02 && _grown > .8
+            ..scale = vm.Vector3.all(d.size * near)
+            ..position = vm.Vector3(b.x + math.sin(a) * .5, .02 * math.sin(t * 1.3), b.z + math.cos(a * 1.3) * .28)
+            ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 0, 1), .035 * math.sin(t * .9)) * vm.Quaternion.axisAngle(vm.Vector3(1, 0, 0), .03 * math.sin(t * 1.1));
+        case 'wal':
+          final dive = smooth(.35, .8, math.sin(t * .24));
+          d.node
+            ..position = vm.Vector3(b.x + math.sin(t * .05) * 1.4, -.75 * dive + .04 * math.sin(t), b.z)
+            ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 0, 1), -.3 * dive);
+        case 'fische':
+          final hop = math.max(0.0, math.sin(t * 1.9)) * smooth(.55, .9, math.sin(t * .31));
+          d.node
+            ..position = vm.Vector3(b.x + (t * .35 % 3) - 1.5, -.12 + .55 * hop, b.z)
+            ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 0, 1), .5 * math.cos(t * 1.9) * (hop > 0 ? 1 : 0));
+        default:
+          d.node
+            ..position = vm.Vector3(b.x, b.y + .035 * math.sin(t * 1.4), b.z)
+            ..rotation = vm.Quaternion.axisAngle(vm.Vector3(1, 0, .4).normalized(), .09 * math.sin(t * 1.1));
+      }
+    }
+  }
+
+  void _advance(Ship ship, double dt) {
+    if (ship._path case final path?) {
+      // An- und Ablegen brauchen Zeit, dazwischen zügige Fahrt
+      final ease = smooth(-.6, 1.6, ship._done) * smooth(-.35, 1.8, ship._length - ship._done);
+      ship._done += dt * 5.2 * ship.speed * math.max(.12, ease);
+      var left = ship._done, i = 1;
+      while (i < path.length - 1 && left > (path[i] - path[i - 1]).distance) {
+        left -= (path[i] - path[i - 1]).distance;
+        i++;
+      }
+      final a = path[i - 1], b = path[i], step = (b - a).distance;
+      ship.at = step == 0 ? b : Offset.lerp(a, b, (left / step).clamp(0, 1))!;
+      final ahead = path[math.min(path.length - 1, i + 2)] - ship.at;
+      if (ahead.distance > .05) {
+        final want = math.atan2(ahead.dx, ahead.dy), diff = math.atan2(math.sin(want - ship.heading), math.cos(want - ship.heading));
+        ship.heading += diff * (1 - math.exp(-dt * 4.5));
+      }
+      if (ship._done >= ship._length) {
+        ship
+          ..at = path.last
+          .._path = null;
+        ship.actor.loop('anker');
+        final arrived = ship._arrived;
+        ship._arrived = null;
+        arrived?.call();
+      }
+    }
+    ship.shown += (ship.showTo - ship.shown).clamp(-dt * 2.2, dt * 2.2);
+    ship.sunk += (ship.sinkTo - ship.sunk).clamp(-dt * .5, dt * .5);
+    _place(ship);
+  }
+
+  void _place(Ship ship) {
+    final t = time + ship.seat * 2.1, s = ship.sunk, y = vm.Vector3(0, 1, 0);
+    ship.node
+      ..visible = ship.shown > .02
+      ..scale = vm.Vector3.all(math.max(.01, ship.shown) * .46 * plan!.scale)
+      ..position = vm.Vector3(ship.at.dx, .02 + .025 * math.sin(t * 1.6) - 1.9 * s * s, ship.at.dy)
+      ..rotation = vm.Quaternion.axisAngle(y, ship.heading) * vm.Quaternion.axisAngle(vm.Vector3(1, 0, 0), .035 * math.sin(t * 1.25) - .9 * s) * vm.Quaternion.axisAngle(vm.Vector3(0, 0, 1), .055 * math.sin(t * .95) + .5 * s);
+  }
+
+  // ------------------------------------------------------------ Netze
+
+  /// Das Blatt: leicht gewellt, zwei Ecken rollen sich auf
+  static Geometry _sheet(Offset half) {
+    final b = GeometryBuilder();
+    const nx = 84, nz = 62;
+    double lift(double x, double z) {
+      final edge = math.min(half.dx - x.abs(), half.dy - z.abs());
+      var y = -.03 - .29 * (1 - smooth(0, 1.1, edge));
+      for (final (sx, sz, h) in [(1, 1, 2.6), (-1, -1, 1.7)]) {
+        final d = (half.dx * sx - x).abs() + (half.dy * sz - z).abs();
+        y += h * math.pow(1 - smooth(0, 5.0, d), 1.5);
+      }
+      return y;
+    }
+
+    for (var j = 0; j <= nz; j++) {
+      for (var i = 0; i <= nx; i++) {
+        final x = (i / nx * 2 - 1) * half.dx, z = (j / nz * 2 - 1) * half.dy;
+        b.addVertex(vm.Vector3(x, lift(x, z), z));
+      }
+    }
+    for (var j = 0; j < nz; j++) {
+      for (var i = 0; i < nx; i++) {
+        final a = j * (nx + 1) + i;
+        b
+          ..addTriangle(a, a + nx + 1, a + 1)
+          ..addTriangle(a + 1, a + nx + 1, a + nx + 2);
+      }
+    }
+    return b.build();
+  }
+
+  static Geometry _annulus(double inner, double outer) {
+    final b = GeometryBuilder();
+    const n = 48;
+    for (var i = 0; i <= n; i++) {
+      final a = i * 2 * math.pi / n;
+      for (final (r, y) in [(inner, 0.0), ((inner + outer) / 2, .05), (outer, 0.0)]) {
+        b.addVertex(vm.Vector3(math.cos(a) * r, y, math.sin(a) * r));
+      }
+    }
+    for (var i = 0; i < n; i++) {
+      for (var r = 0; r < 2; r++) {
+        final a = i * 3 + r, c = a + 3;
+        b.addQuad(a, a + 1, c + 1, c, outwardHint: vm.Vector3(0, 1, 0));
+      }
+    }
+    return b.build();
+  }
+
+  static Geometry _poleMesh() {
+    final b = GeometryBuilder()..color(vm.Vector4(.16, .07, .03, 1));
+    vm.Vector3 at(int k, double y) => vm.Vector3(math.cos(k * math.pi / 3) * .045, y, math.sin(k * math.pi / 3) * .045);
+    for (var i = 0; i < 6; i++) {
+      final [p, q, r, s] = [for (final v in [at(i, -.32), at(i + 1, -.32), at(i + 1, .34), at(i, .34)]) b.addVertex(v)];
+      b.addQuad(p, q, r, s, outwardHint: at(i, 0) + at(i + 1, 0));
+    }
+    return b.build();
+  }
+
+  static Geometry _gemMesh() {
+    final b = GeometryBuilder(deduplicate: false);
+    const n = 6;
+    for (var i = 0; i < n; i++) {
+      vm.Vector3 at(int k) => vm.Vector3(math.cos(k * 2 * math.pi / n) * .62, .35, math.sin(k * 2 * math.pi / n) * .62);
+      for (final tip in [vm.Vector3(0, .85, 0), vm.Vector3(0, -1, 0)]) {
+        final p = at(i), q = at(i + 1), out = (p + q)..y = tip.y.sign * .5;
+        b
+          ..color(i.isEven ? vm.Vector4(.95, .60, .12, 1) : vm.Vector4(.66, .28, .03, 1))
+          ..addTriangle(b.addVertex(tip), b.addVertex(p), b.addVertex(q), outwardHint: out);
+      }
+    }
+    return b.build();
+  }
+}
