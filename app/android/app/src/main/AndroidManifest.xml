@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Server im Heimnetz haben kein Zertifikat, deshalb ist unverschlüsseltes HTTP erlaubt. Die App weist vor dem Beitritt darauf hin. -->
     <application
-        android:label="sindbad"
+        android:usesCleartextTraffic="true"
+        android:label="Sindbad"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -30,6 +33,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Ohne diesen Schalter gibt es keinen Zugriff auf die Grafikkarte für die 3D-Karte -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableFlutterGPU"
+            android:value="true" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

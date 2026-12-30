@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "de.sindbad" "\0"
-            VALUE "FileDescription", "sindbad" "\0"
+            VALUE "FileDescription", "Sindbad" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "sindbad" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 de.sindbad. All rights reserved." "\0"
             VALUE "OriginalFilename", "sindbad.exe" "\0"
-            VALUE "ProductName", "sindbad" "\0"
+            VALUE "ProductName", "Sindbad" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

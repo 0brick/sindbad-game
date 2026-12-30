@@ -1,12 +1,13 @@
 {
-    "name": "sindbad",
-    "short_name": "sindbad",
+    "name": "Sindbad",
+    "short_name": "Sindbad",
+    "lang": "de",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#1c100b",
+    "theme_color": "#1c100b",
+    "description": "Seefahrt, Handel und Abenteuer für zwei bis fünf Feluken",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
