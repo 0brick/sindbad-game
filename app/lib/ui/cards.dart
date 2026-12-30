@@ -104,15 +104,32 @@ class Hand extends StatefulWidget {
 class _HandState extends State<Hand> {
   int? _over;
 
+  /// Ausgespielte Karten steigen noch kurz auf, bevor die übrigen nachrücken.
+  final _leaving = <int>{};
+
+  @override
+  void didUpdateWidget(Hand old) {
+    super.didUpdateWidget(old);
+    _leaving.removeAll(widget.cards);
+    final gone = old.cards.where((id) => !widget.cards.contains(id) && !_leaving.contains(id)).toList();
+    if (gone.isEmpty || pace(context) == Duration.zero) return;
+    _leaving.addAll(gone);
+    Future<void>.delayed(const Duration(milliseconds: 240), () {
+      if (mounted) setState(() => _leaving.removeAll(gone));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final sorted = [...widget.cards]..sort((a, b) => cardById(a).value - cardById(b).value != 0 ? cardById(a).value - cardById(b).value : a - b), n = sorted.length;
+    final sorted = [...widget.cards, ..._leaving]..sort((a, b) => cardById(a).value - cardById(b).value != 0 ? cardById(a).value - cardById(b).value : a - b), n = sorted.length;
     if (n == 0) return const SizedBox.shrink();
     final w = widget.card, h = w * 376 / 240, step = n == 1 ? 0.0 : math.min(w * .8, (widget.width - w) / (n - 1)), total = w + step * (n - 1);
     return Semantics(
       container: true,
-      label: 'Deine Handkarten, $n Stück',
-      child: SizedBox(
+      label: 'Deine Handkarten, ${widget.cards.length} Stück',
+      child: AnimatedContainer(
+        duration: pace(context, 220),
+        curve: Curves.easeOutCubic,
         width: total,
         height: h + 30,
         child: Stack(
@@ -120,18 +137,22 @@ class _HandState extends State<Hand> {
           children: [
             for (final (i, id) in sorted.indexed)
               () {
-                final off = n == 1 ? 0.0 : i / (n - 1) * 2 - 1, up = _over == id;
+                final off = n == 1 ? 0.0 : i / (n - 1) * 2 - 1, gone = _leaving.contains(id), up = gone || _over == id;
                 return AnimatedPositioned(
                   key: ValueKey(id),
-                  duration: const Duration(milliseconds: 160),
-                  curve: Curves.easeOut,
+                  duration: pace(context, 220),
+                  curve: Curves.easeOutCubic,
                   left: i * step,
-                  top: up ? 0 : 22 + 9 * off * off * math.min(1, n / 5),
-                  child: MouseRegion(
+                  top: gone ? -h * .3 : up ? 0 : 22 + 9 * off * off * math.min(1, n / 5),
+                  child: TweenAnimationBuilder(
+                    tween: Tween<double>(begin: 0, end: gone ? 0 : 1),
+                    duration: pace(context, 220),
+                    builder: (_, shown, card) => Opacity(opacity: shown, child: card),
+                    child: IgnorePointer(ignoring: gone, child: MouseRegion(
                     onEnter: (_) => setState(() => _over = id),
                     onExit: (_) => setState(() => _over = _over == id ? null : _over),
                     child: AnimatedRotation(
-                      duration: const Duration(milliseconds: 160),
+                      duration: pace(context, 160),
                       turns: up ? 0 : off * .012 * math.min(5, n) / 5 * 2,
                       child: Press(
                         onPressed: () => widget.onTap(id),
@@ -144,7 +165,7 @@ class _HandState extends State<Hand> {
                         ),
                       ),
                     ),
-                  ),
+                  ))),
                 );
               }(),
           ],

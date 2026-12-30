@@ -71,7 +71,7 @@ class ActionPanel extends StatelessWidget {
       ]),
       'stake' => ('Dein Einsatz', [
         _CardLine(card!),
-        _GoodsForm(key: ValueKey(s.version), max: goodsOf(s.option('stake')?['max']), button: 'Setzen', icon: 'wuerfeln', submit: enabled ? (g) => act({'type': 'stake', 'goods': g}) : null),
+        _GoodsForm(key: const ValueKey('stake'), max: goodsOf(s.option('stake')?['max']), button: 'Setzen', icon: 'wuerfeln', submit: enabled ? (g) => act({'type': 'stake', 'goods': g}) : null),
       ]),
       'merchant' => ('Der Händler', [_CardLine(card!), ..._sell()]),
       'challenge' || 'counter' => ('Zweikampf?', [
@@ -113,21 +113,27 @@ class ActionPanel extends StatelessWidget {
       _ => ('', const <Widget>[]),
     };
     return Panel(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Semantics(header: true, liveRegion: true, child: Text(heading, style: title))),
-              if (onFold != null) RoundButton('runter', 'Tafel einklappen und Wege ansehen', size: 46, autofocus: true, onPressed: onFold),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(3), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 9, children: content))),
-          // Bleibt sichtbar, auch wenn die Angebote darüber scrollen
-          if (s.option('endTurn') != null) Padding(padding: const EdgeInsets.fromLTRB(3, 10, 3, 0), child: GameButton(switch (phase.type) { 'port' => 'Zug beenden', 'dive' => 'Auftauchen mit ${amount(Good.pearl, j['found'] as int)}', _ => 'Weiterfahren' }, icon: 'segeln', tone: phase.type == 'dive' ? Tone.green : Tone.red, onPressed: _go({'type': 'endTurn'}))),
-        ],
+      // Das Pergament bleibt liegen, wenn die nächste Entscheidung kommt; nur was darauf steht, wechselt
+      child: Morph(
+        at: Alignment.topCenter,
+        clip: Clip.hardEdge,
+        child: Column(
+          key: ValueKey((g.turnNo, phase.type, card, j['city'], j['figure'])),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Semantics(header: true, liveRegion: true, child: Text(heading, style: title))),
+                if (onFold != null) RoundButton('runter', 'Tafel einklappen und Wege ansehen', size: 46, autofocus: true, onPressed: onFold),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(3), child: Settle(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 9, children: content)))),
+            // Bleibt sichtbar, auch wenn die Angebote darüber scrollen
+            if (s.option('endTurn') != null) Padding(padding: const EdgeInsets.fromLTRB(3, 10, 3, 0), child: GameButton(switch (phase.type) { 'port' => 'Zug beenden', 'dive' => 'Auftauchen mit ${amount(Good.pearl, j['found'] as int)}', _ => 'Weiterfahren' }, icon: 'segeln', tone: phase.type == 'dive' ? Tone.green : Tone.red, onPressed: _go({'type': 'endTurn'}))),
+          ],
+        ),
       ),
     );
   }
@@ -176,14 +182,14 @@ class ActionPanel extends StatelessWidget {
 
   List<Widget> _sell() => [
     if (s.option('sell') case final o?)
-      _GoodsForm(key: ValueKey('sell${s.version}'), max: goodsOf(o['max']), prices: goodsOf(o['prices']), button: 'Verkaufen', icon: 'handel', submit: enabled ? (g) => act({'type': 'sell', 'goods': g}) : null, all: true),
+      _GoodsForm(key: const ValueKey('sell'), max: goodsOf(o['max']), prices: goodsOf(o['prices']), button: 'Verkaufen', icon: 'handel', submit: enabled ? (g) => act({'type': 'sell', 'goods': g}) : null, all: true),
   ];
 
   List<Widget> _port(BuildContext context) => [
     for (final o in s.all('buy'))
       () {
         final good = Good.values.byName(o['good'] as String);
-        return _Buy(key: ValueKey('${good.name}${s.version}'), good: good, price: (o['price'] as num).toInt(), max: (o['max'] as num).toInt(), submit: enabled ? (n) => act({'type': 'buy', 'good': good.name, 'amount': n}) : null);
+        return _Buy(key: ValueKey(good), good: good, price: (o['price'] as num).toInt(), max: (o['max'] as num).toInt(), submit: enabled ? (n) => act({'type': 'buy', 'good': good.name, 'amount': n}) : null);
       }(),
     if (s.option('tellStories') case final o?)
       () {
@@ -193,7 +199,7 @@ class ActionPanel extends StatelessWidget {
     ..._sell(),
     if (s.option('redeemTrophies') case final o?)
       _Row(image: 'ui/symbole/trophaee', text: 'Trophäen einlösen', sub: '${number((o['trophies'] as List).length * trophyValue)} Miskhals', onPressed: _go({'type': 'redeemTrophies', 'trophies': o['trophies']})),
-    if (s.option('deposit') != null || s.option('withdraw') != null) _Bank(key: ValueKey('bank${s.version}'), money: me.money, vault: me.vault, act: enabled ? act : null),
+    if (s.option('deposit') != null || s.option('withdraw') != null) _Bank(key: const ValueKey('bank'), money: me.money, vault: me.vault, act: enabled ? act : null),
     for (final o in s.all('offerTrade'))
       _Row(portrait: s.seat(o['seat'] as int).color, text: 'Mit ${s.name(o['seat'] as int)} tauschen', sub: 'Noch ${o['left']} ${o['left'] == 1 ? 'Angebot' : 'Angebote'} bei diesem Besuch', onPressed: enabled ? () => _offer(context, o['seat'] as int) : null),
     if (s.options.length == 1) const Text('Hier kannst du gerade nichts kaufen oder verkaufen.', style: body),
@@ -292,9 +298,11 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) => Press(
     onPressed: onPressed,
     label: '$text${sub == null ? '' : ', $sub'}',
-    builder: (_, over, down) => Opacity(
+    builder: (context, over, down) => AnimatedOpacity(
+      duration: pace(context, 160),
       opacity: onPressed == null ? .55 : 1,
-      child: Container(
+      child: AnimatedContainer(
+        duration: pace(context, 130),
         constraints: const BoxConstraints(minHeight: 52),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
@@ -317,6 +325,9 @@ class _Row extends StatelessWidget {
   );
 }
 
+/// Gewählte Menge, wenn sich nach einem Handel die Obergrenze ändert: „alles“ bleibt alles, der Rest wird höchstens gekappt.
+int _refit(int n, int before, int now) => n == before ? now : math.min(n, now);
+
 class _Buy extends StatefulWidget {
   const _Buy({super.key, required this.good, required this.price, required this.max, required this.submit});
   final Good good;
@@ -329,6 +340,12 @@ class _Buy extends StatefulWidget {
 
 class _BuyState extends State<_Buy> {
   late int _n = widget.max;
+
+  @override
+  void didUpdateWidget(_Buy old) {
+    super.didUpdateWidget(old);
+    _n = _refit(_n, old.max, widget.max);
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -356,6 +373,14 @@ class _GoodsFormState extends State<_GoodsForm> {
   late final _n = {for (final g in Good.values) g: widget.all ? widget.max[g]! : 0};
 
   @override
+  void didUpdateWidget(_GoodsForm old) {
+    super.didUpdateWidget(old);
+    for (final g in Good.values) {
+      _n[g] = widget.all ? _refit(_n[g]!, old.max[g]!, widget.max[g]!) : math.min(_n[g]!, widget.max[g]!);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final sum = widget.prices == null ? 0 : Good.values.fold(0, (s, g) => s + _n[g]! * widget.prices![g]!), any = _n.values.any((n) => n > 0);
     return Column(
@@ -380,6 +405,13 @@ class _Bank extends StatefulWidget {
 
 class _BankState extends State<_Bank> {
   late int _in = widget.money, _out = 0;
+
+  @override
+  void didUpdateWidget(_Bank old) {
+    super.didUpdateWidget(old);
+    _in = _refit(_in, old.money, widget.money);
+    _out = math.min(_out, widget.vault);
+  }
 
   @override
   Widget build(BuildContext context) => Column(

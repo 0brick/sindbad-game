@@ -117,15 +117,51 @@ class Director extends ChangeNotifier {
 
   void add(Snapshot s) {
     _latest = s;
+    if (!busy && _small(s)) {
+      unawaited(_slip(s));
+      return;
+    }
     _queue.add(s);
     if (!busy) unawaited(_pump());
   }
+
+  /// Handel im Hafen und Ähnliches: Die Entscheidung bleibt beim eigenen Platz, und auf der Karte bewegt sich nichts.
+  bool _small(Snapshot s) =>
+      (shown?.myDecision ?? false) &&
+      s.myDecision &&
+      s.game != null &&
+      s.game!.turnNo == shown!.game?.turnNo &&
+      s.events.every((e) => const {'bought', 'sold', 'deposited', 'withdrew', 'toldStories', 'redeemed', 'accepted', 'tradeDeclined'}.contains(e['type']));
+
+  /// Zeigt den neuen Stand sofort, Töne und aufsteigende Zahlen laufen nebenher.
+  Future<void> _slip(Snapshot s) async {
+    shown = s;
+    _asides++;
+    _music(s);
+    _prepare();
+    for (final e in s.events) {
+      _write(e, s);
+    }
+    await Future.wait([for (final e in s.events) _play(e, s)]);
+    if (--_asides == 0 && !busy) caption = '';
+    if (!_gone) notifyListeners();
+  }
+
+  int _asides = 0;
+
+  /// Die Zeile mit dem letzten Ereignis steht gerade.
+  bool get telling => busy || _asides > 0;
+
+  /// Was gerade gespielt wird, lässt dem eigenen Platz seine Tafel: der eigene Wurf und was danach in derselben Lage weitergeht.
+  bool get steady => !busy || rolling || _staying;
+  bool _staying = false;
 
   Future<void> _pump() async {
     busy = true;
     notifyListeners();
     while (_queue.isNotEmpty && !_gone) {
-      final s = _queue.removeAt(0);
+      final s = _queue.removeAt(0), was = shown?.game;
+      _staying = was != null && s.game != null && shown!.myDecision && s.myDecision && was.turnNo == s.game!.turnNo && was.phase.type == s.game!.phase.type && was.player(s.you).node == s.game!.player(s.you).node;
       if (s.game != null) {
         await _board;
         // Wer lange weg war, sieht den Stand und keinen Film
@@ -146,7 +182,7 @@ class Director extends ChangeNotifier {
       played.clear();
       notifyListeners();
     }
-    busy = false;
+    busy = _staying = false;
     hurry = false;
     _prepare();
     notifyListeners();

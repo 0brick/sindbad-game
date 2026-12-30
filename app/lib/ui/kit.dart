@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,6 +27,131 @@ ThemeData appTheme() => ThemeData(
     textStyle: body.copyWith(color: cream, fontSize: 15),
   ),
 );
+
+/// Dauer eines Übergangs; mit „Weniger Bewegung“ keine
+Duration pace(BuildContext context, [int ms = 280]) => App.of(context).calm ? Duration.zero : Duration(milliseconds: ms);
+
+/// Blendet um, sobald `child` einen anderen Schlüssel trägt, und zieht dabei die eigene Größe nach, damit die Nachbarn gleiten statt springen.
+/// `null` heißt: nichts zeigen. Wechselt nur der Inhalt unter demselben Schlüssel, bleibt er stehen.
+class Morph extends StatelessWidget {
+  const Morph({super.key, this.child, this.at = Alignment.bottomCenter, this.from = Offset.zero, this.scale = 1, this.clip = Clip.none, this.ms = 280});
+  final Widget? child;
+
+  /// Kante, an der alter und neuer Inhalt anliegen
+  final Alignment at;
+
+  /// Von hier gleitet der Inhalt herein, in Anteilen seiner Größe
+  final Offset from;
+  final double scale;
+  final Clip clip;
+  final int ms;
+
+  static Widget _layer(Widget child, bool gone) => IgnorePointer(
+    key: child.key,
+    ignoring: gone,
+    child: ExcludeSemantics(excluding: gone, child: ExcludeFocus(excluding: gone, child: child)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final time = pace(context, ms), now = child ?? const SizedBox(key: ValueKey('nichts'), width: double.infinity);
+    if (time == Duration.zero) return child ?? const SizedBox.shrink();
+    return AnimatedSize(
+      duration: time,
+      curve: Curves.easeInOutCubic,
+      alignment: at,
+      clipBehavior: clip,
+      child: AnimatedSwitcher(
+        duration: time,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => _Layers(at: at, children: [for (final p in previous) _layer(p, true), if (current != null) _layer(current, false)]),
+        transitionBuilder: (child, a) {
+          var moving = child;
+          if (scale != 1) moving = ScaleTransition(scale: a.drive(Tween(begin: scale, end: 1)), child: moving);
+          if (from != Offset.zero) moving = SlideTransition(position: a.drive(Tween(begin: from, end: Offset.zero)), child: moving);
+          return FadeTransition(opacity: a, child: moving);
+        },
+        child: now,
+      ),
+    );
+  }
+}
+
+/// Zieht die eigene Höhe nach, wenn der Inhalt wächst oder schrumpft, damit alles darunter mitgleitet.
+class Settle extends StatelessWidget {
+  const Settle({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = pace(context);
+    return time == Duration.zero ? child : AnimatedSize(duration: time, curve: Curves.easeInOutCubic, alignment: Alignment.topCenter, child: child);
+  }
+}
+
+/// Liegt übereinander wie ein Stack, ist aber nur so groß wie das letzte Kind. Was ausblendet, hält so keinen Platz frei.
+class _Layers extends MultiChildRenderObjectWidget {
+  const _Layers({required this.at, required super.children});
+  final Alignment at;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderLayers(at);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderLayers layers) => layers.at = at;
+}
+
+class _RenderLayers extends RenderBox with ContainerRenderObjectMixin<RenderBox, StackParentData>, RenderBoxContainerDefaultsMixin<RenderBox, StackParentData> {
+  _RenderLayers(this._at);
+  Alignment _at;
+  set at(Alignment v) {
+    if (v == _at) return;
+    _at = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! StackParentData) child.parentData = StackParentData();
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => lastChild?.getDryLayout(constraints) ?? constraints.smallest;
+
+  @override
+  void performLayout() {
+    for (var c = firstChild; c != null; c = childAfter(c)) {
+      c.layout(constraints, parentUsesSize: true);
+    }
+    size = lastChild?.size ?? constraints.smallest;
+    for (var c = firstChild; c != null; c = childAfter(c)) {
+      (c.parentData! as StackParentData).offset = _at.alongOffset(size - c.size as Offset);
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+}
+
+/// Zahl, die zum neuen Wert hinzählt
+class Count extends StatelessWidget {
+  const Count(this.value, {super.key, this.style, this.show});
+  final int value;
+  final TextStyle? style;
+  final String Function(int)? show;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+    tween: Tween<double>(end: value.toDouble()),
+    duration: pace(context, 700),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, _) => Text(show?.call(v.round()) ?? '${v.round()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+  );
+}
 
 AssetImage art(String path) => AssetImage('assets/bilder/$path.webp');
 
@@ -181,7 +307,8 @@ class GameButton extends StatelessWidget {
           ? 'darueber'
           : 'normal';
       final style = strong.copyWith(color: cream, fontSize: 18.5, shadows: onDark);
-      return Container(
+      return AnimatedContainer(
+        duration: pace(context, 130),
         constraints: const BoxConstraints(minHeight: 54),
         width: wide ? double.infinity : null,
         padding: EdgeInsets.fromLTRB(26, down ? 11 : 8, 26, down ? 9 : 12),
@@ -235,18 +362,22 @@ class RoundButton extends StatelessWidget {
           alignment: const Alignment(0, -.12),
           clipBehavior: Clip.none,
           children: [
-            Image(
-              image: art(
-                'ui/knopf-rund-${onPressed == null
-                    ? 'gesperrt'
-                    : down
-                    ? 'gedrueckt'
-                    : over
-                    ? 'darueber'
-                    : 'normal'}',
+            AnimatedContainer(
+              duration: pace(context, 130),
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: art(
+                    'ui/knopf-rund-${onPressed == null
+                        ? 'gesperrt'
+                        : down
+                        ? 'gedrueckt'
+                        : over
+                        ? 'darueber'
+                        : 'normal'}',
+                  ),
+                  fit: BoxFit.contain,
+                ),
               ),
-              fit: BoxFit.contain,
-              excludeFromSemantics: true,
             ),
             Sym(icon, size: size * .52),
             if (badge != null)
@@ -404,9 +535,11 @@ class Amount extends StatelessWidget {
     Widget button(String sym, String text, int to) => Press(
       onPressed: to == value ? null : () => onChanged(to),
       label: '$label: $text',
-      builder: (_, over, _) => Opacity(
+      builder: (context, over, _) => AnimatedOpacity(
+        duration: pace(context, 130),
         opacity: to == value ? .35 : 1,
-        child: Container(
+        child: AnimatedContainer(
+          duration: pace(context, 130),
           width: 44,
           height: 44,
           alignment: Alignment.center,
@@ -463,9 +596,11 @@ class Amount extends StatelessWidget {
               Press(
                 onPressed: value == max ? null : () => onChanged(max),
                 label: '$label: alles',
-                builder: (_, over, _) => Opacity(
+                builder: (context, over, _) => AnimatedOpacity(
+                  duration: pace(context, 130),
                   opacity: value == max ? .35 : 1,
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: pace(context, 130),
                     height: 44,
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -489,10 +624,17 @@ class Amount extends StatelessWidget {
 }
 
 /// Dialog als Tafel, schließt mit Escape und Klick daneben
-Future<T?> showBoard<T>(BuildContext context, {required String heading, required Widget Function(BuildContext) builder, double width = 480}) => showDialog<T>(
+Future<T?> showBoard<T>(BuildContext context, {required String heading, required Widget Function(BuildContext) builder, double width = 480}) => showGeneralDialog<T>(
   context: context,
   barrierColor: const Color(0xa6120a06),
-  builder: (context) => Dialog(
+  barrierDismissible: true,
+  barrierLabel: 'Schließen',
+  transitionDuration: pace(context, 240),
+  transitionBuilder: (_, a, _, child) {
+    final eased = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return FadeTransition(opacity: eased, child: ScaleTransition(scale: eased.drive(Tween(begin: .95, end: 1)), child: child));
+  },
+  pageBuilder: (context, _, _) => SafeArea(child: Dialog(
     backgroundColor: Colors.transparent,
     elevation: 0,
     insetPadding: const EdgeInsets.all(14),
@@ -519,7 +661,7 @@ Future<T?> showBoard<T>(BuildContext context, {required String heading, required
         ),
       ),
     ),
-  ),
+  )),
 );
 
 class Hint extends StatelessWidget {

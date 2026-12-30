@@ -229,7 +229,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         body: ListenableBuilder(
           listenable: app,
           builder: (context, _) {
-            final stage = app.stage, c = app.connection;
+            final stage = app.stage, c = app.connection, director = app.director;
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -245,27 +245,33 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                         app.frame.value++;
                       },
                     ),
-                  )
-                else
-                  LoadingScreen(app),
-                if (c == null)
-                  (stage != null || app.stageFailed) ? const HomeScreen() : const SizedBox.shrink()
-                else
-                  PopScope(
-                    canPop: false,
-                    onPopInvokedWithResult: (done, _) {
-                      if (!done) app.leave();
-                    },
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([c, app.director]),
-                      builder: (context, _) => switch (c.snapshot?.status) {
-                        _ when c.link == Link.ended || c.neverOpened => Farewell(c, app.leave),
-                        null => Waiting('Verbinde mit ${c.seat.title} …', onCancel: app.leave),
-                        'lobby' => LobbyScreen(c, app),
-                        _ => GameScreen(c, app.director!, app),
-                      },
-                    ),
                   ),
+                // Blendet über der fertigen Karte aus
+                Morph(ms: 700, child: stage == null ? LoadingScreen(app, key: const ValueKey('laden')) : null),
+                Morph(
+                  ms: 420,
+                  child: c == null
+                      ? (stage != null || app.stageFailed ? const HomeScreen(key: ValueKey('start')) : null)
+                      : PopScope(
+                          key: ObjectKey(c),
+                          canPop: false,
+                          onPopInvokedWithResult: (done, _) {
+                            if (!done) app.leave();
+                          },
+                          child: ListenableBuilder(
+                            listenable: Listenable.merge([c, director]),
+                            builder: (context, _) => Morph(
+                              ms: 420,
+                              child: switch (c.snapshot?.status) {
+                                _ when c.link == Link.ended || c.neverOpened => Farewell(c, app.leave, key: const ValueKey('ende')),
+                                null => Waiting('Verbinde mit ${c.seat.title} …', key: const ValueKey('warten'), onCancel: app.leave),
+                                'lobby' => LobbyScreen(c, app, key: const ValueKey('hafen')),
+                                _ => GameScreen(c, director!, app, key: const ValueKey('partie')),
+                              },
+                            ),
+                          ),
+                        ),
+                ),
               ],
             );
           },

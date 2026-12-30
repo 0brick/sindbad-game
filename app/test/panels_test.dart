@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sindbad/app.dart';
 import 'package:sindbad/model.dart';
+import 'package:sindbad/rules.dart';
 import 'package:sindbad/texts.dart';
 import 'package:sindbad/ui/kit.dart';
 import 'package:sindbad/ui/panels.dart';
@@ -72,7 +73,65 @@ void main() {
     await tester.tap(find.byType(RoundButton));
     expect(folds, 2);
     await show(tester, views['turn']!, width: 308, act: (_) {});
+    await tester.pumpAndSettle();
     expect(find.byType(RoundButton), findsNothing);
+  });
+
+  testWidgets('nach einem Kauf bleibt die Tafel stehen und behält die Auswahl', (tester) async {
+    final view = views.values.firstWhere((v) => (v['options'] as List).any((o) => (o as Json)['type'] == 'buy' && (o['max'] as int) > 2));
+    final buy = (view['options'] as List).cast<Json>().firstWhere((o) => o['type'] == 'buy' && (o['max'] as int) > 2), label = goodText[Good.values.byName(buy['good'] as String)]!.$2;
+    Json after(int max) => {...view, 'version': (view['version'] as int) + 1, 'options': [for (final o in view['options'] as List) identical(o, buy) ? {...buy, 'max': max} : o]};
+    final amount = find.byWidgetPredicate((w) => w is Amount && w.label == label);
+    int chosen() => tester.widget<Amount>(amount.first).value;
+    tester.view
+      ..physicalSize = const Size(900, 2600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await show(tester, view, width: 396, height: 2500, act: (_) {});
+    final board = tester.element(find.byType(Panel)), max = buy['max'] as int;
+    expect(chosen(), max);
+    await tester.tap(find.byWidgetPredicate((w) => w is Press && w.label == '$label: weniger').first);
+    await tester.pump();
+    // Weniger als alles bleibt gewählt, solange es noch geht
+    await show(tester, after(max + 1), width: 396, height: 2500, act: (_) {});
+    expect(chosen(), max - 1);
+    await show(tester, after(1), width: 396, height: 2500, act: (_) {});
+    expect(chosen(), 1);
+    // „Alles“ wächst mit
+    await show(tester, after(2), width: 396, height: 2500, act: (_) {});
+    expect(chosen(), 2);
+    expect(tester.element(find.byType(Panel)), same(board));
+  });
+
+  testWidgets('beim Umblenden nehmen nur die neuen Knöpfe Klicks an, und die Größe gleitet', (tester) async {
+    final hits = <String>[];
+    Widget page(String? name, double height) => App(
+      state: app,
+      child: MaterialApp(home: Align(alignment: Alignment.bottomCenter, child: Morph(child: name == null ? null : SizedBox(key: ValueKey(name), width: 300, height: height, child: GameButton(name, onPressed: () => hits.add(name)))))),
+    );
+    double height() => tester.getSize(find.byType(Morph)).height;
+    await tester.pumpWidget(page('alt', 100));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(page('neu', 200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(find.text('alt'), findsOneWidget);
+    expect(height(), allOf(greaterThan(110), lessThan(190)));
+    await tester.tapAt(tester.getCenter(find.byType(Morph)));
+    expect(hits, ['neu']);
+    await tester.pumpAndSettle();
+    expect((find.text('alt').evaluate().length, height()), (0, 200));
+    await tester.pumpWidget(page(null, 0));
+    await tester.pumpAndSettle();
+    expect(height(), 0);
+
+    // „Weniger Bewegung“ wechselt sofort
+    app.systemCalm = true;
+    addTearDown(() => app.systemCalm = false);
+    await tester.pumpWidget(page('alt', 100));
+    await tester.pump();
+    await tester.pumpWidget(page('neu', 200));
+    expect((find.text('alt').evaluate().length, height()), (0, 200));
   });
 
   for (final MapEntry(key: name, value: view) in views.entries) {
