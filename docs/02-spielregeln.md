@@ -1,6 +1,6 @@
 # Spielregeln
 
-Grundlage ist die deutsche Originalanleitung. Abschnitt 1 bis 6 geben das Original wieder, Abschnitt 7 unsere Entscheidungen, Abschnitt 8 die Ersatzdaten.
+Grundlage ist die deutsche Originalanleitung. Abschnitt 1 bis 6 geben das Original wieder, Abschnitt 7 unsere Entscheidungen, Abschnitt 8 die Ersatzdaten. **Abschnitt 9 weicht bewusst vom Original ab** und gilt vor den Abschnitten 1 bis 8.
 
 ## 1. Überblick
 
@@ -58,7 +58,7 @@ Höchstens 4 Karten, aufsteigend: Pärchen < zwei Pärchen < Drilling < Straße 
 
 ### Kartenkatalog (S. 12–16)
 
-Die Typen und Werte stammen aus der Anleitung. Die Spalten „grün“ und „gelb“ sind Ersatzdaten: `[ASSUMED]`, denn die Anleitung nennt keine Stückzahlen je Typ.
+Die Typen und Werte stammen aus der Anleitung. Die Spalten „grün“ und „gelb“ sind Ersatzdaten: `[ASSUMED]`, denn die Anleitung nennt keine Stückzahlen je Typ. Neue Partien spielen mit den Mengen und Stückzahlen aus Abschnitt 9.
 
 | Nr. | Wirkung | ? | grün | gelb |
 |---|---|---|---|---|
@@ -161,7 +161,7 @@ Diese Punkte lässt die Anleitung offen oder widerspricht sich. Unsere Entscheid
 | R7 | „Vor“ und „hinter“ einem bei Gabelungen (Typ 8, 9) | Kürzeste Strecke in Pfeilrichtung, ohne Basra zu durchqueren. Bei Gleichstand wählt der Spieler. Gibt es niemanden, passiert nichts. Spieler in Höhlen zählen nicht (S. 4). |
 | R8 | Kartenstapel leer | Ablage mischen. Ist auch sie leer, entfällt die Karte. |
 | R9 | Muss man nach einer Flucht nochmals kämpfen? | Nein. Im nächsten Zug fährt man normal weiter. |
-| R10 | Karte 14 ohne passende Waren | Keine Wirkung, kein Wurf, die Karte kommt auf die Hand. |
+| R10 | Karte 14 ohne passende Waren | Ersetzt durch Abschnitt 9: Sie weicht auf andere Beute aus. Nur wer gar nichts an Bord hat, bleibt verschont, ohne Wurf. |
 | R11 | Gegner besitzt nichts | Eine Herausforderung ist nicht möglich. Hat der Angreifer nichts, entfällt nur der Preis des Verteidigers. |
 | R12 | Reihenfolge am Tisch und Startspieler | Reihenfolge des Beitritts. Das Alter wird nicht abgefragt, der Startspieler wird gelost. |
 | R13 | Sind gezogene Karten später nachschlagbar? | Nein. Alle sehen sie beim Ziehen, danach zeigt das Spiel nur die Anzahl. Merken bleibt Teil des Spiels. |
@@ -195,9 +195,54 @@ Laut Rezension gibt es drei Routen, die an Länge, Chancen und teils auch Risiko
 | Kauf in Ayr | Ambra 4.000 | wie oben |
 | Kauf in Souan | Diamant 5.000 | wie oben |
 | Taubenware | jeweils die Ware der Stadt | S. 7 |
-| Warenvorrat | 80 je Sorte | 40 × 5 + 120 × 1, gleichmäßig auf 4 Sorten verteilt |
+| Warenvorrat | 80 je Sorte, im Spiel 120 (Abschnitt 9) | 40 × 5 + 120 × 1, gleichmäßig auf 4 Sorten verteilt |
 | Kartenwerte | jeder Wert 1–6 zehnmal | gleichmäßig verteilt |
-| Taubenkarten | 15 der 44 grünen Karten ohne Fragezeichen | Taube und Fragezeichen teilen sich dieselbe Ecke (S. 4) |
+| Taubenkarten | 15 grüne Karten ohne Fragezeichen | Taube und Fragezeichen teilen sich dieselbe Ecke (S. 4) |
 | Spielplan | eigener Plan mit drei Routen, Souan am längsten, Nhill am kürzesten | `backend/src/rules/board.ts` |
 
-Mit diesen Werten enden 984 von 1.000 simulierten Partien mit einem Sieg, im Mittel (Median) nach 30 Runden, 80 % zwischen 18 und 50. In den übrigen blieb nach Entfernungen nur ein Spieler übrig. Die Simulation spielt zufällig und tauscht häufig. Ob Spieldauer und Balance für Menschen stimmen, zeigt erst die Probepartie.
+Mit den Werten aus Abschnitt 9 enden 990 von 1.000 simulierten Partien mit einem Sieg, im Mittel (Median) nach 24 Runden auf dem festen Plan und 22 auf erzeugten Plänen, 80 % zwischen 14 und 41. In den übrigen blieb nach Entfernungen nur ein Spieler übrig. Die Simulation spielt zufällig und tauscht häufig. Ob Spieldauer und Balance für Menschen stimmen, zeigt erst die Probepartie.
+
+## 9. Eigene Karten und Balance
+
+Mit den Ersatzdaten aus Abschnitt 8 waren die Laderäume bei jeder zweiten gezogenen Karte leer, und nur drei von zehn Verlustkarten nahmen überhaupt etwas mit. Deshalb gelten eigene Werte. Alle Zahlen hier sind unsere Entscheidung, nicht das Original.
+
+**Mehr Waren**
+
+- Jeder startet zusätzlich mit 4 Perlen, 2 Elfenbein, 1 Ambra und 1 Diamanten. Nach einem Tod beginnt man ohne Ladung.
+- Funde sind größer: 1a 2 Diamanten, 1b 5 Elfenbein, 1c 3 Ambra, 1d 10 Perlen, 1e 50.000 Miskhals.
+- Der Vorrat beträgt 120 statt 80 je Sorte.
+
+**Verlustkarten weichen aus:** Typ 14, 15 und 16 nehmen die abgebildeten Waren. Fehlen sie, trifft es die Hälfte der wertvollsten Ware (aufgerundet, gerechnet zu Preisen von Basra), bei leerem Laderaum ein Viertel des Geldes an Bord. Hinterlegtes Geld bleibt sicher.
+
+**Eigene Karten**
+
+| Nr. | Karte | Wirkung | ? | grün | gelb |
+|---|---|---|---|---|---|
+| 22 | Drei Wünsche | Eines wählen: 3 Diamanten, 3 grüne Karten auf die Hand oder sofort noch einmal am Zug | | 3 | |
+| 23 | Perlentaucher | Beliebig oft würfeln, jeder Wurf bringt so viele Perlen wie Augen. Bei einer 1 ist der ganze Fang weg. Mindestens ein Wurf | | 3 | |
+| 24 | Fliegender Teppich | Nach Nhill, Ayr, Souan oder Bur ziehen, freie Wahl | | 2 | |
+| 25 | Magnetberg | Alle Feluken auf See kommen auf das eigene Feld. Danach darf man herausfordern | | 2 | |
+| 26 | Urteil des Kalifen | Der Reichste gibt dem Ärmsten die Hälfte seiner wertvollsten Ware, ohne Waren die Hälfte seines Geldes an Bord | | 2 | |
+| 27 | Affenbande | Am Standort verlieren: Hälfte der wertvollsten Ware, sonst ein Viertel des Geldes; Rettung: Wurf 4+ oder Pärchen ab 3 | | 3 | |
+| 28 | Karawane | 3 Perlen, 2 Elfenbein, 1 Ambra, 1 Diamant erhalten | | | 5 |
+| 29 | Hochzeit des Sultans | 6 Perlen und 2 Elfenbein erhalten, alle anderen halb so viel | | | 3 |
+| 30 | Sesam, öffne dich | Wurf 4+ oder Pärchen ab 3: zur Höhle der Diebe ziehen. Bei 1 gehen alle Waren dorthin, bei 2 und 3 geschieht nichts | ja | | 3 |
+| 31 | Vierzig Räuber | Jeder auf See verliert die Hälfte seiner wertvollsten Ware an die Höhle der Diebe | | | 3 |
+
+„Auf See“ ist, wer weder in einem der fünf großen Häfen noch in einer Höhle liegt. „Der Reichste“ zählt Geld, hinterlegtes Geld, Waren zu Preisen von Basra und Trophäen. Der Magnetberg bringt keine zweite Karte, auch wenn man nicht kämpft.
+
+**Stapel:** 60 grüne und 42 gelbe Karten. Damit die eigenen Karten Platz haben, gibt es von 3, 5, 8, 9, 12, 13 und 21a–h je eine grüne weniger, von 4 je eine grüne und gelbe, von 7 eine gelbe. Es bleibt bei zehn Karten je Wert und 15 Tauben.
+
+**Laufende Partien** behalten ihren Stapel und ihren Vorrat, spielen aber sofort mit den größeren Funden und den ausweichenden Verlustkarten. Kartennummern dürfen sich deshalb nie ändern, neue kommen hinten an.
+
+**Gemessen** mit je 150 Partien und Spielern, die vernünftig handeln (Programme, keine Menschen):
+
+| | vorher, 4 Spieler | jetzt, 4 Spieler |
+|---|---|---|
+| Laderaum beim Ziehen leer | 50 % | 33 % |
+| dasselbe in den Runden 1–8 | 51 % | 22 % |
+| Verlustkarten mit Wirkung | 31 % | 89 % |
+| Verluste je Partie | 6,8 | 10,2 |
+| Führungswechsel je Partie | 8,0 | 9,1 |
+| Tode je Partie | 1,7 | 0,9 |
+| Runden bis zum Sieg, Median | 23 | 19 |
