@@ -174,7 +174,7 @@ python3 packages/art/bau.py                   # alles, rund 20 Minuten
 python3 packages/art/bau.py karten/motive/    # nur ein Teil
 GROB=2 python3 packages/art/bau.py ui/        # schnelle, grobe Vorschau
 python3 packages/art/pruefen.py               # Vollständigkeit, Manifest, Kartenwerte
-npm test --prefix packages/board              # Generator, Karten, Kartenbilder
+npm test --prefix packages/board              # Generator und Karten, braucht vorher npm install in backend/
 ```
 
 Nötig sind numpy, Pillow, ein C-Compiler, `resvg` und beim Bau die Schriften Liberation Sans und Nimbus Roman.
