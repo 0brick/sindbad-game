@@ -1,6 +1,6 @@
 """Macht aus den Modellen in assets/models/ spielfertige für die App: app/assets/modelle/*.glb
 
-Aufruf:  python3 packages/art/spielmodelle.py [Teilname ...]     braucht zusätzlich das Paket meshoptimizer
+Aufruf:  python3 packages/art/spielmodelle.py [Teilname ... | --fern]     braucht zusätzlich das Paket meshoptimizer
 
 Feste Modelle kommen aus assets/models/. Verdeckte Innenflächen, Standwasser und Unterwasserteile fallen weg,
 danach wird vereinfacht. Figuren entstehen aus denselben Formeln wie ihre Bilder: Jede Grundform wird ein Knochen,
@@ -63,13 +63,13 @@ def kanten(m, grad=38):
     return {**{k: m[k][ecke[erst]] for k in m if k not in 'FN'}, 'N': N[erst].astype(np.float32), 'F': inv.reshape(-1, 3)}
 
 
-def vereinfache(m, ziel, farbe=1.6, kleines=False):
+def vereinfache(m, ziel, farbe=1.6, kleines=False, fehler=.05):
     """Quadrik-Vereinfachung, die Kanten in Richtung und Farbe achtet. Ohne `kleines` dürfen lose Kleinteile ganz verschwinden."""
     m = verschweisse(m)
     if len(m['F']) > ziel:
         attr = np.ascontiguousarray(np.column_stack([m['N'] * .3, m['C'] * farbe, m['Z'][:, None]]).astype(np.float32)); gew = np.ones(attr.shape[1], np.float32)
         idx = np.ascontiguousarray(m['F'].reshape(-1).astype(np.uint32)); aus = np.zeros_like(idx); lage = np.ascontiguousarray(m['V'])
-        z = lambda a: a.ctypes.data; n = LIB.meshopt_simplifyWithAttributes(z(aus), z(idx), len(idx), z(lage), len(lage), 12, z(attr), attr.shape[1] * 4, z(gew), attr.shape[1], None, ziel * 3, .05, 0 if kleines else 8, None)
+        z = lambda a: a.ctypes.data; n = LIB.meshopt_simplifyWithAttributes(z(aus), z(idx), len(idx), z(lage), len(lage), 12, z(attr), attr.shape[1] * 4, z(gew), attr.shape[1], None, ziel * 3, fehler, 0 if kleines else 8, None)
         if n > ziel * 4.5: print('nur bis %d statt %d Dreiecke vereinfacht' % (n // 3, ziel))
         m = nimm(m, aus[:n].reshape(-1, 3).astype(np.int64))
     return kanten(m)
@@ -84,13 +84,13 @@ def teile(m):
         p = q
 
 
-def vereinfache_teile(m, ziel, farbe=.5, wenigstens=160):
+def vereinfache_teile(m, ziel, farbe=.5, wenigstens=160, fehler=.05):
     """Vereinfacht jedes Teil für sich. Sonst opfert das gemeinsame Budget kleine Kuppeln, Zinnen und Palmenstämme zuerst."""
     m = verschweisse(m); V, F = m['V'], m['F']; t = teile(m); n = np.bincount(t)
     w = np.sqrt(np.bincount(t, np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1))); lo, hi = 0., 1e7
     budget = lambda x: np.minimum(n, np.maximum(wenigstens, x * w)).astype(int)
     for _ in range(50): x = (lo + hi) / 2; lo, hi = (x, hi) if budget(x).sum() < ziel else (lo, x)
-    return vereine_netze([vereinfache(nimm(m, F[t == i]), int(b), farbe, True) for i, b in enumerate(budget(lo))])
+    return vereine_netze([vereinfache(nimm(m, F[t == i]), int(b), farbe, True, fehler) for i, b in enumerate(budget(lo))])
 
 
 def vereine_netze(l):
@@ -473,11 +473,52 @@ def arbeite(name):
     return name, vorher, len(m['F']), len(m['V']), K, g.schreibe(ziel, wurzeln), time.time() - t0
 
 
+def lese_spielmodell(pfad):
+    """Liest eine fertige Datei zurück: Netz, Knoten und Haut."""
+    b = open(pfad, 'rb').read(); n, = struct.unpack('<I', b[12:16]); g = json.loads(b[20:20 + n]); art = {5126: '<f4', 5125: '<u4', 5123: '<u2'}; breit = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+    def feld(i): a = g['accessors'][i]; v = g['bufferViews'][a['bufferView']]; k = breit[a['type']]; return np.frombuffer(b, art[a['componentType']], a['count'] * k, 28 + n + v['byteOffset']).reshape(-1, k)
+    teile_ = []
+    for z, p in ((p['material'], p) for m in g['meshes'] for p in m['primitives']):
+        a = p['attributes']; c = feld(a['COLOR_0'])[:, :3] / 65535.; V = feld(a['POSITION']); gelenkig = 'JOINTS_0' in a
+        J, W = (feld(a['JOINTS_0']), feld(a['WEIGHTS_0'])) if gelenkig else (np.zeros((len(V), 4), int), np.zeros((len(V), 4)))
+        teile_.append(dict(V=V.astype(np.float32), N=feld(a['NORMAL']).astype(np.float32), C=np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055).astype(np.float32), F=feld(p['indices']).reshape(-1, 3).astype(np.int64),
+                           G=J[np.arange(len(V)), W.argmax(1)] if gelenkig else np.zeros(len(V), int), Z=np.full(len(V), z), J=J, W=W))
+    haut = None
+    if g.get('skins'): q = g['skins'][0]; haut = dict(knoten=g['nodes'], wurzeln=g['scenes'][0]['nodes'], gelenke=q, bind=feld(q['inverseBindMatrices']))
+    return vereine_netze(teile_), haut
+
+
+def fernfassungen(name):
+    """Gröbere Netze für den Blick aus der Ferne. Jedes Teil wird für sich vereinfacht, damit Masten, Türme und Federn bleiben.
+    Haut und Knochen sind dieselben, deshalb kann die App das Netz im laufenden Spiel tauschen."""
+    m, haut = lese_spielmodell(os.path.join(ZIEL, name + '.glb')); voll = len(m['F']); stufen = [voll]
+    # Figuren bewegen sich, dort fällt ein fehlendes Teil auf: nur eine, feine Stufe
+    ziele = [('fern', voll // 4, 40, .05)] if haut or 2500 <= voll < 6000 else [('mittel', voll // 4, 40, .05), ('fern', voll // 14, 14, .12)] if voll >= 6000 else []
+    for kurz, ziel, wenigstens, fehler in ziele:
+        q = vereinfache_teile(m, ziel, .5, wenigstens, fehler)
+        if len(q['F']) > .7 * stufen[-1]: continue                              # lohnt nicht
+        g = Glb(); netz_ = g.netz(name, q, haut)
+        if haut: g.g['nodes'] = haut['knoten']; g.g['skins'] = [{**haut['gelenke'], 'inverseBindMatrices': g.daten(haut['bind'].astype('<f4'), 'MAT4', 5126)}]
+        else: g.g['nodes'].append({'name': name, 'mesh': netz_})
+        g.schreibe(os.path.join(ZIEL, '%s-%s.glb' % (name, kurz)), haut['wurzeln'] if haut else [0]); stufen.append(len(q['F']))
+    if len(stufen) == 2 and len(ziele) == 2: os.replace(os.path.join(ZIEL, name + '-mittel.glb'), os.path.join(ZIEL, name + '-fern.glb')) if os.path.exists(os.path.join(ZIEL, name + '-mittel.glb')) else None
+    return name, stufen, round(float(np.linalg.norm(m['V'].max(0) - m['V'].min(0)) / 2), 2)
+
+
+def alle_fernfassungen(pool):
+    # Nur was auf der Karte steht. Gerät auf dem Tisch, Würfel und Trophäen sieht man stets aus derselben Entfernung
+    for f in os.listdir(ZIEL):
+        if f.endswith(('-mittel.glb', '-fern.glb')): os.remove(os.path.join(ZIEL, f))
+    namen = sorted(f[:-4] for f in os.listdir(ZIEL) if f.startswith(('stadt-', 'insel-', 'hafen-', 'hoehle-', 'schiff-', 'feluke-', 'palmen-', 'karawane.', 'zelte.', 'oase.', 'ruine.', *(n + '.' for n in FIGUREN if n != 'taube'))) and not f.endswith(('-mittel.glb', '-fern.glb')))
+    aus = {n: [r, *s] for n, s, r in pool.map(fernfassungen, namen) if len(s) > 1}
+    json.dump(aus, open(os.path.join(ZIEL, 'stufen.json'), 'w'), separators=(',', ':')); return aus
+
+
 def umrisse():
     """Konvexe Hülle jedes Teils an der Wasserlinie, [x, z] in Modelleinheiten. Daraus rechnet die App Brandung und Küstenlinien."""
     aus = {}
     for f in sorted(os.listdir(ZIEL)):
-        if not f.startswith(('insel-', 'hoehle-', 'seefels-', 'schiff-', 'wal.', 'klippe-')): continue
+        if not f.startswith(('insel-', 'hoehle-', 'seefels-', 'schiff-', 'wal.', 'klippe-')) or f.endswith(('-mittel.glb', '-fern.glb')): continue
         b = open(os.path.join(ZIEL, f), 'rb').read(); n, = struct.unpack('<I', b[12:16]); g = json.loads(b[20:20 + n]); P = []
         for p in (p for m in g['meshes'] for p in m['primitives']):
             a = g['accessors'][p['attributes']['POSITION']]; v = g['bufferViews'][a['bufferView']]
@@ -495,9 +536,13 @@ def umrisse():
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--fern']:                                            # nur die gröberen Fassungen der vorhandenen Dateien
+        with ProcessPoolExecutor(4) as pool: aus = alle_fernfassungen(pool)
+        for n, z in aus.items(): print('%-26s' % n, z)
+        sys.exit()
     wahl = sys.argv[1:]; alle = [n for n in (*FIGUREN, *SCHIFFE, *NEU, *FEST) if not wahl or any(x in n for x in wahl)]
     with ProcessPoolExecutor(6) as pool:
-        zeilen = list(pool.map(arbeite, alle))
+        zeilen = list(pool.map(arbeite, alle)); alle_fernfassungen(pool)
     for n, v, f, e, k, b, t in zeilen: print('%-26s %7d -> %6d Dreiecke %6d Ecken %3d Knochen %6d KB %5.1f s' % (n, v, f, e, k, b // 1024, t))
     print('%d Modelle, %d Dreiecke, %.1f MB' % (len(zeilen), sum(z[2] for z in zeilen), sum(z[5] for z in zeilen) / 1e6))
     print(umrisse(), 'Umrisse')
