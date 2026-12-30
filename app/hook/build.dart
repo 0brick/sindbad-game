@@ -11,6 +11,7 @@ void main(List<String> args) async {
     // loadFmatMaterial (and hot-reloadable). A no-op when there are none.
     await buildMaterials(buildInput: input, buildOutput: output);
 // flutter_scene:init:end
-    await buildTargetShaderBundleJson(buildInput: input, buildOutput: output, manifestFileName: 'shaders/sindbad.shaderbundle.json');
+    // Gleiche Shaderfassung wie flutter_scene, sonst bleibt die 3D-Welt unter Linux schwarz
+    await buildTargetShaderBundleJson(buildInput: input, buildOutput: output, manifestFileName: 'shaders/sindbad.shaderbundle.json', glesLanguageVersion: 300);
   });
 }

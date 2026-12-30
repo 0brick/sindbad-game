@@ -21,9 +21,9 @@ vec3 Richtung(vec2 e) {
 
 void main() {
   vec4 bild = texture(input_color, v_uv);
-  highp vec4 m = textureLod(tiefe, v_uv, 0.0);
+  highp vec4 m = texture(tiefe, v_uv);
   vec2 x = vec2(info.schritt.x, 0.0), y = vec2(0.0, info.schritt.y);
-  highp vec4 l = textureLod(tiefe, v_uv - x, 0.0), r = textureLod(tiefe, v_uv + x, 0.0), o = textureLod(tiefe, v_uv - y, 0.0), u = textureLod(tiefe, v_uv + y, 0.0);
+  highp vec4 l = texture(tiefe, v_uv - x), r = texture(tiefe, v_uv + x), o = texture(tiefe, v_uv - y), u = texture(tiefe, v_uv + y);
   // Der Kehrwert der Tiefe ist auf Ebenen linear, dadurch bleiben schräge Flächen frei von Strichen
   highp float kante = (abs(1.0 / l.r + 1.0 / r.r - 2.0 / m.r) + abs(1.0 / o.r + 1.0 / u.r - 2.0 / m.r)) * m.r;
   vec3 n = Richtung(m.gb);

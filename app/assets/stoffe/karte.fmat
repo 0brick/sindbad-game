@@ -32,7 +32,7 @@ fragment {
     float weit = length(p - material_params.ursprung) / 58.0;
     float da = smoothstep(weit, weit + 0.12, material_params.wuchs * 1.2 - 0.05 + 0.05 * gross);
     float meer = smoothstep(0.10, 1.5, innen + 0.55 * gross + 0.22 * mittel) * da;
-    float s = textureLod(feld, uv, 0.0).r * 2.0 - 1.0;
+    float s = texture(feld, uv).r * 2.0 - 1.0;
     float kueste = 8.0 * s * abs(s);
     vec2 welle = vec2(NoiseValue2(p * 1.9 + vec2(t * 0.30, t * 0.21), 31), NoiseValue2(p * 1.9 + vec2(-t * 0.24, t * 0.33), 32));
     vec2 kraus = vec2(NoiseValue2(p * 6.5 + vec2(t * 0.7, -t * 0.5), 33), NoiseValue2(p * 6.5 + vec2(-t * 0.6, -t * 0.65), 34));

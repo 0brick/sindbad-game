@@ -42,7 +42,7 @@ flowchart LR
 | Windows | `runner/main.cpp`, `set_enable_flutter_gpu` |
 | Linux | `runner/my_application.cc`, `fl_dart_project_set_enable_flutter_gpu` |
 
-Eigene Materialien liegen in `assets/stoffe`: `karte` (Pergament, Meer, Wasserlinien, Brandung), `gelaende`, `tusche` (Aquarellstufen und Schraffur für alle Modelle) und `tisch`. `shaders/kontur.frag` zeichnet die Tuschekonturen über das fertige Bild. Die drei Grafikstufen „Einfach“, „Schön“ und „Prächtig“ ändern Auflösung, Schatten und Konturen.
+Eigene Materialien liegen in `assets/stoffe`: `karte` (Pergament, Meer, Wasserlinien, Brandung), `gelaende`, `tusche` (Aquarellstufen und Schraffur für alle Modelle) und `tisch`. `shaders/kontur.frag` zeichnet die Tuschekonturen über das fertige Bild. Der Kontur-Shader muss in derselben Fassung übersetzt werden wie die Bibliothek (`glesLanguageVersion: 300` in `hook/build.dart`), sonst bleibt die Welt unter Linux schwarz. Der Browser verzeiht das, deshalb jede Shaderänderung auch nativ ansehen. Die drei Grafikstufen „Einfach“, „Schön“ und „Prächtig“ ändern Auflösung, Schatten und Konturen.
 
 ## Modelle
 
