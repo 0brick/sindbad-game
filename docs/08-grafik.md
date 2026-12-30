@@ -1,85 +1,91 @@
 # Grafik
 
-Alle Bilder liegen einzeln als SVG unter `assets/images/`. Maßgeblich für den Code ist `assets/images/manifest.json`: Pfad, Größe, Ankerpunkt, Bildfolge und Tempo jedes Assets.
+Alle Bilder liegen einzeln als SVG unter `assets/images/`. Maßgeblich für den Code ist `assets/images/manifest.json`: Pfad, Größe, Ankerpunkt, Bildfolge und Tempo jedes Assets. Karten und Spielplan sind keine fertigen Bilder, das Programm setzt sie aus Teilen zusammen. Das übernimmt `packages/board`.
 
 ## Stil
 
+Tuschezeichnung mit Aquarellflächen wie auf den Originalkarten: kräftige Kontur mit wechselndem Druck, Schraffur im Schatten, abgestufte Farbflächen.
+
 | Vorbild | Was wir übernehmen |
 |---|---|
-| Originalkarte „5 Perlen“ (Foto) und Schachteldeckel | Tuschekontur, Aquarellflächen, cremefarbener Rand, abgeschnittene Ecken, Symbolfeld unten |
-| Machinarium 2 | Schraffur im Schatten, wechselnder Pinseldruck, Pigmentflecken |
-| Slaps and Beans | feines Pixelraster mit vielen Farbstufen statt grober Klötze |
+| Fotos von Brett, Karten und Geldscheinen | Motive, Aufbau, Farben der Symbolfelder, rote Hafenbögen, blaue Strichwege |
+| Machinarium 2 | Schraffur, unruhige Konturen, Pigmentflecken |
+| Schachteldeckel | warme Farben, Abendlicht |
 
-- **Ein SVG-Punkt ist ein Pixel.** Die Dateien enthalten nur Pfade, keine Schriften, Bilder oder Skripte. Sie skalieren ohne Unschärfe; ganzzahlige Vielfache sehen am besten aus.
+- **Glatte Vektorflächen statt Pixelraster.** Das harte Raster der ersten Fassung sah aus wie MS Paint und passte nicht zu den Originalkarten. Die Bilder bleiben in jeder Größe scharf.
+- Alle Motive sind eigene Zeichnungen nach den Vorlagen, keine Abzüge der Fotos.
 - Licht kommt von links oben, Schatten kippen ins Violette.
-- Warenfarben wie die Originalspielsteine: Perlen blau, Diamanten klar, Elfenbein weiß, Ambra grau. Ambra ist im Original ein Henkelkrug (S. 11).
+- Warenfarben wie die Originalspielsteine: Perlen blau, Diamanten klar, Elfenbein weiß, Ambra ist ein grauer Henkelkrug (S. 11).
+- Die Dateien enthalten nur Pfade, keine Schriften, Bilder oder Skripte.
 
 ## Karten
 
-Eine Karte besteht aus bis zu drei deckungsgleichen Ebenen, alle 240 × 376:
+Eine Karte ist 240 × 376 groß und besteht aus Ebenen. `lage` im Manifest nennt die linke obere Ecke.
 
-1. `karten/<gruen|gelb>/<Typ>.svg`: Motiv, Rahmen und Symbolfeld; das Fragezeichen ist bei ablehnbaren Karten schon enthalten
-2. `karten/ecken/wert-<1–6>.svg`: nur bei grünen Karten
-3. `karten/ecken/taube.svg`: nur bei Taubenkarten, nie zusammen mit dem Fragezeichen
+| Ebene, von unten | Ordner | Regel |
+|---|---|---|
+| Motiv | `karten/motive/` | 61 Motive, mehrere je Kartentyp möglich |
+| Symbolfeld | `karten/felder/` | ein Feld je Typ; bei 1a–d je Menge, z. B. `1b-4` für 4 Elfenbein |
+| Papierrand | `karten/rahmen` | immer |
+| Wert 1–6 | `karten/ecken/wert-<n>` | nur grüne Karten |
+| Taube oder Fragezeichen | `karten/ecken/taube`, `frage` | teilen sich die rechte Ecke |
 
-```html
-<div class="karte">
-  <img src="karten/gruen/01d.svg" alt="5 Perlen"><img src="karten/ecken/wert-4.svg" alt=""><img src="karten/ecken/taube.svg" alt="">
-</div>
+Die Einträge `karten/gruen/<Typ>` und `karten/gelb/<Typ>` im Manifest sind Rezepte ohne eigene Datei: Sie nennen passende Motive, das Feld und ob die Karte abgelehnt werden darf.
+
+```ts
+import { cardLayers, renderCard } from '@sindbad/board'
+cardLayers(card, manifest)          // Ebenen mit Datei und Lage, für <img> übereinander
+renderCard(card, manifest, href)    // dieselbe Karte als ein SVG
 ```
 
-So deckt ein Bild je Typ alle 90 Karten ab. Welche Karte welchen Wert und welche Taube trägt, bestimmen die Spieldaten. Umgedreht wird per CSS mit `karten/rueckseite-gruen.svg` oder `karten/rueckseite-gelb.svg`.
+`card` ist die `Card` aus `@sindbad/backend/rules`. Rückseiten: `karten/rueckseite-gruen`, `-gelb`; leerer Platz: `karten/ablage`.
 
-**Untergrund des Symbolfelds (S. 12):** Blau ist Bewegung, Grün Gewinn, Rot Risiko oder Verlust, Gelb die Bedingung zum Bestehen.
-
-| Typ | Grün | Gelb |
-|---|---|---|
-| 1a–e | Tal der Diamanten, Elefantenfriedhof, Strandgut, Rochen, Wrack | |
-| 2, 3 | Sturm, Falke jagt Tauben | |
-| 4, 5 | Schlaf unter der Palme, Wal schiebt | Eingeschlafen im Teehaus, günstiger Wind |
-| 6, 7 | | Tausch beim Juwelier, Tausch am Hafen |
-| 8, 9 | Segel voraus, Strudel | |
-| 10, 11 | Fahrt zur Hand, Fahrt zum Schädel | |
-| 12, 13 | Nhill auf den Klippen, Souan bei Nacht | |
-| 14a, b | Piraten an Bord, Piratenschiff holt auf | |
-| 15a–f | | Kamelladung, Affe, stolpernder Träger, Perlentreppe, Katze, Rabe |
-| 16a–f | | Ruderboot, Griff durchs Fenster, Beutelschneider, Mauer, Gasse, Räuber in Krügen |
-| 17, 18 | | Fährmann, Führer |
-| 19a, b | | Würfelspiel im Haus, auf dem Markt |
-| 20a–e | | Händler, Perlenhändlerin, Hofjuwelier, Schnitzer, Parfümeur |
-| 21a–h | Elefant, Panther, Kobra, Vogel Roch, Riesenschlange, Krake, Skorpione, Krokodile | |
-
-**Wie nah am Original?**
-
-| Teil | Grundlage |
-|---|---|
-| Alle 50 Symbolfelder | Abbildungen S. 12–16 |
-| Kartenmaße, Rahmen, Ecken | Foto der Karte „5 Perlen“ |
-| Motiv 1d (Rochen), 21g (Skorpione) | Foto; Abbildung S. 4 |
-| Die übrigen 48 Motive | eigene Entwürfe im Stil des Originals `[ASSUMED]` |
-| Aufteilung der Untergrundfarben innerhalb mehrteiliger Felder | aus der Farbregel S. 12 abgeleitet `[ASSUMED]`, die Abbildungen sind schwarz-weiß |
-| Rückseiten | Farbe belegt (S. 2), Bild eigener Entwurf |
-| Geldscheine | Stückelung belegt (S. 2), Gestaltung eigener Entwurf |
+**Farbe des Symbolfelds:** Blau ist Bewegung, Grün Gewinn, Rosa Risiko oder Verlust, Gelb die Bedingung zum Bestehen.
 
 ## Spielplan
 
-Der Plan wird aus Einzelteilen gesetzt, denn Lage und Wege sind Spieldaten. `anker` ist der Punkt des Bildes, der auf der Feldposition liegt.
+```ts
+import { dress, generate, original, render } from '@sindbad/board'
+const world = generate('abend-42', { width: 1000, height: 700 })   // Felder, Wege, Figuren
+const plan = dress(world, 'abend-42')                              // Küste, Häfen, Inseln, Schmuck
+const svg = render(plan, { manifest, href: (file) => `/images/${file}`, prices, figures })
+```
 
-| Regel | Datei unter `spielplan/` |
+| Schritt | Ergebnis |
 |---|---|
-| Meer | `wasser/` (nahtlose Kachel, 8 Bilder) |
-| Grüne Insel | `insel-gruen-1…6` |
-| Gelbe Insel, kleiner gelber Hafen | `insel-gelb-1…4`, `hafen-klein-1…3` |
-| Pirateninseln (4) | `insel-piraten-1…4`, dazu `spielsteine/pirat` |
-| Ungeheuer-Inseln (4) | `insel-spinne`, `-riese`, `-geist`, `-seeschlange`, dazu der gleichnamige Spielstein |
-| Große Häfen | `stadt-basra`, `-nhill`, `-ayr`, `-souan`, `-bur`; am Kai steht die Ware der Stadt |
-| Höhlen | `hoehle-diebe` (Hand), `hoehle-piraten` (Schädel) |
-| Seewege | `seeweg-punkt` zwischen den Feldern, `seeweg-pfeil-<Richtung>` für die Fahrtrichtung |
-| Erlaubtes Ziel, Schiff am Zug | `feld-waehlbar/`, `feld-aktiv/` |
+| `generate(startwert, maße)` | neuer Plan nach den Bauregeln des Originals. Gleicher Startwert, gleicher Plan. |
+| `original` | das echte Brett, vom Foto abgelesen: 57 Felder mit allen Wegen, Pfeilrichtungen und der Küste |
+| `dress(world, startwert)` | richtet jeden Wegegraphen als Landkarte ein, auch den aus `backend/src/rules/board.ts`. Reine Daten, als JSON speicherbar. |
+| `render(plan, optionen)` | SVG, das auf die Einzelbilder verweist. Preise und noch lebende Figuren sind Optionen. |
+| `position`, `voyage` | Bildpunkt eines Felds und Fahrtweg eines Schiffs auf dieser Karte |
 
-**Spielsteine** sind wie im Original rot (Ungeheuer) und schwarz (Piraten). Derselbe Stein ist nach dem Sieg die Trophäe; auf der Insel fehlt er dann.
+Das SVG gehört direkt ins HTML, als `<img>` lädt der Browser die verlinkten Bilder nicht. Wer stattdessen wie in [03-architektur.md](03-architektur.md) auf Canvas zeichnet, nimmt `plan` als Zeichenliste.
 
-**Waren** gibt es als Einzelstück (`waren/<ware>-1`) und Fünferkiste (`waren/<ware>-5`). 14 Perlen sind also 2 Kisten und 4 Einzelne, genau wie beim Aufbau der Höhle der Diebe.
+`nodes` und `figures` haben das Format des Backends. Schiffe, Ringe und Schätze legt die Anwendung über die Karte, denn sie ändern sich ständig.
+
+**Bauregeln des Generators**
+
+- Basra → gemeinsamer Anfang → Gabelung nach Nhill, Ayr und Souan → Pirateninseln → Bur → Basra
+- Wege kreuzen sich nie, jedes Feld führt nach Basra, Höhlen haben nur Ausgänge
+- vier Ungeheuer auf grünen Wegen, vier Piraten: zwei vor Bur, je einer vor Ayr
+- Gelbe Felder nahe am Rand werden zu Häfen auf dem Festland, die übrigen zu Inseln
+
+**Was das Programm zeichnet:** Meer, Küste, Hafenbecken, Strichwege, Preise und Rahmen. **Bildteile** unter `spielplan/`:
+
+| Zweck | Dateien |
+|---|---|
+| Untergrund, nahtlos kachelbar | `wasser/` (8 Bilder), `boden-sand`, `boden-dschungel` |
+| Grüne Felder | `insel-gruen-1…12`, `insel-vulkan-1…2` mit `rauch/` |
+| Gelbe Felder | `insel-gelb-1…6`, `hafen-klein-1…6` mit `steg` |
+| Piraten, Ungeheuer | `insel-piraten-1…4`, `insel-<figur>`, darauf `spielsteine/<figur>` |
+| Große Häfen | `stadt-<name>`, davor `bogen-<name>-unten` oder `-oben`; `bogen-leer` für erfundene Städte |
+| Höhlen | `hoehle-diebe`, `hoehle-piraten` |
+| Schmuck auf See | `schiff-*`, `wal/`, `fische/`, `seefels-*`, `kompassrose` |
+| Schmuck an Land | `klippe-*`, `palmen-*`, `dschungel-*`, `busch-*`, `kaktus-*`, `karawane`, `zelte`, `oase`, `ruine`, `duene` |
+| Zeichen | `seeweg-pfeil`, `seeweg-punkt`, `preisschild`, `erzaehlort`, `rand-ecke` |
+| Anzeige im Spiel | `feld-waehlbar/`, `feld-aktiv/`, `feld-gefahr/`, `fund` (verlorener Schatz) |
+
+`anker` ist der Punkt des Bildes, der auf der Feldposition liegt. Besiegte Figuren fehlen auf der Insel; der Sieger bekommt `trophaeen/<figur>`.
 
 ## Animationen
 
@@ -91,55 +97,99 @@ const i = Math.floor((jetzt - start) / 1000 * a.fps)
 const bild = a.bilder[a.schleife ? i % a.bilder.length : Math.min(i, a.bilder.length - 1)]
 ```
 
-Bei `prefers-reduced-motion` genügt das erste Bild, bei `besiegt`, `untergang` und `schatz` das letzte.
+Bei `prefers-reduced-motion` genügt das erste Bild, bei `besiegt`, `untergang` und `schatz` das letzte. Bilder einer Folge vorab laden, sonst flackert der erste Durchlauf.
 
 | Ereignis | Folge |
 |---|---|
-| Würfeln | `wuerfel/wurf`, danach `wuerfel/augen-<n>` |
+| Würfeln | `wuerfel/wurf`, danach `wuerfel/augen-<n>` am selben Anker |
 | Schiff fährt, liegt | `figuren/feluke-<farbe>/fahrt`, `ruhe`; Ankunft: `effekte/gischt` |
 | Noch einmal am Zug, Aussetzen | `effekte/wind`, `effekte/sanduhr` |
 | Karten oder Waren verloren | `effekte/blitz`, `effekte/rauch` |
 | Miskhals erhalten, Trophäe eingetauscht | `effekte/goldregen` |
 | Verlorener Schatz, Höhleninhalt | `effekte/schatz` |
+| Neue Ware, Trophäe | `effekte/funkeln` |
 | Taubenkarte vorzeigen | `effekte/taube` |
 | Kampf beginnt | `szenen/kampf-<figur>` und darüber `figuren/<figur>/ruhe` |
-| Wurf 1, Flucht (2–5), Sieg (6) | `angriff` und `effekte/tod`; `angriff`; `effekte/treffer`, `besiegt` und der Spielstein als Trophäe |
+| Wurf 1, Flucht (2–5), Sieg (6) | `angriff` und `effekte/tod`; `angriff`; `effekte/treffer`, `besiegt` und `trophaeen/<figur>` |
 | Tod auf See | `figuren/feluke-<farbe>/untergang`, `effekte/tod` |
-| Zweikampf | `szenen/zweikampf`, `portraets/<farbe>` beider Spieler, `effekte/duell` |
+| Zweikampf | `szenen/zweikampf`, `portraets/<farbe>` mit `portraets/rahmen-<farbe>`, `effekte/duell` |
 
 Bei Piraten bedeutet Wurf 1 den Verlust des Besitzes, nicht den Tod: dort `effekte/blitz` statt `effekte/tod`.
 
 Feluken blicken nach rechts, Gegner nach links. Für die andere Richtung mit `scaleX(-1)` spiegeln, der Anker spiegelt mit. Farben: `rot`, `blau`, `gelb`, `gruen`, `weiss`.
 
-## Szenen, Zeichen, Bedienelemente
+## Menü und Bedienung
 
-- `szenen/` (480 × 270): je ein Bild für die 19 Musikthemen, Zuordnung im Manifest unter `musik`
-- `zeichen/` (64 × 56): die Symbole von S. 11 einzeln, für Klartext neben den Karten
-- `ui/`: `tafel` und `knopf-*` für `border-image` (Schnittmaß im Manifest unter `schnitt`), `logo`
+| Bildschirm | Dateien |
+|---|---|
+| Startbildschirm | `szenen/titel`, `ui/logo`, `ui/knopf-*`, `ui/codefeld-*` für den Einladungscode |
+| Wartebereich | `ui/hintergrund`, `ui/sitz-besetzt`, `ui/sitz-frei` mit `portraets/<farbe>` |
+| Einstellungen | `ui/tafel-pergament`, `ui/schalter-*`, `ui/regler-*`, `ui/haken-*`, `ui/reiter-*`, `ui/eingabe-*` |
+| Im Spiel | `ui/tafel-holz` für Karten und Waren, `ui/tafel-dunkel` für Hinweise, `ui/plakette-*` für Zähler, `ui/balken-*` für die Zugzeit, `ui/am-zug/` |
+| Ende | `szenen/sieg`, `ui/sieg`, `ui/niederlage`, `ui/band-*` |
+| Überall | `ui/symbole/` (51 Symbole), `ui/knopf-rund-*`, `ui/laden/`, `ui/zierleiste`, `ui/zeiger-*` |
+
+- Knöpfe gibt es in Rot, Grün und Holz mit den Zuständen `normal`, `darueber`, `gedrueckt`, `gesperrt`.
+- Streckbare Teile nennen im Manifest `schnitt`, das Maß für `border-image-slice` in der Reihenfolge oben, rechts, unten, links.
+- Kein Bild enthält Beschriftungen außer Logo, Städtenamen und den Originaltexten der Karten und Scheine. Jeder Symbolknopf braucht deshalb ein `aria-label`, dazu passt `text` im Manifest.
+- `szenen/` (480 × 270): je ein Bild für die 19 Musikthemen, Zuordnung im Manifest unter `musik`. `zeichen/` (64 × 56): die Symbole von S. 11 einzeln.
+
+## Wie nah am Original?
+
+| Teil | Grundlage |
+|---|---|
+| Symbolfelder, Rahmen, Ecken, Rückseiten | Fotos und Abbildungen S. 12–16 |
+| 31 Motive | nach Fotos (`beleg: foto`) |
+| Skorpione | Abbildung in der Anleitung S. 4 (`beleg: anleitung`) |
+| 29 Motive | eigene Entwürfe `[ASSUMED]` (`beleg: entwurf`) |
+| Geldscheine | nach Foto, samt der Schreibweise „MISKHLAS“ |
+| `original` in `packages/board` | nach Foto von Hand abgelesen, Lagen nicht nachgemessen |
+| Kleine Häfen, Inselformen, Schmuck | frei nach dem Brett |
+
+## Was die Fotos über die Regeln verraten
+
+Die Fotos widersprechen an einigen Stellen den Ersatzdaten in [02-spielregeln.md](02-spielregeln.md) und im Backend. Geändert ist dort nichts, das ist eine Entscheidung für Regeln und Spielbalance.
+
+| Thema | Foto | Ersatzdaten |
+|---|---|---|
+| Kaufpreis Nhill, Elfenbein | 3.000 | 2.000 |
+| Kaufpreis Ayr, Ambra | 5.000 | 4.000 |
+| Kaufpreis Souan, Diamant | 8.000 | 5.000 |
+| Preise in Basra und Bur | wie Ersatzdaten | – |
+| Wege ab Basra | ein Weg, Gabelung erst bei der Spinne | drei Wege |
+| Wege unter den Städten | Nhill → Ayr → Souan über See, Ayr und Souan direkt verbunden | jede Stadt führt in die bekannte Welt |
+| Menge auf Gewinnkarten | wechselt: 1, 2 oder 4 Elfenbein, 1 oder 2 Diamanten, 2 Ambra | feste Menge je Typ |
+| Gelbe Gewinnkarten | 1a und 1e kommen auch gelb vor | nur grün |
+| Typ 3 und 13 | auch gelb | nur grün |
+| Typ 7 und 15 | auch grün | nur gelb |
+
+Wert und Taube der fotografierten grünen Karten stehen im Manifest unter `foto`.
 
 ## Neu bauen
 
 Die SVGs werden aus `packages/art/` erzeugt und nicht von Hand geändert.
 
 ```bash
-python3 packages/art/bau.py                   # alles, rund 35 Sekunden
-python3 packages/art/bau.py karten/gruen/01   # nur ein Teil
+python3 packages/art/bau.py                   # alles, rund 20 Minuten
+python3 packages/art/bau.py karten/motive/    # nur ein Teil
+GROB=2 python3 packages/art/bau.py ui/        # schnelle, grobe Vorschau
 python3 packages/art/pruefen.py               # Vollständigkeit, Manifest, Kartenwerte
+npm test --prefix packages/board              # Generator, Karten, Kartenbilder
 ```
 
-Nötig sind numpy, Pillow, `resvg` und beim Bau die Schriften Liberation Sans und Nimbus Roman.
+Nötig sind numpy, Pillow, ein C-Compiler, `resvg` und beim Bau die Schriften Liberation Sans und Nimbus Roman.
 
 | Datei | Inhalt |
 |---|---|
-| `pinsel.py` | Strich, Fläche, Schraffur, Pixelraster, SVG-Ausgabe |
-| `requisiten.py` | Landschaft, Waren, Schiffe, Städte, Menschen, Tiere |
-| `zeichen.py`, `karten.py` | Symbole, Kartenrahmen und Symbolfelder |
-| `motive.py` | die 50 Kartenmotive |
-| `figuren.py`, `dinge.py`, `szenen.py` | Gegner; Material, Spielplan, Effekte, Porträts; Bühnenbilder |
+| `modell.py`, `strahl.c` | räumliche Modelle, Beleuchtung, Tusche, Umwandlung in Vektorflächen |
+| `bausatz.py`, `wesen.py` | Menschen, Schiffe, Häuser, Pflanzen, Waren; Tiere und Gegner |
+| `motive.py`, `karten.py` | Kartenmotive; Rahmen und Symbolfelder |
+| `plan.py` | Teile des Spielplans |
+| `dinge.py`, `szenen.py`, `bedien.py` | Spielmaterial und Effekte; Bühnenbilder; Menü und Symbole |
+| `pinsel.py`, `zeichen.py` | flache Zeichnungen; Symbole der Karten |
 
 ## Offen
 
-- `[[PLATZHALTER: Fotos der übrigen 48 Kartentypen – wer das Originalspiel besitzt]]`: Damit lassen sich die Motive einzeln nachziehen, Dateinamen und Code bleiben gleich.
-- `[[PLATZHALTER: Foto des ganzen Spielplans – wer das Originalspiel besitzt]]`: Lage, Wege und Aussehen der Orte
-- `[[PLATZHALTER: Fotos der Geldscheine und Kartenrückseiten – wer das Originalspiel besitzt]]`
+- `[[PLATZHALTER: Fotos der übrigen Karten – wer das Originalspiel besitzt]]`: 31 Karten sind belegt. Neue Motive kommen als Funktion in `motive.py`, Code und Rezepte bleiben gleich.
+- `[[PLATZHALTER: Rechte an den nachgezeichneten Motiven klären, bevor das Spiel öffentlich wird – Projektinhaber]]`
 - Die PNGs in `assets/images/symbole/` und `assets/images/tokens/` stammen aus einem früheren Stand, zeigen Ambra als Stein und werden hier nicht verwendet.

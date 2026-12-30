@@ -43,6 +43,7 @@ sindbad/
     admin/          Backend-Oberfläche (Dashboard)
   packages/music/   Themen, Einwürfe und Abspielmodul, siehe 07-musik.md
   packages/art/     erzeugt die Grafiken, siehe 08-grafik.md
+  packages/board/   erzeugt Spielpläne und setzt Karten zusammen, siehe 08-grafik.md
 ```
 
 Das Spiel-Frontend kommt später dazu und bezieht die Typen des Protokolls aus `@sindbad/backend/rules`.

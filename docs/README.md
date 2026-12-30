@@ -11,7 +11,7 @@
 | [05-sicherheit.md](05-sicherheit.md) | Anmeldung, Einladungscode, Schummelschutz, Datenschutz |
 | [06-umsetzungsplan.md](06-umsetzungsplan.md) | Schritte mit Abnahmekriterien |
 | [07-musik.md](07-musik.md) | Themen, Stimmungswechsel, Zuordnung zu Spielmomenten |
-| [08-grafik.md](08-grafik.md) | Stil, Bildliste, welche Grafik zu welcher Regel gehört |
+| [08-grafik.md](08-grafik.md) | Stil, Bildteile, Kartengenerator, welche Grafik zu welcher Regel gehört |
 | [original/spielanleitung-de.pdf](original/spielanleitung-de.pdf) | Scan der deutschen Originalanleitung, 16 Seiten |
 
 Geräusche sind hier bewusst noch nicht ausgearbeitet.
@@ -30,10 +30,10 @@ Geräusche sind hier bewusst noch nicht ausgearbeitet.
 
 ## Offene Punkte
 
-Die Anleitung beschreibt die Regeln vollständig, verweist für Preise und Wege aber auf den Spielplan. Davon war online nur ungefähr ein Viertel lesbar.
+Die Anleitung beschreibt die Regeln vollständig, verweist für Preise und Wege aber auf den Spielplan. Er liegt inzwischen als Foto vor und ist in `packages/board` abgeschrieben. Regeln und Backend rechnen noch mit den Ersatzdaten, die Unterschiede stehen in [08-grafik.md](08-grafik.md#was-die-fotos-über-die-regeln-verraten).
 
-1. `[[PLATZHALTER: Foto des ganzen Spielplans mit lesbaren Wegen und Preisen – wer das Originalspiel besitzt]]`
-2. `[[PLATZHALTER: Fotos aller 60 grünen und 30 gelben Karten – wer das Originalspiel besitzt]]`
+1. `[[PLATZHALTER: Preise, Wege und Kartenmengen vom Foto ins Backend übernehmen oder Ersatzdaten behalten? – Projektinhaber]]`
+2. `[[PLATZHALTER: Fotos der übrigen Karten, bisher 18 grüne und 12 gelbe – wer das Originalspiel besitzt]]`
 3. `[[PLATZHALTER: Server und Domain für den Betrieb – Projektinhaber]]`
 4. `[[PLATZHALTER: privat unter Freunden oder im Namen einer Organisation betrieben? – Projektinhaber]]` (entscheidet über die DSGVO-Pflichten)
 
