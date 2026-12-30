@@ -1,8 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
 import '../audio/sound.dart';
@@ -32,7 +33,7 @@ typedef LogLine = ({int? seat, String text, int round});
 ///
 /// Die Oberfläche zeigt `shown`, den Stand nach den schon gespielten Ereignissen, nie den allerneusten.
 class Director extends ChangeNotifier {
-  Director({required this.stage, required this.effects, required this.sound, required this.dice, required this.calm}) {
+  Director({required this.stage, required this.effects, required this.sound, required this.dice, required this.calm, required this.tells}) {
     dice
       ..onHit = ((f) => sound.fx('wurf_${1 + _random.nextInt(3)}', volume: (f / 12).clamp(.15, 1)))
       ..onRattle = (() => sound.fx('schuetteln', volume: .5, vary: .12))
@@ -48,6 +49,9 @@ class Director extends ChangeNotifier {
   /// Weniger Bewegung
   final bool Function() calm;
 
+  /// Ob der Erzähler sprechen darf
+  final bool Function() tells;
+
   /// Schickt eine Entscheidung ab; `false`, wenn das gerade nicht geht
   bool Function(Json action)? act;
 
@@ -60,8 +64,16 @@ class Director extends ChangeNotifier {
   ({String text, int? seat})? banner;
   String caption = '';
 
+  /// Handkarten, die in den laufenden Ereignissen schon ausgespielt sind
+  final played = <int>{};
+
   /// Aufgedeckte Karte
   ({int id, int seat})? card;
+
+  /// Satz des Erzählers, der gerade als Untertitel steht
+  String? narration;
+  final _told = <String>{};
+  static Map<String, List<String>>? _tales;
 
   /// Letzter Wurf, zum Anzeigen: Wer, was, wofür
   ({int seat, int value})? thrown;
@@ -130,6 +142,7 @@ class Director extends ChangeNotifier {
         if (shown?.game == null && !film) look(s.game!.turn);
       }
       shown = s;
+      played.clear();
       notifyListeners();
     }
     busy = false;
@@ -263,6 +276,20 @@ class Director extends ChangeNotifier {
     unawaited(sound.play(theme, mood));
   }
 
+  /// Der Erzähler meldet sich zu jedem Anlass nur einmal je Partie, sonst nutzt er sich ab.
+  Future<void> _tell(String about) async {
+    if (!tells() || !_told.add(about)) return;
+    _tales ??= (jsonDecode(await rootBundle.loadString('assets/erzaehler/texte.json')) as Json).map((k, v) => MapEntry(k, (v as List).cast<String>()));
+    final lines = _tales![about]!, i = _random.nextInt(lines.length), text = lines[i];
+    narration = text;
+    notifyListeners();
+    final length = await sound.narrate('$about-${i + 1}');
+    await Future<void>.delayed(length == null ? Duration(milliseconds: 2200 + text.length * 55) : length + const Duration(milliseconds: 500));
+    if (_gone || narration != text) return;
+    narration = null;
+    notifyListeners();
+  }
+
   // ------------------------------------------------------------ Ereignisse
 
   Future<void> _play(Json e, Snapshot s) async {
@@ -279,6 +306,7 @@ class Director extends ChangeNotifier {
           _places[p.seat] = p.node;
         }
         banner = (text: 'Die Karte entsteht', seat: null);
+        unawaited(_tell('beginn'));
         notifyListeners();
         if (stage.grown < 1) {
           await _wait(1.2);
@@ -302,6 +330,7 @@ class Director extends ChangeNotifier {
         notifyListeners();
         if (mine) unawaited(sound.sting('turn'));
         unawaited(sound.fx('glocke', volume: mine ? .5 : .22));
+        if (s.game!.players.any((p) => p.seat == s.you && p.worth >= goal * .75)) unawaited(_tell('basra'));
         await _wait(mine ? 1.1 : 1.3);
         banner = null;
       case 'skipped':
@@ -322,6 +351,8 @@ class Director extends ChangeNotifier {
       case 'moveRolled' || 'riskRolled':
         await _roll(seat, e['value'] as int, mine);
       case 'moveCard':
+        played.add(e['card'] as int);
+        notifyListeners();
         unawaited(sound.fx('karte'));
         _rise(seat, 'zieht ${e['value']}', art: 'zeichen/wuerfel-${e['value']}');
         await _wait(.9);
@@ -330,6 +361,7 @@ class Director extends ChangeNotifier {
       case 'drew':
         unawaited(sound.fx('karte_wenden'));
         card = (id: e['card'] as int, seat: seat);
+        if (mine && cardById(e['card'] as int).type.type.startsWith('21')) unawaited(_tell('wagnis'));
         notifyListeners();
         await _wait(mine ? 2.6 : 2.2);
         card = null;
@@ -342,6 +374,8 @@ class Director extends ChangeNotifier {
         unawaited(sound.fx('papier'));
         await _wait(.7);
       case 'combination':
+        played.addAll(ints(e['cards']));
+        notifyListeners();
         unawaited(sound.fx('karte'));
         _rise(seat, comboLabel(e), art: 'ui/symbole/handkarten');
         await _wait(1.3);
@@ -358,9 +392,11 @@ class Director extends ChangeNotifier {
         unawaited(sound.fx(pirates ? 'donner' : 'verlust'));
         unawaited(sound.sting('loss'));
         _lossFloats(seat, Hoard(e));
+        if (mine && !s.events.any((x) => x['type'] == 'died')) unawaited(_tell('verlust'));
         await _wait(1.9);
       case 'looted':
         look(seat, distance: 12);
+        if (mine) unawaited(_tell('schatz'));
         unawaited(effects.chest((stage.ships[seat]?.at ?? Offset.zero) + const Offset(-1.3, -.4)));
         unawaited(sound.fx('schatz'));
         unawaited(sound.sting('treasure'));
@@ -409,6 +445,7 @@ class Director extends ChangeNotifier {
         unawaited(sound.sting('danger'));
         unawaited(sound.play('duel'));
         banner = (text: 'Zweikampf!', seat: seat);
+        if (mine || e['target'] == s.you) unawaited(_tell('zweikampf'));
         notifyListeners();
         await _wait(1.8);
         banner = null;
@@ -468,6 +505,7 @@ class Director extends ChangeNotifier {
           if (!calm()) effects.fireworks(vm.Vector3(at.dx, 0, at.dy));
           effects.gold(_ship(e['winner'] as int), count: 120);
           unawaited(sound.fx('muenzen'));
+          unawaited(_tell(e['winner'] == s.you ? 'sieg' : 'niederlage'));
         }
         await _wait(2.6);
     }
@@ -521,6 +559,7 @@ class Director extends ChangeNotifier {
       stage.sail(seat, [from, ...path], done.complete, pace: hurry || calm() ? 3 : 1);
       await done.future.timeout(Duration(seconds: 6 + 4 * path.length), onTimeout: () => stage.jumpTo(seat, path.last));
     }
+    if (seat == _latest?.you && const ['nhill', 'ayr', 'souan', 'bur'].contains(path.last)) unawaited(_tell(path.last));
     effects.splash(_ship(seat), power: .8);
     unawaited(sound.fx('platschen'));
     await _wait(.5);
@@ -561,6 +600,7 @@ class Director extends ChangeNotifier {
     unawaited(sound.sting('danger'));
     unawaited(sound.play(figure.startsWith('pirates') ? 'pirates' : figure, Mood.danger));
     banner = (text: figureName(figure), seat: null);
+    if (seat == _latest?.you) unawaited(_tell(figure.startsWith('pirates') ? 'piraten' : figureArt(figure)));
     notifyListeners();
     await _wait(1);
     stage.figures[figure]?.once('angriff');
@@ -583,6 +623,7 @@ class Director extends ChangeNotifier {
     unawaited(sound.sting('trophy'));
     _rise(seat, 'Trophäe!', art: 'trophaeen/${figureArt(figure)}');
     banner = (text: 'Besiegt!', seat: seat);
+    unawaited(_tell('besiegt'));
     notifyListeners();
     await _wait(2.2);
     banner = null;
@@ -594,6 +635,7 @@ class Director extends ChangeNotifier {
     if (!calm()) effects.lightning(_ship(seat));
     unawaited(sound.fx('donner'));
     unawaited(sound.sting('death'));
+    if (seat == _latest?.you) unawaited(_tell('tod'));
     await _wait(.6);
     stage.ships[seat]?.sinkTo = 1;
     unawaited(sound.fx('untergang'));

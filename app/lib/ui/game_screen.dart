@@ -72,15 +72,15 @@ class _GameScreenState extends State<GameScreen> {
     final mine = !d.busy && s.myDecision && c.link == Link.open, over = g.phase.type == 'over' && !d.busy;
     return LayoutBuilder(
       builder: (context, box) {
-        final wide = box.maxWidth >= 900 && box.maxHeight >= 540, size = box.biggest;
+        final wide = box.maxWidth >= 900 && box.maxHeight >= 540, flat = !wide && box.maxWidth > box.maxHeight * 1.25;
         final roll = s.option('rollMove') != null || s.option('rollRisk') != null, tray = d.rolling || d.dice.flying || (mine && roll);
         final trayBox = SizedBox(
           width: double.infinity,
-          height: wide ? math.min(320, box.maxHeight * .40) : math.min(270, box.maxHeight * .32),
+          height: wide ? math.min(320, box.maxHeight * .40) : flat ? box.maxHeight * .44 : math.min(270, box.maxHeight * .32),
           child: _Tray(d, s, mine: mine && roll),
         );
         final panel = mine && !over ? ActionPanel(s, key: ValueKey(g.phase.type), plan: d.plan, from: d.stage.ships[s.you]?.at ?? Offset.zero, act: _act, enabled: !c.waiting) : null;
-        final hand = Hand(cards: g.hand, width: wide ? math.max(260, box.maxWidth - 250 - 410 - 60) : box.maxWidth - 24, card: wide ? (box.maxHeight > 760 ? 104 : 84) : 62, glow: mine ? {for (final o in s.all('playMoveCard')) o['cardId'] as int} : const {}, onTap: (id) => _showCard(id, s));
+        final hand = Hand(cards: [for (final id in g.hand) if (!d.played.contains(id)) id], width: wide ? math.max(260, box.maxWidth - 250 - 410 - 60) : box.maxWidth - (flat ? 370 : 24), card: wide ? (box.maxHeight > 760 ? 104 : 84) : flat ? 50 : 62, glow: mine ? {for (final o in s.all('playMoveCard')) o['cardId'] as int} : const {}, onTap: (id) => _showCard(id, s));
         final top = _TopBar(s: s, d: d, c: c, wide: wide);
         if (d.opening) {
           return SafeArea(child: Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: 14), child: top)));
@@ -110,32 +110,41 @@ class _GameScreenState extends State<GameScreen> {
               Positioned(
                 right: 12,
                 bottom: 12,
-                top: 210,
+                top: 232,
                 width: 396,
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [if (tray) trayBox, if (panel != null) Flexible(child: panel) else if (g.phase.type == 'duel' && !d.busy) Panel(child: DuelTable(s))]),
               ),
               Positioned(left: 270, right: 90, top: 10, child: top),
-            ] else
+            ] else if (flat)
+              SafeArea(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 0), child: Row(children: [_Tools(widget.app, d, s, small: true), const Spacer(), _Camera(widget.app, d, s, small: true)])),
+                          _Crew(s, d, c),
+                          top,
+                          const Spacer(),
+                          hand,
+                          _Cargo(g.player(s.you), small: true),
+                        ],
+                      ),
+                    ),
+                    if (tray || panel != null) SizedBox(width: 340, child: Padding(padding: const EdgeInsets.all(5), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [if (tray) trayBox, if (panel != null) Flexible(child: panel)]))),
+                  ],
+                ),
+              )
+            else
               SafeArea(
                 child: Column(
                   children: [
                     Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 0), child: Row(children: [_Tools(widget.app, d, s, small: true), const Spacer(), _Camera(widget.app, d, s, small: true)])),
-                    SizedBox(
-                      height: 62,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        children: [
-                          for (final x in s.seats)
-                            if (!x.removed) Padding(padding: const EdgeInsets.only(right: 6), child: _Plaque(s, x, small: true, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat))),
-                        ],
-                      ),
-                    ),
+                    _Crew(s, d, c),
                     top,
-                    const Spacer(),
-                    if (tray) trayBox,
-                    if (panel != null) ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height * (tray ? .34 : .52)), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: panel)),
-                    if (!d.rolling) hand,
+                    Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [if (tray) trayBox, if (panel != null) Flexible(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: panel))])),
+                    // Auf kleinen Bildschirmen weicht die Hand der Entscheidung; Kombinationen stehen ohnehin in der Tafel
+                    if (!d.rolling && (panel == null || g.phase.type == 'turn' || box.maxHeight > 760)) hand,
                     _Cargo(g.player(s.you), small: true),
                   ],
                 ),
@@ -166,6 +175,27 @@ class _GameScreenState extends State<GameScreen> {
       },
     );
   }
+}
+
+/// Mitspieler als Leiste auf kleinen Bildschirmen
+class _Crew extends StatelessWidget {
+  const _Crew(this.s, this.d, this.c);
+  final Snapshot s;
+  final Director d;
+  final Connection c;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 62,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      children: [
+        for (final x in s.seats)
+          if (!x.removed) Padding(padding: const EdgeInsets.only(right: 6), child: _Plaque(s, x, small: true, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat))),
+      ],
+    ),
+  );
 }
 
 /// Würfelschale mit Beschriftung
@@ -240,6 +270,15 @@ class _TopBar extends StatelessWidget {
                     ),
                 ],
               ),
+            ),
+          ),
+        if (d.narration case final text?)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 560),
+              margin: const EdgeInsets.only(top: 9),
+              child: Text(text, textAlign: TextAlign.center, style: title.copyWith(fontSize: wide ? 21 : 18, height: 1.3, fontWeight: FontWeight.w400, color: const Color(0xffffedc2), shadows: const [Shadow(color: ink, blurRadius: 3), Shadow(color: ink, blurRadius: 6), Shadow(color: ink, blurRadius: 12), Shadow(color: ink, blurRadius: 16)])),
             ),
           ),
         if (s.deadline != null && !d.busy && s.myDecision) Container(margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.fromLTRB(6, 3, 12, 4), decoration: BoxDecoration(color: const Color(0xd92a1710), borderRadius: BorderRadius.circular(16)), child: _Clock(s.deadline!)),

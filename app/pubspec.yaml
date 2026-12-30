@@ -45,6 +45,7 @@ flutter:
     - assets/titelkarte.json
     - assets/modelle/umrisse.json
     - assets/klaenge/
+    - assets/erzaehler/
     - assets/bilder/
     - assets/bilder/karten/
     - assets/bilder/karten/motive/

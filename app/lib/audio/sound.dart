@@ -177,6 +177,28 @@ class Sound {
     }
   }
 
+  Set<String>? _spoken;
+
+  /// Spricht eine Aufnahme aus assets/erzaehler und drückt die Musik so lange weg. `null`, wenn es sie nicht gibt.
+  Future<Duration?> narrate(String name) async {
+    if (!_on || _effects == 0) return null;
+    try {
+      final key = 'assets/erzaehler/$name.mp3';
+      _spoken ??= (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets().toSet();
+      if (!_spoken!.contains(key)) return null;
+      final clip = await (_clips[key] ??= () async {
+        return _so.loadMem('$name.mp3', await _bytes(key));
+      }());
+      final voice = _so.play(clip, volume: math.min(1, _effects * 1.25)), length = _so.getLength(clip), until = DateTime.now().add(length);
+      _so.setProtectVoice(voice, true);
+      if (until.isAfter(_duckUntil)) _duckUntil = until;
+      return length;
+    } on Object catch (e) {
+      debugPrint('Erzähler „$name“ fehlt: $e');
+      return null;
+    }
+  }
+
   Future<void> _startSea() async {
     final clip = await _clip('meer');
     _sea = _so.play(clip, volume: 0, looping: true);

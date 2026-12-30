@@ -1,0 +1,28 @@
+{
+  "beginn": [
+    "Hört gut zu. In Basra, wo der Wind nach Salz und Safran riecht, legen heute Nacht neue Schiffe ab.",
+    "Jede Nacht zeichnet das Meer seine Karte neu. Niemand ist je zweimal dieselbe Route gefahren.",
+    "Eine Million Miskhals. So viel kostet es, in Basra für immer eine Legende zu sein."
+  ],
+  "basra": ["Basra ist nah, und dein Laderaum ist schwer. Jetzt sieht dich jeder."],
+  "nhill": ["Nhill. Das Elfenbein ist weiß, die Preise sind ehrlich, und eine gute Geschichte ist hier mehr wert als Münzen."],
+  "ayr": ["Ayr. Folgt dem Duft von Ambra, er führt euch durch jede Gasse."],
+  "souan": ["Souan. Die Diamanten liegen hier nicht in Truhen. Sie liegen in den Augen der Händler."],
+  "bur": ["Bur. Hier gibt es alles. Auch die höchsten Preise zwischen Morgen und Abend."],
+  "spinne": ["Acht Beine, acht Augen und Geduld genug für hundert Schiffbrüchige. Die große Spinne hat dich gehört."],
+  "riese": ["Er hat nur ein Auge. Aber das hat dich gerade gesehen."],
+  "geist": ["Reibe niemals an einer Lampe, die von selbst nach dir ruft."],
+  "seeschlange": ["Was du für eine Insel gehalten hast, hat soeben geatmet."],
+  "piraten": ["Unter der schwarzen Flagge gibt es keine Gäste. Nur Ladung, die noch nicht verteilt ist."],
+  "besiegt": ["Und als der Staub sich legte, war es still auf der Insel. Merkt euch diesen Namen."],
+  "wagnis": ["Nur ein Wurf trennt dich vom Reichtum. Derselbe Wurf trennt dich vom Leben."],
+  "schatz": ["Was andere verloren haben, liegt hier und wartet. Das Meer führt genau Buch."],
+  "verlust": ["Gold ist wie Wasser. Wer es festhalten will, hat bald nur noch nasse Hände."],
+  "zweikampf": ["Zwei Feluken, ein Ankerplatz. Das geht selten gut."],
+  "tod": [
+    "Das Meer gibt viel. Und manchmal nimmt es alles zurück.",
+    "So endet diese Reise. Doch wer in Basra einen Namen hat, sticht wieder in See."
+  ],
+  "sieg": ["Eine Million Miskhals. Basra öffnet seine Tore, und die Dichter spitzen ihre Federn."],
+  "niederlage": ["Auch diese Geschichte hat einen Namen in der letzten Zeile. Heute ist es nicht deiner."]
+}

@@ -19,15 +19,8 @@ void showSettings(BuildContext context, {VoidCallback? onLeave}) {
         children: [
           _Volume('Musik', s.music, 'musik', (v) => s.music = v),
           _Volume('Geräusche', s.effects, 'ton', (v) => s.effects = v),
-          Row(
-            children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Weniger Bewegung', style: strong), Text('Ohne Kameraflüge, Ruckeln und Blitze', style: body.copyWith(fontSize: 15.5))])),
-              Semantics(
-                toggled: app.calm,
-                child: Press(onPressed: () => s.calm = !app.calm, label: 'Weniger Bewegung', radius: 24, builder: (_, _, _) => Image(image: art('ui/schalter-${app.calm ? 'an' : 'aus'}'), width: 80, height: 44)),
-              ),
-            ],
-          ),
+          _Switch('Erzähler', 'Kurze Sätze an den großen Stellen', s.narrator, (v) => s.narrator = v),
+          _Switch('Weniger Bewegung', 'Ohne Kameraflüge, Ruckeln und Blitze', app.calm, (v) => s.calm = v),
           const Text('Grafik', style: strong),
           Row(
             spacing: 6,
@@ -66,6 +59,24 @@ void showSettings(BuildContext context, {VoidCallback? onLeave}) {
         ],
       ),
     ),
+  );
+}
+
+class _Switch extends StatelessWidget {
+  const _Switch(this.label, this.note, this.on, this.onChanged);
+  final String label, note;
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: ExcludeSemantics(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: strong), Text(note, style: body.copyWith(fontSize: 15.5))]))),
+      Semantics(
+        toggled: on,
+        child: Press(onPressed: () => onChanged(!on), label: '$label. $note', radius: 24, builder: (_, _, _) => Image(image: art('ui/schalter-${on ? 'an' : 'aus'}'), width: 80, height: 44)),
+      ),
+    ],
   );
 }
 

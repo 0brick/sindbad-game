@@ -12,6 +12,9 @@ class Settings extends ChangeNotifier {
   double get effects => _prefs.getDouble('geraeusche') ?? .8;
   Quality get quality => Quality.values.where((q) => q.name == _prefs.getString('guete')).firstOrNull ?? Quality.medium;
 
+  /// Sätze des Erzählers als Untertitel und, wo es eine Aufnahme gibt, gesprochen
+  bool get narrator => _prefs.getBool('erzaehler') ?? true;
+
   /// Weniger Bewegung: keine Kameraflüge, kein Ruckeln, keine Blitze. Ohne eigene Wahl gilt die des Systems.
   bool? get calm => _prefs.getBool('ruhig');
   String get name => _prefs.getString('name') ?? '';
@@ -26,5 +29,6 @@ class Settings extends ChangeNotifier {
   set effects(double v) => _set(_prefs.setDouble('geraeusche', v));
   set quality(Quality v) => _set(_prefs.setString('guete', v.name));
   set calm(bool? v) => _set(_prefs.setBool('ruhig', v ?? false));
+  set narrator(bool v) => _set(_prefs.setBool('erzaehler', v));
   set name(String v) => _set(_prefs.setString('name', v));
 }

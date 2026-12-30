@@ -130,7 +130,7 @@ class AppState extends ChangeNotifier {
     if (stage == null) return;
     _tour?.cancel();
     final c = connection = Connection(seat);
-    final d = director = Director(stage: stage!, effects: effects, sound: sound, dice: dice, calm: () => calm)..act = c.act;
+    final d = director = Director(stage: stage!, effects: effects, sound: sound, dice: dice, calm: () => calm, tells: () => settings.narrator)..act = c.act;
     c
       ..onBoard = (json) {
         _titleShown = false;
