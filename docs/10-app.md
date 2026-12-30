@@ -44,6 +44,8 @@ flowchart LR
 
 Eigene Materialien liegen in `assets/stoffe`: `karte` (Pergament, Meer, Wasserlinien, Brandung), `gelaende`, `tusche` (Aquarellstufen und Schraffur für alle Modelle) und `tisch`. `shaders/kontur.frag` zeichnet die Tuschekonturen über das fertige Bild. Der Kontur-Shader muss in derselben Fassung übersetzt werden wie die Bibliothek (`glesLanguageVersion: 300` in `hook/build.dart`), sonst bleibt die Welt unter Linux schwarz. Der Browser verzeiht das, deshalb jede Shaderänderung auch nativ ansehen. Die drei Grafikstufen „Einfach“, „Schön“ und „Prächtig“ ändern Auflösung, Schatten und Konturen.
 
+Gemessen im Browser bei 1440 × 900 auf einer Intel Iris Xe, in Bildern je Sekunde: am eigenen Zug mit Würfelschale 42, 34 und 26 (Einfach, Schön, Prächtig), unterwegs 57 (Schön).
+
 ## Modelle
 
 `packages/art/spielmodelle.py` macht aus den großen Modellen des Grafikpakets (286 MB) spieltaugliche GLB-Dateien (15 MB): Punkte verschweißen, vereinfachen, Kanten erhalten, Farben in die Eckpunkte schreiben, Abläufe einbacken. Es ergänzt, was es noch nicht gab: Segelbahnen und Liegeplatz der Feluken mit Kapitän in Spielerfarbe, Truhe, Wal, Möwe, Wolke, Fische und die Dinge auf dem Tisch. `spielbilder.py` rastert die Bilder der Oberfläche und der Karten.
