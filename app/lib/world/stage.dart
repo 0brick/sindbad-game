@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data' show Uint8List;
 import 'dart:ui' show Offset, Size;
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_scene/noise.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
@@ -89,6 +91,17 @@ class Stage {
   Fields? fields;
   double time = 0;
 
+  /// Größe der Ansicht in echten Bildpunkten
+  double _dark = -1;
+  Size view = const Size(1280, 800);
+
+  /// Bildpunkte je Einheit der Oberfläche für die Welt. Auf dichten Bildschirmen reichen weniger, als das Gerät hat;
+  /// Schrift und Tafeln zeichnet Flutter weiter in voller Schärfe.
+  static double density(Quality quality, Size size, double ratio) {
+    final most = switch (quality) { Quality.low => .9e6, Quality.medium => 1.6e6, Quality.high => 3.4e6 };
+    return math.min(ratio, math.sqrt(most / math.max(1, size.width * size.height)));
+  }
+
   /// Tageszeit: 0 Morgen, 0.5 Abend, 0.75 Mitternacht. Läuft weich auf `dayTo` zu.
   double day = .12, dayTo = .12;
   double _grown = 1;
@@ -107,7 +120,32 @@ class Stage {
     return stage;
   }
 
+  /// Rauschen für Meer, Land und Tisch: drei Zufallsfelder und in Alpha drei Oktaven über 20 Einheiten.
+  /// Einmal gerechnet statt für jeden Bildpunkt in jedem Bild.
+  static Texture2D _noise() {
+    const n = 512;
+    final random = math.Random(21), clouds = FastNoiseLite(seed: 21)
+      ..noiseType = NoiseType.openSimplex2
+      ..fractalType = FractalType.fbm
+      ..frequency = 1
+      ..octaves = 3;
+    final px = Uint8List(n * n * 4);
+    for (var j = 0, i = 0; j < n; j++) {
+      for (var k = 0; k < n; k++, i += 4) {
+        px[i] = random.nextInt(256);
+        px[i + 1] = random.nextInt(256);
+        px[i + 2] = random.nextInt(256);
+        px[i + 3] = ((clouds.getNoise2(((k + .5) / n - .5) * 20, ((j + .5) / n - .5) * 20) + 1) * 127.5).round().clamp(0, 255);
+      }
+    }
+    return Texture2D.fromPixels(px, n, n, content: TextureContent.data, sampling: const TextureSampling(mipmaps: false));
+  }
+
   Future<void> _furnish(FmatMaterial table) async {
+    final noise = _noise();
+    for (final m in [_sea, _land, table]) {
+      m.parameters.setTextureSource('rauschen', noise);
+    }
     final high = quality == Quality.high;
     _sun
       ..shadowMapResolution = high ? 2048 : 1024
@@ -117,6 +155,12 @@ class Stage {
     scene.directionalLight = _sun;
     scene.environment = EnvironmentMap.fromSky(GradientSkySource(zenithColor: vm.Vector3(.62, .72, .84), horizonColor: vm.Vector3(.92, .80, .62), groundColor: vm.Vector3(.30, .20, .13)));
     scene.toneMapping = ToneMappingMode.pbrNeutral;
+    // Kommt das Gerät nicht mit, sinkt die Auflösung der Welt in kleinen Schritten und steigt wieder, sobald Luft ist
+    scene.renderQuality
+      ..adaptive = true
+      ..adaptiveTiers = false
+      ..targetFrameRate = 50
+      ..minRenderScale = quality == Quality.low ? .55 : .7;
     scene.antiAliasingMode = quality == Quality.low ? AntiAliasingMode.fxaa : AntiAliasingMode.auto;
     scene.fog
       ..enabled = true
@@ -139,7 +183,12 @@ class Stage {
       ..intensity = .9;
     if (outline case final o? when quality != Quality.low) scene.addRenderPass(o);
 
-    scene.add(Node(name: 'tisch', mesh: Mesh(PlaneGeometry(width: 260, depth: 200), table))..position = vm.Vector3(0, -.34, 0));
+    // Große Flächen zuletzt: Was darauf steht oder liegt, verdeckt sie, und Verdecktes wird gar nicht erst berechnet
+    scene.add(
+      Node(name: 'tisch', mesh: Mesh(PlaneGeometry(width: 260, depth: 200), table))
+        ..position = vm.Vector3(0, -.34, 0)
+        ..renderOrder = 3,
+    );
     scene.add(_map);
     scene.add(
       Node(name: 'laternenlicht')
@@ -186,6 +235,7 @@ class Stage {
     _diving.clear();
     _actors.clear();
     _lamps.clear();
+    models.details.clear();
     rig.limit = next.half;
     final f = fields = Fields(next, _outlines);
     onProgress?.call(.2);
@@ -199,8 +249,8 @@ class Stage {
     _land.parameters.setVec2('ursprung', vm.Vector2(home.dx, home.dy));
     onProgress?.call(.5);
     _map
-      ..add(Node(name: 'blatt', mesh: Mesh(_sheet(sheet), _sea)))
-      ..add(Node(name: 'festland', mesh: Mesh(f.terrain(), _land)));
+      ..add(Node(name: 'blatt', mesh: Mesh(_sheet(sheet), _sea))..renderOrder = 2)
+      ..add(Node(name: 'festland', mesh: Mesh(f.terrain(), _land))..renderOrder = 1);
 
     final random = math.Random(next.seed.hashCode);
     await Future.wait([
@@ -510,6 +560,20 @@ class Stage {
         ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), time * 1.7);
     }
     rig.update(dt);
+    _look();
+  }
+
+  /// Was nicht im Bild ist, ruht. Was klein im Bild ist, bekommt ein gröberes Netz.
+  void _look() {
+    final eye = rig.camera.position, ahead = (rig.camera.target - eye).normalized(), slope = math.tan(Rig.fov / 2), corner = slope * math.sqrt(1 + view.aspectRatio * view.aspectRatio);
+    for (final a in _actors) {
+      final to = a.node.position - eye, depth = to.dot(ahead), side = math.sqrt(math.max(0, to.length2 - depth * depth));
+      // Der Rand lässt Platz für das Modell selbst und für seinen Schatten
+      a.seen = depth > -4 && side < depth * corner + 4;
+    }
+    for (final d in models.details) {
+      d.update(eye, view.height * scene.adaptiveRenderScale / (2 * slope));
+    }
   }
 
   double get night => 1 - smooth(.0, .06, day) * (1 - smooth(.44, .52, day)) - smooth(.97, 1, day);
@@ -531,7 +595,8 @@ class Stage {
       lamp.intensity = (lamp.range > 6 ? 26 : 9) * dark * (1 + .10 * math.sin(time * 9 + i * 1.7) * math.sin(time * 5.3 + i));
     }
     scene.postProcess.colorGrading.temperature = -.10 * dark;
-    _sea.parameters.setFloat('nacht', dark);
+    // Jeder gesetzte Wert weckt alle Szenen, auch die ruhende Würfelschale
+    if (dark != _dark) _sea.parameters.setFloat('nacht', _dark = dark);
   }
 
   void _drift() {

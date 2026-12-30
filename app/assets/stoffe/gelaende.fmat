@@ -3,6 +3,7 @@ material {
   name: "Gelaende",
   shading_model: lit,
   parameters: [
+    { name: "rauschen", type: sampler2D, hint: default_black },
     { name: "wuchs", type: float, default: 1.0 },
     { name: "ursprung", type: vec2, default: [0.0, 0.0] },
   ],
@@ -17,12 +18,19 @@ vertex {
 }
 
 fragment {
-  #include <noise.glsl>
+  // Rauschen kommt fertig aus einer Textur, das spart den größten Teil der Rechenzeit je Bildpunkt.
+  // Drei Felder auf Ganzzahlgitter, −1 bis 1
+  vec3 Rausch(highp vec2 p) {
+    highp vec2 i = floor(p), f = p - i;
+    return textureLod(rauschen, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 512.0, 0.0).rgb * 2.0 - 1.0;
+  }
+  // Drei Oktaven übereinander, gültig von −10 bis 10
+  float Wolken(highp vec2 p) { return textureLod(rauschen, p / 20.0 + 0.5, 0.0).a * 2.0 - 1.0; }
 
   void Surface(inout MaterialInputs material) {
     highp vec3 p = GetWorldPosition();
-    float kueste = GetUV0().x, wald = smoothstep(0.42, 0.58, GetUV0().y + 0.10 * NoiseValue2(p.xz * 1.7, 5)), rand = GetUV1().x;
-    float gross = NoiseFbm2(p.xz * 0.35, 11, 3, 2.0, 0.5), fein = NoiseValue2(p.xz * 9.0, 7), korn = NoiseValue2(p.xz * 34.0, 3);
+    float kueste = GetUV0().x, wald = smoothstep(0.42, 0.58, GetUV0().y + 0.10 * Rausch(p.xz * 1.7).b), rand = GetUV1().x;
+    float gross = Wolken(p.zx * 0.35), fein = Rausch(p.xz * 9.0).r, korn = Rausch(p.xz * 34.0).g;
 
     vec3 sand = mix(vec3(0.80, 0.50, 0.17), vec3(0.90, 0.63, 0.27), smoothstep(-0.35, 0.35, gross));
     float duene = sin(dot(p.xz, vec2(5.2, 8.6)) + 5.0 * gross + 2.0 * fein * 0.4);

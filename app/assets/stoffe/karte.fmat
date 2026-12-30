@@ -4,6 +4,7 @@ material {
   shading_model: lit,
   parameters: [
     { name: "tinte", type: sampler2D, hint: default_transparent },
+    { name: "rauschen", type: sampler2D, hint: default_black },
     { name: "feld", type: sampler2D, hint: default_black },
     { name: "halb", type: vec2, default: [25.0, 17.5] },
     { name: "blatt", type: vec2, default: [28.0, 20.5] },
@@ -14,13 +15,20 @@ material {
 }
 
 fragment {
-  #include <noise.glsl>
+  // Rauschen kommt fertig aus einer Textur, das spart den größten Teil der Rechenzeit je Bildpunkt.
+  // Drei Felder auf Ganzzahlgitter, −1 bis 1
+  vec3 Rausch(highp vec2 p) {
+    highp vec2 i = floor(p), f = p - i;
+    return textureLod(rauschen, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 512.0, 0.0).rgb * 2.0 - 1.0;
+  }
+  // Drei Oktaven übereinander, gültig von −10 bis 10
+  float Wolken(highp vec2 p) { return textureLod(rauschen, p / 20.0 + 0.5, 0.0).a * 2.0 - 1.0; }
 
   void Surface(inout MaterialInputs material) {
     highp vec2 p = GetWorldPosition().xz;
     float t = GetTime();
     highp vec2 uv = (p + material_params.blatt) / (2.0 * material_params.blatt);
-    float gross = NoiseFbm2(p * 0.22, 21, 3, 2.0, 0.5), mittel = NoiseValue2(p * 1.3, 8), korn = NoiseValue2(p * 26.0, 4);
+    float gross = Wolken(p * 0.22), mittel = Rausch(p * 1.3).r, korn = Rausch(p * 26.0).g;
 
     // Pergament
     vec3 papier = mix(vec3(0.70, 0.50, 0.25), vec3(0.84, 0.67, 0.40), smoothstep(-0.45, 0.35, gross)) * (1.0 + 0.045 * korn);
@@ -34,8 +42,8 @@ fragment {
     float meer = smoothstep(0.10, 1.5, innen + 0.55 * gross + 0.22 * mittel) * da;
     float s = texture(feld, uv).r * 2.0 - 1.0;
     float kueste = 8.0 * s * abs(s);
-    vec2 welle = vec2(NoiseValue2(p * 1.9 + vec2(t * 0.30, t * 0.21), 31), NoiseValue2(p * 1.9 + vec2(-t * 0.24, t * 0.33), 32));
-    vec2 kraus = vec2(NoiseValue2(p * 6.5 + vec2(t * 0.7, -t * 0.5), 33), NoiseValue2(p * 6.5 + vec2(-t * 0.6, -t * 0.65), 34));
+    vec2 welle = vec2(Rausch(p * 1.9 + vec2(t * 0.30, t * 0.21)).g, Rausch(p * 1.9 + vec2(-t * 0.24, t * 0.33)).b);
+    vec2 kraus = vec2(Rausch(p * 6.5 + vec2(t * 0.7, -t * 0.5)).r, Rausch(p * 6.5 + vec2(-t * 0.6, -t * 0.65)).b);
     float tief = smoothstep(0.0, 3.6, kueste + 0.6 * gross + 0.18 * welle.x);
     vec3 wasser = mix(vec3(0.20, 0.56, 0.50), vec3(0.055, 0.27, 0.36), smoothstep(0.0, 0.45, tief));
     wasser = mix(wasser, vec3(0.018, 0.115, 0.215), smoothstep(0.35, 1.0, tief));
@@ -57,7 +65,7 @@ fragment {
     vec2 q = (fract(raster) - 0.5) * 1.55 - (los.xy - 0.5) * vec2(0.62, 0.90) - vec2(0.24 * (leben - 0.5), 0.0);
     float weg = clamp(1.0 - pow(q.x / 0.42, 2.0), 0.0, 1.0), dq = max(fwidth(p.x) + fwidth(p.y), 0.0001) * 0.7;
     float strich = abs(q.y + 0.085 * abs(sin(q.x * 7.48)) - 0.04);
-    float kamm = (1.0 - smoothstep(0.022 * weg, 0.022 * weg + dq, strich)) * step(0.01, weg) * smoothstep(0.42, 0.44, los.z) * smoothstep(0.0, 0.25, leben) * (1.0 - smoothstep(0.55, 1.0, leben)) * smoothstep(1.5, 2.6, kueste) * (1.0 - smoothstep(0.03, 0.09, dq));
+    float kamm = (1.0 - smoothstep(0.022 * weg, 0.022 * weg + dq, strich)) * step(0.01, weg) * smoothstep(0.42, 0.44, los.z) * smoothstep(0.0, 0.25, leben) * (1.0 - smoothstep(0.55, 1.0, leben)) * smoothstep(1.5, 2.6, kueste) * (1.0 - smoothstep(0.045, 0.13, dq));
     float saum = 0.13 + 0.07 * sin(t * 0.9 + mittel * 5.0) + 0.07 * kraus.y;
     float brandung = (1.0 - smoothstep(saum - 0.05, saum + 0.04, kueste)) * step(-0.6, kueste);
     wasser = mix(wasser, vec3(0.86, 0.93, 0.86), max(0.62 * kamm, 0.88 * brandung));

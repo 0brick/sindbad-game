@@ -25,6 +25,26 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
+# Beleuchtung, die im Spiel nirgends vorkommt, fehlt in den Shadern. Das spart Rechenzeit je Bildpunkt und Ladezeit.
+# Zweimal, weil die Bibliothek und das Spiel ihre Shader getrennt übersetzen.
+hooks:
+  user_defines:
+    flutter_scene:
+      lighting_features: &licht
+        irradiance_field: false
+        rect_area_lights: false
+        environment_blending: false
+        parallax_reflection: false
+        advanced_ambient_occlusion: false
+        point_shadows: false
+        spot_shadows: false
+        pcss_shadows: false
+        bilinear_shadows: false
+        variance_shadows: false
+        shadow_transmission: false
+    sindbad:
+      flutter_scene_lighting_features: *licht
+
 flutter:
   fonts:
     - family: Aref Ruqaa
@@ -44,6 +64,7 @@ flutter:
   assets:
     - assets/titelkarte.json
     - assets/modelle/umrisse.json
+    - assets/modelle/stufen.json
     - assets/klaenge/
     - assets/erzaehler/
     - assets/bilder/

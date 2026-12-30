@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
-import 'package:flutter_scene/scene.dart' show SceneView;
+import 'package:flutter_scene/scene.dart' show RenderView, SceneView;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -81,6 +81,11 @@ class AppState extends ChangeNotifier {
       effects = Effects(next);
       final json = jsonDecode(await rootBundle.loadString('assets/titelkarte.json')) as Map<String, dynamic>;
       await next.setPlan(Plan(json), onProgress: _report(.6, .4));
+      // Shader hinter dem Ladebild übersetzen, sonst stockt das Spiel, wenn etwas zum ersten Mal ins Bild kommt
+      const slice = Duration(milliseconds: 50);
+      next.rig.update(0);
+      await next.scene.warmUp([RenderView(camera: next.rig.camera)], includeOffscreen: true, sliceBudget: slice);
+      await dice.scene.warmUp([RenderView(camera: dice.camera(1))], sliceBudget: slice);
       await pictures;
       stage = next;
       _titleShown = true;
@@ -230,47 +235,55 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           listenable: app,
           builder: (context, _) {
             final stage = app.stage, c = app.connection, director = app.director;
+            final size = MediaQuery.sizeOf(context), density = stage == null ? null : Stage.density(stage.quality, size, MediaQuery.devicePixelRatioOf(context));
+            if (density != null) stage!.view = size * density;
             return Stack(
               fit: StackFit.expand,
               children: [
                 if (stage != null)
-                  ExcludeSemantics(
-                    child: SceneView(
-                      stage.scene,
-                      cameraBuilder: (_) => stage.rig.camera,
-                      onTick: (_, dt) {
-                        stage.tick(dt);
-                        app.effects.tick(dt);
-                        app.sound.seaNear = ((40 - stage.rig.distance) / 32).clamp(0, 1);
-                        app.frame.value++;
-                      },
+                  // Die Welt ändert sich in jedem Bild. Eigene Ebenen ersparen es, dabei alle Tafeln neu aufzuzeichnen
+                  RepaintBoundary(
+                    child: ExcludeSemantics(
+                      child: SceneView(
+                        stage.scene,
+                        pixelRatio: density,
+                        cameraBuilder: (_) => stage.rig.camera,
+                        onTick: (_, dt) {
+                          stage.tick(dt);
+                          app.effects.tick(dt);
+                          app.sound.seaNear = ((40 - stage.rig.distance) / 32).clamp(0, 1);
+                          app.frame.value++;
+                        },
+                      ),
                     ),
                   ),
                 // Blendet über der fertigen Karte aus
                 Morph(ms: 700, child: stage == null ? LoadingScreen(app, key: const ValueKey('laden')) : null),
-                Morph(
-                  ms: 420,
-                  child: c == null
-                      ? (stage != null || app.stageFailed ? const HomeScreen(key: ValueKey('start')) : null)
-                      : PopScope(
-                          key: ObjectKey(c),
-                          canPop: false,
-                          onPopInvokedWithResult: (done, _) {
-                            if (!done) app.leave();
-                          },
-                          child: ListenableBuilder(
-                            listenable: Listenable.merge([c, director]),
-                            builder: (context, _) => Morph(
-                              ms: 420,
-                              child: switch (c.snapshot?.status) {
-                                _ when c.link == Link.ended || c.neverOpened => Farewell(c, app.leave, key: const ValueKey('ende')),
-                                null => Waiting('Verbinde mit ${c.seat.title} …', key: const ValueKey('warten'), onCancel: app.leave),
-                                'lobby' => LobbyScreen(c, app, key: const ValueKey('hafen')),
-                                _ => GameScreen(c, director!, app, key: const ValueKey('partie')),
-                              },
+                RepaintBoundary(
+                  child: Morph(
+                    ms: 420,
+                    child: c == null
+                        ? (stage != null || app.stageFailed ? const HomeScreen(key: ValueKey('start')) : null)
+                        : PopScope(
+                            key: ObjectKey(c),
+                            canPop: false,
+                            onPopInvokedWithResult: (done, _) {
+                              if (!done) app.leave();
+                            },
+                            child: ListenableBuilder(
+                              listenable: Listenable.merge([c, director]),
+                              builder: (context, _) => Morph(
+                                ms: 420,
+                                child: switch (c.snapshot?.status) {
+                                  _ when c.link == Link.ended || c.neverOpened => Farewell(c, app.leave, key: const ValueKey('ende')),
+                                  null => Waiting('Verbinde mit ${c.seat.title} …', key: const ValueKey('warten'), onCancel: app.leave),
+                                  'lobby' => LobbyScreen(c, app, key: const ValueKey('hafen')),
+                                  _ => GameScreen(c, director!, app, key: const ValueKey('partie')),
+                                },
+                              ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
               ],
             );

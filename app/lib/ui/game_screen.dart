@@ -609,44 +609,46 @@ class _MapLabels extends StatelessWidget {
   final Snapshot s;
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: ExcludeSemantics(
-      child: LayoutBuilder(
-        builder: (context, box) => ListenableBuilder(
-          listenable: app.frame,
-          builder: (context, _) {
-            final stage = d.stage, size = box.biggest;
-            Widget? at(vm.Vector3 p, Widget child) {
-              final o = stage.project(p, size);
-              return o == null || !size.contains(o) ? null : Positioned(left: o.dx, top: o.dy, child: FractionalTranslation(translation: const Offset(-.5, -.5), child: child));
-            }
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: IgnorePointer(
+      child: ExcludeSemantics(
+        child: LayoutBuilder(
+          builder: (context, box) => ListenableBuilder(
+            listenable: app.frame,
+            builder: (context, _) {
+              final stage = d.stage, size = box.biggest;
+              Widget? at(vm.Vector3 p, Widget child) {
+                final o = stage.project(p, size);
+                return o == null || !size.contains(o) ? null : Positioned(left: o.dx, top: o.dy, child: FractionalTranslation(translation: const Offset(-.5, -.5), child: child));
+              }
 
-            return Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                if (stage.rig.distance < 34)
-                  for (final ship in stage.ships.values)
-                    if (ship.sunk < .3 && ship.shown > .6 && s.seats.any((x) => x.seat == ship.seat))
+              return Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  if (stage.rig.distance < 34)
+                    for (final ship in stage.ships.values)
+                      if (ship.sunk < .3 && ship.shown > .6 && s.seats.any((x) => x.seat == ship.seat))
+                        ?at(
+                          vm.Vector3(ship.at.dx, -.05, ship.at.dy + .75),
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(7, 0, 7, 2),
+                            decoration: BoxDecoration(color: const Color(0xcc2a1710), borderRadius: BorderRadius.circular(8), border: Border.all(color: shipColors[s.seat(ship.seat).color]!, width: 1.8)),
+                            child: Text(s.name(ship.seat), style: strong.copyWith(color: cream, fontSize: 14)),
+                          ),
+                        ),
+                  for (final f in d.floats)
+                    if (stage.time - f.born case final age when age < 2.8)
                       ?at(
-                        vm.Vector3(ship.at.dx, -.05, ship.at.dy + .75),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(7, 0, 7, 2),
-                          decoration: BoxDecoration(color: const Color(0xcc2a1710), borderRadius: BorderRadius.circular(8), border: Border.all(color: shipColors[s.seat(ship.seat).color]!, width: 1.8)),
-                          child: Text(s.name(ship.seat), style: strong.copyWith(color: cream, fontSize: 14)),
+                        f.at + vm.Vector3(0, .5 + age * .55, 0),
+                        Opacity(
+                          opacity: (age < .2 ? age / .2 : (2.8 - age) / .9).clamp(0, 1),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [if (f.art != null) Sym(f.art!, size: 42), const SizedBox(width: 5), Text(f.text, style: title.copyWith(fontSize: 31, color: f.good ? const Color(0xffffe08a) : const Color(0xffffb09c), shadows: const [Shadow(color: ink, blurRadius: 2), Shadow(color: ink, blurRadius: 5), Shadow(color: ink, blurRadius: 9)]))]),
                         ),
                       ),
-                for (final f in d.floats)
-                  if (stage.time - f.born case final age when age < 2.8)
-                    ?at(
-                      f.at + vm.Vector3(0, .5 + age * .55, 0),
-                      Opacity(
-                        opacity: (age < .2 ? age / .2 : (2.8 - age) / .9).clamp(0, 1),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [if (f.art != null) Sym(f.art!, size: 42), const SizedBox(width: 5), Text(f.text, style: title.copyWith(fontSize: 31, color: f.good ? const Color(0xffffe08a) : const Color(0xffffb09c), shadows: const [Shadow(color: ink, blurRadius: 2), Shadow(color: ink, blurRadius: 5), Shadow(color: ink, blurRadius: 9)]))]),
-                      ),
-                    ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     ),
