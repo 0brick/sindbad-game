@@ -1,8 +1,8 @@
 import type { Action } from './actions.ts'
 import {
-  basraPrices, buyPrices, fixedWorld, GOAL, START_MONEY, storyGoods, SUPPLY, TROPHY_VALUE, type Figure, type World,
+  basraPrices, buyPrices, fixedWorld, GOAL, START_GOODS, START_MONEY, storyGoods, SUPPLY, TROPHY_VALUE, type Figure, type World,
 } from './board.ts'
-import { cardById, cards, typeOf } from './cards.ts'
+import { cardById, deck, typeOf } from './cards.ts'
 import { comboChoices, comboOf, compareCombos, type Combo, type ComboChoice } from './combos.ts'
 import {
   GOODS, noGoods, type GameEvent, type Good, type Goods, type Hoard, type Offer, type Phase, type Player, type Prize,
@@ -23,7 +23,7 @@ export interface Result {
 type PhaseOf<T extends Phase['type']> = Extract<Phase, { type: T }>
 
 export function createGame(seats: number[], variants: Variants, random: Random, world: World = fixedWorld): Result {
-  const supply = Object.fromEntries(GOODS.map((g) => [g, SUPPLY])) as Goods
+  const supply = Object.fromEntries(GOODS.map((g) => [g, SUPPLY - START_GOODS[g] * seats.length])) as Goods
   supply.pearl -= 14
   supply.ivory -= 7
   const start = seats[random(seats.length)]!
@@ -31,7 +31,7 @@ export function createGame(seats: number[], variants: Variants, random: Random, 
     variants,
     world,
     players: seats.map((seat, i) => ({
-      seat, node: 'basra', money: START_MONEY, vault: 0, goods: noGoods(), trophies: [], hand: [],
+      seat, node: 'basra', money: START_MONEY, vault: 0, goods: { ...START_GOODS }, trophies: [], hand: [],
       skip: 0, dead: false, out: false, arrival: i,
     })),
     turn: start,
@@ -45,8 +45,8 @@ export function createGame(seats: number[], variants: Variants, random: Random, 
       'pirates-cave': { money: 0, goods: { ...noGoods(), ivory: 7 }, trophies: [] },
     },
     decks: {
-      green: shuffle(cards.filter((c) => c.color === 'green').map((c) => c.id), random),
-      yellow: shuffle(cards.filter((c) => c.color === 'yellow').map((c) => c.id), random),
+      green: shuffle(deck.filter((c) => c.color === 'green').map((c) => c.id), random),
+      yellow: shuffle(deck.filter((c) => c.color === 'yellow').map((c) => c.id), random),
     },
     discards: { green: [], yellow: [] },
     phase: { type: 'turn', seat: start },
@@ -85,11 +85,36 @@ export const prizesOf = (h: Hoard): Prize[] => [
   ...h.trophies,
 ]
 
+const goodsValue = (g: Goods) => GOODS.reduce((n, k) => n + g[k] * basraPrices[k], 0)
+
+/** So viel ist ein Spieler wert, stünde er mit allem in Basra */
+const worth = (p: Player) => p.money + p.vault + goodsValue(p.goods) + p.trophies.length * TROPHY_VALUE
+
+/** Die Hälfte der wertvollsten Ware, aufgerundet. `null` bei leerem Laderaum */
+export function bestHalf(h: Hoard): Goods | null {
+  const best = GOODS.filter((g) => h.goods[g] > 0).sort((a, b) => h.goods[b] * basraPrices[b] - h.goods[a] * basraPrices[a])[0]
+  return best ? { ...noGoods(), [best]: Math.ceil(h.goods[best] / 2) } : null
+}
+
+/**
+ * Was eine Verlustkarte mitnimmt: die abgebildeten Waren. Fehlen sie, die Hälfte der wertvollsten anderen Ware,
+ * bei leerem Laderaum ein Viertel des Geldes an Bord. So geht keine Verlustkarte ins Leere, solange jemand etwas besitzt.
+ */
+export function preyOf(h: Hoard, kinds: Good[], money = false): { money: number; goods: Goods } | null {
+  const goods = noGoods()
+  for (const g of kinds) goods[g] = h.goods[g]
+  if (!isNone(goods) || (money && h.money > 0)) return { money: money ? h.money : 0, goods }
+  const half = bestHalf(h)
+  if (half) return { money: 0, goods: half }
+  const coins = Math.floor(h.money / 4)
+  return coins > 0 ? { money: coins, goods } : null
+}
+
 /** Kleinste Kombination, die die Gefahr einer Karte abwendet */
 export function neededCombo(card: number): Combo {
   const { effect } = typeOf(card)
   if (effect.do === 'stolen') return { kind: 'triple', value: 1 }
-  if (effect.do === 'loseCards' || effect.do === 'robbed' || effect.do === 'peril') return { kind: 'pair', value: effect.pair }
+  if ('roll' in effect) return { kind: 'pair', value: effect.pair }
   throw new RangeError(`card ${card} has no risk`)
 }
 
@@ -173,6 +198,8 @@ class Table {
         return this.#sail(p, phase.steps, action.node)
       case 'offer': return this.#answerCard(p, phase.card, action)
       case 'risk': return this.#risk(p, phase.card, action)
+      case 'wish': return this.#wish(p, phase.card, action)
+      case 'dive': return this.#dive(p, phase, action)
       case 'stake': return this.#gamble(p, phase.card, action)
       case 'merchant': return this.#merchant(p, phase.card, action)
       case 'target':
@@ -290,18 +317,23 @@ class Table {
 
   // Abenteuerkarten
 
-  #draw(p: Player) {
+  /** Nimmt die oberste Karte und mischt dafür notfalls die Ablage. Gibt es keine mehr, entfällt sie (R8). */
+  #top(color: 'green' | 'yellow'): number | undefined {
     const { s } = this
-    const { kind } = this.#node(p.node)
-    if (kind === 'cave') return this.#endTurn()
-    const color = kind === 'yellow' ? 'yellow' : 'green'
-    if (s.decks[color].length === 0) {
-      if (s.discards[color].length === 0) return this.#endTurn()
+    if (s.decks[color].length === 0 && s.discards[color].length > 0) {
       s.decks[color] = shuffle(s.discards[color], this.#random)
       s.discards[color] = []
       this.events.push({ type: 'reshuffled', color })
     }
-    const card = s.decks[color].pop()!
+    return s.decks[color].pop()
+  }
+
+  #draw(p: Player) {
+    const { s } = this
+    const { kind } = this.#node(p.node)
+    if (kind === 'cave') return this.#endTurn()
+    const card = this.#top(kind === 'yellow' ? 'yellow' : 'green')
+    if (card === undefined) return this.#endTurn()
     this.events.push({ type: 'drew', seat: p.seat, card })
     if (!typeOf(card).optional) return this.#resolve(p, card)
     if (canAccept(p, card)) s.phase = { type: 'offer', seat: p.seat, card }
@@ -346,11 +378,7 @@ class Table {
         this.events.push({ type: 'mustSkip', seat })
         return this.#finishCard(p, card)
       case 'again':
-        this.#keep(p, card)
-        s.turnNo++
-        this.events.push({ type: 'again', seat })
-        s.phase = { type: 'turn', seat }
-        return
+        return this.#again(p, card)
       case 'convert': {
         const amount = Math.min(p.goods[effect.from], s.supply[effect.to])
         if (amount === 0) return this.#noEffect(p, card)
@@ -382,15 +410,17 @@ class Table {
         if (effect.money) this.#gain(p, effect.money, {})
         return this.#jump(p, effect.to)
       case 'robbed':
-        if (!effect.goods.some((g) => p.goods[g] > 0)) return this.#noEffect(p, card)
+        if (!preyOf(p, effect.goods)) return this.#noEffect(p, card)
         s.phase = { type: 'risk', seat, card }
         return
-      case 'drop':
-        if (!effect.goods.some((g) => p.goods[g] > 0)) return this.#noEffect(p, card)
-        this.#lose(p, p.node, { goods: this.#only(p, effect.goods) })
+      case 'drop': {
+        const prey = preyOf(p, effect.goods)
+        if (!prey) return this.#noEffect(p, card)
+        this.#lose(p, p.node, prey)
         return this.#finishCard(p, card)
+      }
       case 'stolen':
-        if (!effect.goods.some((g) => p.goods[g] > 0) && !(effect.money && p.money > 0)) return this.#noEffect(p, card)
+        if (!preyOf(p, effect.goods, effect.money)) return this.#noEffect(p, card)
         s.phase = { type: 'risk', seat, card }
         if (riskChoices(p.hand, card).length === 0) this.#suffer(p, card)
         return
@@ -401,8 +431,107 @@ class Table {
         s.phase = { type: 'merchant', seat, card }
         return
       case 'peril':
+      case 'sesame':
         s.phase = { type: 'risk', seat, card }
+        return
+      case 'monkeys':
+        if (!preyOf(p, [])) return this.#noEffect(p, card)
+        s.phase = { type: 'risk', seat, card }
+        return
+      case 'wish':
+        s.phase = { type: 'wish', seat, card }
+        return
+      case 'dive':
+        s.phase = { type: 'dive', seat, card, found: 0 }
+        return
+      case 'carpet':
+        this.#keep(p, card)
+        s.phase = { type: 'target', seat, options: Object.keys(buyPrices).filter((city) => city !== p.node) }
+        return
+      case 'magnet': {
+        const pulled = this.#atSea().filter((q) => q.node !== p.node)
+        if (pulled.length === 0) return this.#noEffect(p, card)
+        this.#keep(p, card)
+        this.events.push({ type: 'pulled', seat, seats: pulled.map((q) => q.seat) })
+        for (const q of pulled) {
+          q.node = p.node
+          q.arrival = s.arrivals++
+          this.events.push({ type: 'moved', seat: q.seat, path: [p.node], jump: true })
+        }
+        // Wer nun nebeneinander liegt, darf kämpfen. Eine zweite Karte gibt es nicht.
+        const targets = p.hand.length > 0 ? this.#others(p).filter(ownsSomething).map((q) => q.seat) : []
+        if (targets.length > 0) s.phase = { type: 'challenge', seat, targets, looted: true }
+        else this.#afterChallenge(p, true)
+        return
+      }
+      case 'caliph': {
+        const all = s.players.filter((q) => !q.out && !q.dead).sort((a, b) => worth(b) - worth(a))
+        const rich = all[0]!, poor = all.at(-1)!, goods = bestHalf(rich) ?? noGoods()
+        const money = isNone(goods) ? Math.floor(rich.money / 2) : 0
+        if (worth(rich) === worth(poor) || (isNone(goods) && money === 0)) return this.#noEffect(p, card)
+        rich.money -= money
+        poor.money += money
+        for (const g of GOODS) {
+          rich.goods[g] -= goods[g]
+          poor.goods[g] += goods[g]
+        }
+        this.events.push({ type: 'tribute', seat: rich.seat, to: poor.seat, money, goods })
+        return this.#finishCard(p, card)
+      }
+      case 'feast':
+        for (const q of [p, ...s.players.filter((x) => x !== p && !x.out && !x.dead)]) {
+          this.#gain(q, 0, q === p ? Object.fromEntries(GOODS.map((g) => [g, (effect.goods[g] ?? 0) * 2])) : effect.goods)
+        }
+        return this.#finishCard(p, card)
+      case 'raid': {
+        const victims = this.#atSea().filter((q) => bestHalf(q))
+        if (victims.length === 0) return this.#noEffect(p, card)
+        for (const q of victims) this.#lose(q, 'thieves-cave', { goods: bestHalf(q)! })
+        return this.#finishCard(p, card)
+      }
     }
+  }
+
+  /** Alle, die weder in einem großen Hafen noch in einer Höhle liegen */
+  #atSea(): Player[] {
+    return this.s.players.filter((q) => !q.out && !q.dead && !['city', 'cave'].includes(this.#node(q.node).kind))
+  }
+
+  #again(p: Player, card: number) {
+    this.#keep(p, card)
+    this.s.turnNo++
+    this.events.push({ type: 'again', seat: p.seat })
+    this.s.phase = { type: 'turn', seat: p.seat }
+  }
+
+  #wish(p: Player, card: number, action: Action) {
+    const { effect } = typeOf(card)
+    check(action.type === 'chooseWish' && effect.do === 'wish')
+    if (action.wish === 'wind') return this.#again(p, card)
+    if (action.wish === 'goods') this.#gain(p, 0, effect.goods)
+    else {
+      const drawn = Array.from({ length: effect.cards }, () => this.#top('green')).filter((id) => id !== undefined)
+      p.hand.push(...drawn)
+      this.events.push({ type: 'cardsGained', seat: p.seat, count: drawn.length })
+    }
+    this.#finishCard(p, card)
+  }
+
+  /** Jeder Wurf bringt so viele Perlen wie Augen. Eine 1 lockt die Haie an, dann ist der Fang verloren. */
+  #dive(p: Player, phase: PhaseOf<'dive'>, action: Action) {
+    const { effect } = typeOf(phase.card)
+    check(effect.do === 'dive')
+    if (action.type === 'endTurn') {
+      check(phase.found > 0)
+      this.#gain(p, 0, { [effect.good]: phase.found })
+      return this.#finishCard(p, phase.card)
+    }
+    check(action.type === 'rollRisk')
+    const value = this.#roll(), lost = value === 1
+    phase.found = lost ? 0 : Math.min(phase.found + value, this.s.supply[effect.good])
+    this.events.push({ type: 'riskRolled', seat: p.seat, value }, { type: 'dived', seat: p.seat, found: phase.found, lost })
+    // Auch bei leerem Vorrat ist Schluss, sonst ließe sich ewig weitertauchen
+    if (lost || phase.found === 0) this.#finishCard(p, phase.card)
   }
 
   #risk(p: Player, card: number, action: Action) {
@@ -410,16 +539,18 @@ class Table {
     if (action.type === 'playCombination') {
       this.#play(p, action.cards, (combo) => compareCombos(combo, neededCombo(card)) >= 0)
       if (effect.do === 'peril') this.#gain(p, 0, effect.goods)
+      if (effect.do === 'sesame') return this.#openSesame(p, card)
       return this.#finishCard(p, card)
     }
     if (action.type === 'takeLoss') {
       check(effect.do === 'stolen')
       return this.#suffer(p, card)
     }
-    check(action.type === 'rollRisk' && (effect.do === 'loseCards' || effect.do === 'robbed' || effect.do === 'peril'))
+    check(action.type === 'rollRisk' && 'roll' in effect)
     const value = this.#roll()
     this.events.push({ type: 'riskRolled', seat: p.seat, value })
     const success = value >= effect.roll
+    if (effect.do === 'sesame') return success ? this.#openSesame(p, card) : value === 1 ? this.#suffer(p, card) : this.#finishCard(p, card)
     if (effect.do !== 'peril') return success ? this.#finishCard(p, card) : this.#suffer(p, card)
     if (value === 1) {
       this.#discard([card])
@@ -431,16 +562,25 @@ class Table {
     this.#endTurn()
   }
 
-  /** Der Verlust der Karten 2, 14 und 16 tritt ein. */
+  #openSesame(p: Player, card: number) {
+    this.#keep(p, card)
+    this.#jump(p, 'thieves-cave')
+  }
+
+  /** Der Verlust der Karten 2, 14, 16, 27 und 30 tritt ein. */
   #suffer(p: Player, card: number) {
     const { effect } = typeOf(card)
     if (effect.do === 'loseCards') {
       this.events.push({ type: 'cardsLost', seat: p.seat, count: p.hand.length })
       this.#discard(p.hand.splice(0))
     } else if (effect.do === 'robbed') {
-      this.#lose(p, 'pirates-cave', { goods: this.#only(p, effect.goods) })
+      this.#lose(p, 'pirates-cave', preyOf(p, effect.goods) ?? {})
     } else if (effect.do === 'stolen') {
-      this.#lose(p, 'thieves-cave', { money: effect.money ? p.money : 0, goods: this.#only(p, effect.goods) })
+      this.#lose(p, 'thieves-cave', preyOf(p, effect.goods, effect.money) ?? {})
+    } else if (effect.do === 'monkeys') {
+      this.#lose(p, p.node, preyOf(p, []) ?? {})
+    } else if (effect.do === 'sesame') {
+      this.#lose(p, 'thieves-cave', { goods: p.goods })
     }
     this.#finishCard(p, card)
   }
@@ -867,7 +1007,8 @@ class Table {
 }
 
 const isGood = (x: Prize): x is Good => (GOODS as readonly string[]).includes(x)
-const isEmpty = (o: Offer) => o.money === 0 && GOODS.every((g) => o.goods[g] === 0)
+const isNone = (goods: Goods) => GOODS.every((g) => goods[g] === 0)
+const isEmpty = (o: Offer) => o.money === 0 && isNone(o.goods)
 const canPay = (p: Player, o: Offer) => o.money <= p.money && GOODS.every((g) => o.goods[g] <= p.goods[g])
 
 function addHoard(to: Hoard, from: Hoard) {

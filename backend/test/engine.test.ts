@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createGame, legalActions, removePlayer } from '../src/rules/index.ts'
+import { createGame, GOODS, legalActions, removePlayer, START_GOODS, SUPPLY } from '../src/rules/index.ts'
 import { assertConserved, dice, goods, hand, Match } from './helpers.ts'
 
-test('Aufbau: 10.000 Miskhals, gefüllte Höhlen, Startspieler gelost, R12', () => {
+test('Aufbau: 10.000 Miskhals, Startladung, gefüllte Höhlen, Startspieler gelost, R12', () => {
   const { state } = createGame([0, 2, 4], { mutualChallenge: false, strictAdventures: false }, (n) => n - 1)
   assert.equal(state.phase.seat, 4)
-  assert.ok(state.players.every((p) => p.money === 10_000 && p.node === 'basra'))
+  assert.ok(state.players.every((p) => p.money === 10_000 && p.node === 'basra' && p.hand.length === 0))
+  assert.ok(state.players.every((p) => GOODS.every((g) => p.goods[g] === START_GOODS[g])))
   assert.equal(state.treasures['thieves-cave']!.goods.pearl, 14)
   assert.equal(state.treasures['pirates-cave']!.goods.ivory, 7)
   assertConserved(state)
@@ -118,7 +119,7 @@ test('nach dem Sieg über die Figur gibt es auf der Insel eine grüne Karte', ()
   delete m.state.figures['pirates-1']
   m.top('1a')
   m.do(0, { type: 'rollMove' }, dice(1))
-  assert.equal(m.p(0).goods.diamond, 1)
+  assert.equal(m.p(0).goods.diamond, 2)
 })
 
 /** Platz 0 kommt auf souan-2 an, wo Platz 1 steht. */
@@ -206,7 +207,7 @@ test('Variante beidseitige Herausforderung: der Anwesende darf nach dem Verzicht
 })
 
 test('Kaufen: nur Waren der Stadt, begrenzt durch Geld und Vorrat', () => {
-  const m = new Match().set(0, { node: 'nhill-5', money: 200_000 }).set(1, { goods: { ivory: 43 } }).do(0, { type: 'rollMove' }, dice(1))
+  const m = new Match().set(0, { node: 'nhill-5', money: 200_000 }).set(1, { goods: { ivory: SUPPLY - 7 - 30 } }).do(0, { type: 'rollMove' }, dice(1))
   assert.deepEqual(legalActions(m.state, 0)[0], { type: 'buy', good: 'ivory', price: 2_000, max: 30 })
   m.illegal(0, { type: 'buy', good: 'ivory', amount: 31 })
   m.illegal(0, { type: 'buy', good: 'diamond', amount: 1 })

@@ -87,7 +87,7 @@ test('Spielerwege sind von jeder Herkunft erreichbar, das Dashboard nicht', asyn
   const { code } = await lobby(server, 0)
   const origin = 'https://anderer-server.example'
   const info = await server.call('GET', '/api/server', undefined, { origin })
-  assert.deepEqual(info.body, { game: 'sindbad', protocol: 1 })
+  assert.deepEqual(info.body, { game: 'sindbad', protocol: 2 })
   assert.equal(info.headers['access-control-allow-origin'], '*')
   assert.equal(info.headers['access-control-allow-credentials'], undefined, 'Cookies bleiben außen vor')
   const preflight = await server.call('OPTIONS', '/api/join', undefined, { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' })

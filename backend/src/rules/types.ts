@@ -38,6 +38,10 @@ export interface Variants {
   strictAdventures: boolean
 }
 
+/** Was der Geist aus der Truhe erfüllt: Waren, Handkarten oder noch ein Zug */
+export const WISHES = ['goods', 'cards', 'wind'] as const
+export type Wish = (typeof WISHES)[number]
+
 export type Prize = 'money' | Good | Figure
 
 /** Handelsangebot: nur Waren und Geld, Karten und Trophäen sind nicht handelbar */
@@ -63,6 +67,9 @@ export type Phase =
   | { type: 'stake'; seat: number; card: number }
   | { type: 'merchant'; seat: number; card: number }
   | { type: 'target'; seat: number; options: string[] }
+  | { type: 'wish'; seat: number; card: number }
+  /** Perlentaucher: `found` geht verloren, sobald eine 1 fällt */
+  | { type: 'dive'; seat: number; card: number; found: number }
   | { type: 'fight'; seat: number; figure: Figure }
   | { type: 'challenge'; seat: number; targets: number[]; looted: boolean }
   | { type: 'counter'; seat: number; queue: number[]; looted: boolean }
@@ -120,6 +127,10 @@ export type GameEvent =
   | { type: 'combination'; seat: number; cards: number[]; kind: ComboKind; value: number }
   | { type: 'gained'; seat: number; money: number; goods: Goods }
   | { type: 'paid'; seat: number; money: number }
+  | { type: 'cardsGained'; seat: number; count: number }
+  | { type: 'dived'; seat: number; found: number; lost: boolean }
+  | { type: 'pulled'; seat: number; seats: number[] }
+  | { type: 'tribute'; seat: number; to: number; money: number; goods: Goods }
   | { type: 'lost'; seat: number; to: string; money: number; goods: Goods; trophies: Figure[] }
   | { type: 'looted'; seat: number; at: string; money: number; goods: Goods; trophies: Figure[] }
   | { type: 'cardsLost'; seat: number; count: number }

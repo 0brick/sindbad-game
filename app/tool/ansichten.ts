@@ -40,7 +40,7 @@ for (let game = 0; game < 40; game++) {
       if (!events.has(key)) events.set(key, e)
     }
     // Je Phase die Lage mit den meisten Möglichkeiten behalten, bei Karten je Kartenart
-    const key = [phase.type, 'card' in phase ? typeOf(phase.card).type : '', 'figure' in phase ? phase.figure : '', 'city' in phase ? phase.city : ''].filter(Boolean).join(':')
+    const key = [phase.type, 'card' in phase ? typeOf(phase.card).type : '', 'figure' in phase ? phase.figure : '', 'city' in phase ? phase.city : '', phase.type === 'target' && !state.players.some((p) => phase.options.includes(p.node)) ? 'teppich' : ''].filter(Boolean).join(':')
     const old = views.get(key) as { options: Option[] } | undefined
     if (!old || old.options.length < options.length) {
       views.set(key, { type: 'view', version: step + 1, status: phase.type === 'over' ? 'finished' : 'running', title: 'Probe', you: seat, seats: seats.map((s) => ({ seat: s, name: names[s], color: colors[s], ready: true, connected: s !== 1, removed: false })), game: viewFor(state, seat), options, deadline: null, events: happened })

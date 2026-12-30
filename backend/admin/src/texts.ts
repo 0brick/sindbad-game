@@ -31,6 +31,8 @@ const kindText: Record<NodeKind, string> = {
 const effectText: Record<Effect['do'], string> = {
   gain: 'Fund', loseCards: 'Sturm', loseDoves: 'Falke', skip: 'Rast', again: 'Rückenwind', convert: 'Tauschhandel', follow: 'Kurs auf eine Feluke',
   travel: 'Reise', robbed: 'Piratenüberfall', drop: 'Missgeschick', stolen: 'Diebstahl', gamble: 'Glücksspiel', merchant: 'Händler', peril: 'Lebensgefahr',
+  wish: 'Drei Wünsche', dive: 'Perlentaucher', carpet: 'Fliegender Teppich', magnet: 'Magnetberg', caliph: 'Urteil des Kalifen', monkeys: 'Affenbande',
+  feast: 'Hochzeit des Sultans', sesame: 'Sesam, öffne dich', raid: 'Vierzig Räuber',
 }
 const comboText: Record<ComboKind, string> = {
   single: 'einzelne Karte', pair: 'Pärchen', twoPairs: 'zwei Pärchen', triple: 'Drilling', straight: 'Straße', four: 'Vierling',
@@ -82,6 +84,10 @@ export function eventText(e: LogEvent, name: (seat: number) => string, kinds: Ki
     case 'lost': return `${who} verliert ${hoardText(e)} (${placeText(e.to, kinds)})`
     case 'looted': return `${who} findet ${hoardText(e)}`
     case 'cardsLost': return `${who} verliert ${e.count} ${e.count === 1 ? 'Karte' : 'Karten'}`
+    case 'cardsGained': return `${who} zieht ${e.count} ${e.count === 1 ? 'Handkarte' : 'Handkarten'}`
+    case 'dived': return e.lost ? `Haie! ${who} verliert den Fang` : `${who} hat ${hoardText({ goods: { pearl: e.found, diamond: 0, ivory: 0, ambergris: 0 } })} im Netz`
+    case 'pulled': return `Der Magnetberg zieht ${new Intl.ListFormat('de-DE').format(e.seats.map(name))} zu ${who}`
+    case 'tribute': return `Der Kalif urteilt: ${who} gibt ${name(e.to)} ${hoardText(e)}`
     case 'converted': return `${who} tauscht ${e.amount} ${goodText[e.from][1]} gegen ${goodText[e.to][1]}`
     case 'mustSkip': return `${who} muss eine Runde aussetzen`
     case 'again': return `${who} ist noch einmal am Zug`

@@ -220,9 +220,9 @@
    18,
    18
   ],
-  "typ": "7",
+  "typ": "22",
   "stapel": "gruen",
-  "feld": "karten/felder/7",
+  "feld": "karten/felder/22",
   "beleg": "foto",
   "foto": {
    "wert": 5,
@@ -352,9 +352,9 @@
    18,
    18
   ],
-  "typ": "15f",
+  "typ": "27",
   "stapel": "gruen",
-  "feld": "karten/felder/15f",
+  "feld": "karten/felder/27",
   "beleg": "foto",
   "foto": {
    "wert": 5,
@@ -370,9 +370,9 @@
    18,
    18
   ],
-  "typ": "15e",
+  "typ": "27",
   "stapel": "gruen",
-  "feld": "karten/felder/15e",
+  "feld": "karten/felder/27",
   "beleg": "foto",
   "foto": {
    "wert": 5,
@@ -388,9 +388,9 @@
    18,
    18
   ],
-  "typ": "21f",
+  "typ": "23",
   "stapel": "gruen",
-  "feld": "karten/felder/21f",
+  "feld": "karten/felder/23",
   "beleg": "foto",
   "foto": {
    "wert": 2,
@@ -798,9 +798,9 @@
    18,
    18
   ],
-  "typ": "16f",
+  "typ": "31",
   "stapel": "gelb",
-  "feld": "karten/felder/16f",
+  "feld": "karten/felder/31",
   "beleg": "entwurf"
  },
  "karten/motive/faehrmann": {
@@ -928,6 +928,90 @@
   "stapel": "gelb",
   "feld": "karten/felder/20e",
   "beleg": "foto"
+ },
+ "karten/motive/teppich": {
+  "text": "Der fliegende Teppich",
+  "breite": 204,
+  "hoehe": 270,
+  "datei": "karten/motive/teppich.svg",
+  "lage": [
+   18,
+   18
+  ],
+  "typ": "24",
+  "stapel": "gruen",
+  "feld": "karten/felder/24",
+  "beleg": "entwurf"
+ },
+ "karten/motive/magnetberg": {
+  "text": "Der Magnetberg",
+  "breite": 204,
+  "hoehe": 270,
+  "datei": "karten/motive/magnetberg.svg",
+  "lage": [
+   18,
+   18
+  ],
+  "typ": "25",
+  "stapel": "gruen",
+  "feld": "karten/felder/25",
+  "beleg": "entwurf"
+ },
+ "karten/motive/kalif": {
+  "text": "Das Urteil des Kalifen",
+  "breite": 204,
+  "hoehe": 270,
+  "datei": "karten/motive/kalif.svg",
+  "lage": [
+   18,
+   18
+  ],
+  "typ": "26",
+  "stapel": "gruen",
+  "feld": "karten/felder/26",
+  "beleg": "entwurf"
+ },
+ "karten/motive/karawane": {
+  "text": "Die Karawane der Kaufleute",
+  "breite": 204,
+  "hoehe": 270,
+  "datei": "karten/motive/karawane.svg",
+  "lage": [
+   18,
+   18
+  ],
+  "typ": "28",
+  "stapel": "gelb",
+  "feld": "karten/felder/28",
+  "beleg": "entwurf"
+ },
+ "karten/motive/hochzeit": {
+  "text": "Die Hochzeit des Sultans",
+  "breite": 204,
+  "hoehe": 270,
+  "datei": "karten/motive/hochzeit.svg",
+  "lage": [
+   18,
+   18
+  ],
+  "typ": "29",
+  "stapel": "gelb",
+  "feld": "karten/felder/29",
+  "beleg": "entwurf"
+ },
+ "karten/motive/sesam": {
+  "text": "Sesam, öffne dich",
+  "breite": 204,
+  "hoehe": 270,
+  "datei": "karten/motive/sesam.svg",
+  "lage": [
+   18,
+   18
+  ],
+  "typ": "30",
+  "stapel": "gelb",
+  "feld": "karten/felder/30",
+  "beleg": "entwurf"
  },
  "karten/felder/2": {
   "text": "Symbolfeld Typ 2",
@@ -1402,6 +1486,116 @@
   ],
   "typ": "21h"
  },
+ "karten/felder/22": {
+  "text": "Symbolfeld Typ 22",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/22.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "22"
+ },
+ "karten/felder/23": {
+  "text": "Symbolfeld Typ 23",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/23.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "23"
+ },
+ "karten/felder/24": {
+  "text": "Symbolfeld Typ 24",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/24.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "24"
+ },
+ "karten/felder/25": {
+  "text": "Symbolfeld Typ 25",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/25.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "25"
+ },
+ "karten/felder/26": {
+  "text": "Symbolfeld Typ 26",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/26.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "26"
+ },
+ "karten/felder/27": {
+  "text": "Symbolfeld Typ 27",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/27.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "27"
+ },
+ "karten/felder/28": {
+  "text": "Symbolfeld Typ 28",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/28.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "28"
+ },
+ "karten/felder/29": {
+  "text": "Symbolfeld Typ 29",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/29.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "29"
+ },
+ "karten/felder/30": {
+  "text": "Symbolfeld Typ 30",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/30.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "30"
+ },
+ "karten/felder/31": {
+  "text": "Symbolfeld Typ 31",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/31.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "31"
+ },
  "karten/felder/1a-1": {
   "text": "Symbolfeld Typ 1a-1",
   "breite": 204,
@@ -1616,6 +1810,17 @@
   "breite": 204,
   "hoehe": 70,
   "datei": "karten/felder/1d-5.svg",
+  "lage": [
+   18,
+   288
+  ],
+  "typ": "1d"
+ },
+ "karten/felder/1d-10": {
+  "text": "Symbolfeld Typ 1d-10",
+  "breite": 204,
+  "hoehe": 70,
+  "datei": "karten/felder/1d-10.svg",
   "lage": [
    18,
    288
@@ -5145,7 +5350,7 @@
   "motive": [
    "karten/motive/nest"
   ],
-  "feld": "karten/felder/1a-1"
+  "feld": "karten/felder/1a-2"
  },
  "karten/gruen/1b": {
   "text": "Karte Typ 1b, unerforschte Welt",
@@ -5158,7 +5363,7 @@
    "karten/motive/stosszaehne-am-strand",
    "karten/motive/verbundener-fuss"
   ],
-  "feld": "karten/felder/1b-2"
+  "feld": "karten/felder/1b-5"
  },
  "karten/gruen/1c": {
   "text": "Karte Typ 1c, unerforschte Welt",
@@ -5170,7 +5375,7 @@
    "karten/motive/gerippe",
    "karten/motive/rappe"
   ],
-  "feld": "karten/felder/1c-1"
+  "feld": "karten/felder/1c-3"
  },
  "karten/gruen/1d": {
   "text": "Karte Typ 1d, unerforschte Welt",
@@ -5181,7 +5386,7 @@
   "motive": [
    "karten/motive/rochen"
   ],
-  "feld": "karten/felder/1d-5"
+  "feld": "karten/felder/1d-10"
  },
  "karten/gruen/1e": {
   "text": "Karte Typ 1e, unerforschte Welt",
@@ -5389,7 +5594,6 @@
   "typ": "21f",
   "ablehnbar": true,
   "motive": [
-   "karten/motive/schwimmer",
    "karten/motive/krake"
   ],
   "feld": "karten/felder/21f"
@@ -5415,6 +5619,73 @@
    "karten/motive/krokodile"
   ],
   "feld": "karten/felder/21h"
+ },
+ "karten/gruen/22": {
+  "text": "Karte Typ 22, unerforschte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "22",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/flaschengeist"
+  ],
+  "feld": "karten/felder/22"
+ },
+ "karten/gruen/23": {
+  "text": "Karte Typ 23, unerforschte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "23",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/schwimmer"
+  ],
+  "feld": "karten/felder/23"
+ },
+ "karten/gruen/24": {
+  "text": "Karte Typ 24, unerforschte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "24",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/teppich"
+  ],
+  "feld": "karten/felder/24"
+ },
+ "karten/gruen/25": {
+  "text": "Karte Typ 25, unerforschte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "25",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/magnetberg"
+  ],
+  "feld": "karten/felder/25"
+ },
+ "karten/gruen/26": {
+  "text": "Karte Typ 26, unerforschte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "26",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/kalif"
+  ],
+  "feld": "karten/felder/26"
+ },
+ "karten/gruen/27": {
+  "text": "Karte Typ 27, unerforschte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "27",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/wasserfall",
+   "karten/motive/affe-am-wrack"
+  ],
+  "feld": "karten/felder/27"
  },
  "karten/gelb/4": {
   "text": "Karte Typ 4, bekannte Welt",
@@ -5588,8 +5859,7 @@
   "typ": "16f",
   "ablehnbar": false,
   "motive": [
-   "karten/motive/naechtliche-diebe",
-   "karten/motive/raeuber-in-kruegen"
+   "karten/motive/naechtliche-diebe"
   ],
   "feld": "karten/felder/16f"
  },
@@ -5691,5 +5961,49 @@
    "karten/motive/alchemist"
   ],
   "feld": "karten/felder/20e"
+ },
+ "karten/gelb/28": {
+  "text": "Karte Typ 28, bekannte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "28",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/karawane"
+  ],
+  "feld": "karten/felder/28"
+ },
+ "karten/gelb/29": {
+  "text": "Karte Typ 29, bekannte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "29",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/hochzeit"
+  ],
+  "feld": "karten/felder/29"
+ },
+ "karten/gelb/30": {
+  "text": "Karte Typ 30, bekannte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "30",
+  "ablehnbar": true,
+  "motive": [
+   "karten/motive/sesam"
+  ],
+  "feld": "karten/felder/30"
+ },
+ "karten/gelb/31": {
+  "text": "Karte Typ 31, bekannte Welt",
+  "breite": 240,
+  "hoehe": 376,
+  "typ": "31",
+  "ablehnbar": false,
+  "motive": [
+   "karten/motive/raeuber-in-kruegen"
+  ],
+  "feld": "karten/felder/31"
  }
 }

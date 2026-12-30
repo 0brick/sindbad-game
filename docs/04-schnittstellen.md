@@ -59,7 +59,7 @@ Alle Antworten sind JSON. Fehler haben immer die Form `{ "error": "<kennung>" }`
 | `DELETE /api/admin/games/:id/seats/:seat` | Spielleitung | Spieler endgültig entfernen |
 | `POST /api/admin/games/:id/abort` | Spielleitung | Partie abbrechen |
 | `DELETE /api/admin/games/:id` | Spielleitung | Partie mit allen Daten löschen |
-| `GET /api/server` | offen | für die Serverliste der App: `{ "game": "sindbad", "protocol": 1 }` |
+| `GET /api/server` | offen | für die Serverliste der App: `{ "game": "sindbad", "protocol": 2 }` |
 | `POST /api/join/check` | offen, begrenzt | Code prüfen, freie Plätze und Farben liefern |
 | `POST /api/join` | offen, begrenzt | Platz belegen, liefert `{ seat, token }` |
 | `GET /api/play/ws` | Spieler | WebSocket öffnen |
@@ -114,14 +114,15 @@ Nach dem Start lässt der Code nur noch auf freigegebene Plätze. Wird ein Spiel
 | `rollMove`, `playMoveCard` | Bewegung beginnen |
 | `chooseRoute` | Weg an Gabelungen wählen |
 | `acceptCard`, `declineCard` | Karte mit Fragezeichen |
-| `rollRisk`, `playCombination`, `takeLoss` | Gefahr oder Kampf lösen; `takeLoss` nimmt den Verlust von Karte 16 hin |
+| `rollRisk`, `playCombination`, `takeLoss` | Gefahr oder Kampf lösen, bei Karte 23 noch einmal tauchen; `takeLoss` nimmt den Verlust von Karte 16 hin |
 | `stake` | Einsatz im Glücksspiel |
-| `chooseTarget` | Ziel bei Gleichstand (R7) |
+| `chooseTarget` | Ziel bei Gleichstand (R7) oder Stadt für den fliegenden Teppich |
+| `chooseWish` (`goods`, `cards`, `wind`) | Wunsch an den Flaschengeist, Karte 22 |
 | `challenge`, `skipChallenge` | Herausforderung |
 | `choosePrize`, `raise`, `giveUp` | Zweikampf |
 | `buy`, `sell`, `deposit`, `withdraw`, `tellStories`, `redeemTrophies` | Hafen |
 | `offerTrade`, `answerTrade` | Tausch im großen Hafen |
-| `endTurn` | Hafen oder Händler verlassen |
+| `endTurn` | Hafen oder Händler verlassen, bei Karte 23 auftauchen |
 
 **Vom Server zum Spiel**
 

@@ -17,7 +17,7 @@ void main() {
       return answer(r);
     }),
   );
-  http.Response server(http.Request _) => http.Response('{"game":"sindbad","protocol":1}', 200);
+  http.Response server(http.Request _) => http.Response('{"game":"sindbad","protocol":2}', 200);
 
   setUp(() {
     asked.clear();
@@ -52,7 +52,7 @@ void main() {
   });
 
   test('fremde und veraltete Server werden erkannt', () async {
-    final s = await open({'http://10.0.0.3:1': (_) => http.Response('<html>', 200), 'http://10.0.0.4:1': (_) => http.Response('{"game":"sindbad","protocol":2}', 200), 'http://10.0.0.5:1': (_) => http.Response('x' * 70000, 200)});
+    final s = await open({'http://10.0.0.3:1': (_) => http.Response('<html>', 200), 'http://10.0.0.4:1': (_) => http.Response('{"game":"sindbad","protocol":1}', 200), 'http://10.0.0.5:1': (_) => http.Response('x' * 70000, 200)});
     expect((await s.probe(Uri.parse('http://10.0.0.3:1'))).reach, Reach.foreign);
     expect((await s.probe(Uri.parse('http://10.0.0.4:1'))).reach, Reach.outdated);
     expect((await s.probe(Uri.parse('http://10.0.0.5:1'))).reach, Reach.foreign);

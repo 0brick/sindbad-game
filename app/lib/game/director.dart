@@ -281,6 +281,9 @@ class Director extends ChangeNotifier {
       'offer' when type.startsWith('21') => ('peril', Mood.normal),
       'risk' when type.startsWith('21') => ('peril', Mood.danger),
       'offer' || 'stake' || 'risk' when type.startsWith('19') => ('gamble', Mood.normal),
+      'offer' || 'risk' when type == '30' => ('thieves-cave', p.type == 'risk' ? Mood.danger : Mood.normal),
+      'wish' => ('genie', Mood.calm),
+      'dive' => ('gamble', (j['found'] as int) >= 8 ? Mood.danger : Mood.normal),
       'risk' => (_placeTheme(s), Mood.danger),
       _ => (_placeTheme(s), rest),
     };
@@ -390,13 +393,40 @@ class Director extends ChangeNotifier {
         unawaited(sound.fx('karte'));
         _rise(seat, comboLabel(e), art: 'ui/symbole/handkarten');
         await _wait(1.3);
+      case 'cardsGained':
+        unawaited(sound.fx('karte_wenden'));
+        effects.sparkle(_ship(seat));
+        _rise(seat, '+${e['count']} ${e['count'] == 1 ? 'Karte' : 'Karten'}', art: 'ui/symbole/handkarten');
+        await _wait(1.4);
+      case 'dived':
+        final lost = e['lost'] == true;
+        effects.splash(_ship(seat), power: lost ? 1.6 : 1);
+        unawaited(sound.fx('platschen'));
+        if (lost) unawaited(sound.sting('loss'));
+        lost ? _rise(seat, 'Haie!', art: 'zeichen/totenkopf', good: false) : _rise(seat, '${e['found']} im Netz', art: 'waren/perle-1');
+        await _wait(lost ? 1.8 : 1.2);
+      case 'pulled':
+        await _pull(seat, ints(e['seats']));
+      case 'tribute':
+        final to = e['to'] as int, h = Hoard(e);
+        banner = (text: 'Der Kalif hat gesprochen', seat: null);
+        notifyListeners();
+        await _attend(seat);
+        unawaited(sound.sting('loss'));
+        _lossFloats(seat, h);
+        await _wait(1.7);
+        await _attend(to);
+        await _gain(to, h, big: true);
+        banner = null;
       case 'gained':
+        await _attend(seat);
         await _gain(seat, Hoard(e), big: true);
       case 'paid' || 'deposited':
         unawaited(sound.fx('muenze_eins'));
         _rise(seat, '−${number(e['money'] as int)}', art: 'zeichen/geldbeutel', good: e['type'] == 'deposited');
         await _wait(.9);
       case 'lost':
+        await _attend(seat);
         final pirates = _figure?.startsWith('pirates') ?? false;
         if (pirates && !calm()) effects.lightning(_ship(seat));
         effects.smoke(_ship(seat));
@@ -547,6 +577,8 @@ class Director extends ChangeNotifier {
 
   Future<void> _move(int seat, List<String> path, {required bool jump}) async {
     final ship = stage.ships[seat], from = _places[seat];
+    // Der Magnetberg hat das Schiff schon hergebracht
+    if (jump && from == path.last) return;
     _places[seat] = path.last;
     if (ship == null) return;
     if (jump || from == null) {
@@ -574,6 +606,31 @@ class Director extends ChangeNotifier {
     effects.splash(_ship(seat), power: .8);
     unawaited(sound.fx('platschen'));
     await _wait(.5);
+  }
+
+  /// Der Magnetberg holt alle auf einmal, statt ein Schiff nach dem anderen zu zeigen.
+  Future<void> _pull(int seat, List<int> others) async {
+    final to = _places[seat];
+    if (to == null) return;
+    banner = (text: 'Der Magnetberg!', seat: null);
+    notifyListeners();
+    unawaited(sound.fx('donner'));
+    unawaited(sound.sting('danger'));
+    for (final o in others) {
+      effects.smoke(_ship(o), dark: false);
+      stage.ships[o]?.showTo = 0;
+    }
+    look(seat, distance: 12);
+    await _wait(1.3);
+    for (final o in others) {
+      stage.jumpTo(o, to);
+      _places[o] = to;
+      effects.splash(_ship(o), power: .8);
+      stage.ships[o]?.showTo = 1;
+    }
+    unawaited(sound.fx('platschen'));
+    await _wait(1.4);
+    banner = null;
   }
 
   Future<void> _gain(int seat, Hoard h, {required bool big}) async {

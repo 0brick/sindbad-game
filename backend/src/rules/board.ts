@@ -120,8 +120,10 @@ export const basraPrices: Record<Good, number> = { pearl: 4_000, ivory: 8_000, a
 /** Diese Ware gibt es je vorgezeigter Taubenkarte */
 export const storyGoods: Record<string, Good> = { nhill: 'ivory', ayr: 'ambergris', souan: 'diamond' }
 
-/** 40 große Kisten zu 5 und 120 kleine zu 1, gleichmäßig auf vier Sorten verteilt [ASSUMED] */
-export const SUPPLY = 80
+/** Je Sorte. Im Original vermutlich 80 (40 große Kisten zu 5, 120 kleine zu 1), damit war das Lager in jedem dritten Zug leer. */
+export const SUPPLY = 120
 export const START_MONEY = 10_000
+/** Startladung, damit von der ersten Runde an etwas auf dem Spiel steht. Wer stirbt, beginnt ohne. */
+export const START_GOODS: Record<Good, number> = { pearl: 4, ivory: 2, ambergris: 1, diamond: 1 }
 export const GOAL = 1_000_000
 export const TROPHY_VALUE = 250_000

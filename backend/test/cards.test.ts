@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cards, cardTypes } from '../src/rules/index.ts'
-import { assertConserved, dice, goods, hand, Match } from './helpers.ts'
+import { cardTypes, removePlayer, SUPPLY } from '../src/rules/index.ts'
+import { assertConserved, dice, goods, hand, Match, pileOf } from './helpers.ts'
 
 /** Platz 0 zieht auf einer grünen beziehungsweise gelben Insel die gewünschte Karte. */
 function draw(type: string, prepare: (m: Match) => void = () => {}, variants = {}) {
   const m = new Match(2, variants)
   prepare(m)
-  const yellow = /^(6|7|1[5-9]|20)/.test(type)
+  const yellow = pileOf(type) === 'yellow'
   m.set(0, { node: yellow ? 'home-1' : 'souan-1' })
   const card = m.top(type)
   m.do(0, { type: 'rollMove' }, dice(1))
@@ -23,11 +23,11 @@ const cardTest = (types: string[], name: string, run: () => void) => {
 }
 
 cardTest(['1a', '1b', '1c', '1d', '1e'], 'erhalten und auf die Hand', () => {
-  const want = { '1a': { diamond: 1 }, '1b': { ivory: 2 }, '1c': { ambergris: 1 }, '1d': { pearl: 5 }, '1e': {} }
+  const want = { '1a': { diamond: 2 }, '1b': { ivory: 5 }, '1c': { ambergris: 3 }, '1d': { pearl: 10 }, '1e': {} }
   for (const [type, gain] of Object.entries(want)) {
     const { m, card } = draw(type)
     assert.deepEqual(m.p(0).goods, goods(gain))
-    assert.equal(m.p(0).money, type === '1e' ? 40_000 : 10_000)
+    assert.equal(m.p(0).money, type === '1e' ? 60_000 : 10_000)
     assert.ok(kept(m, card))
     assert.equal(m.state.phase.seat, 1)
     assertConserved(m.state)
@@ -35,7 +35,7 @@ cardTest(['1a', '1b', '1c', '1d', '1e'], 'erhalten und auf die Hand', () => {
 })
 
 test('Vorrat leer: man bekommt nur, was noch da ist', () => {
-  const { m } = draw('1d', (x) => x.set(1, { goods: { pearl: 64 } }))
+  const { m } = draw('1d', (x) => x.set(1, { goods: { pearl: SUPPLY - 14 - 2 } }))
   assert.equal(m.p(0).goods.pearl, 2)
   assertConserved(m.state)
 })
@@ -79,7 +79,7 @@ cardTest(['5'], 'sofort noch einmal am Zug', () => {
 })
 
 cardTest(['6', '7'], 'tauschen, soweit vorrätig', () => {
-  const a = draw('6', (m) => m.set(0, { goods: { pearl: 5 } }).set(1, { goods: { diamond: 77 } })).m
+  const a = draw('6', (m) => m.set(0, { goods: { pearl: 5 } }).set(1, { goods: { diamond: SUPPLY - 3 } })).m
   assert.deepEqual(a.p(0).goods, goods({ pearl: 2, diamond: 3 }))
   assertConserved(a.state)
   const b = draw('7', (m) => m.set(0, { goods: { diamond: 4 } })).m
@@ -136,7 +136,7 @@ cardTest(['14a', '14b'], 'Waren an die Höhle der Piraten, Rettung ab 3 oder Pä
   c.illegal(0, { type: 'playCombination', cards: pairs.slice(0, 2) })
   c.do(0, { type: 'playCombination', cards: pairs.slice(2) })
   assert.deepEqual(c.p(0).goods, goods(all))
-  const none = draw('14a', (m) => m.set(0, { goods: { ivory: 3 } }))
+  const none = draw('14a', (m) => m.set(0, { money: 0 }))
   assert.ok(none.m.has('noEffect') && kept(none.m, none.card))
 })
 
@@ -295,7 +295,142 @@ test('Leerer Stapel: Ablage wird gemischt, sonst entfällt die Karte, R8', () =>
   assert.equal(empty.state.phase.seat, 1)
 })
 
+test('Verlustkarten weichen aus: halbe wertvollste Ware, sonst ein Viertel des Geldes', () => {
+  const instead = draw('15a', (m) => m.set(0, { goods: { pearl: 9, diamond: 3 } }))
+  assert.deepEqual(instead.m.p(0).goods, goods({ pearl: 9, diamond: 1 }))
+  assert.deepEqual(instead.m.state.treasures['home-2']!.goods, goods({ diamond: 2 }))
+  const stolen = draw('16b', (m) => m.set(0, { goods: { ivory: 3 } })).m
+  assert.deepEqual(stolen.p(0).goods, goods({ ivory: 1 }))
+  const poor = draw('14b').m.do(0, { type: 'rollRisk' }, dice(1))
+  assert.equal(poor.p(0).money, 7_500)
+  assert.equal(poor.state.treasures['pirates-cave']!.money, 2_500)
+  assert.ok(draw('16b', (m) => m.set(0, { money: 0 })).m.has('noEffect'))
+  for (const m of [instead.m, stolen, poor]) assertConserved(m.state)
+})
+
+cardTest(['22'], 'drei Wünsche: Waren, Karten oder noch ein Zug', () => {
+  const start = () => draw('22')
+  const riches = start()
+  riches.m.illegal(0, { type: 'rollRisk' })
+  riches.m.do(0, { type: 'chooseWish', wish: 'goods' })
+  assert.deepEqual(riches.m.p(0).goods, goods({ diamond: 3 }))
+  assert.ok(kept(riches.m, riches.card))
+  const drawn = start()
+  drawn.m.do(0, { type: 'chooseWish', wish: 'cards' })
+  assert.equal(drawn.m.p(0).hand.length, 4, 'drei neue und der Geist selbst')
+  assert.deepEqual(drawn.m.events.find((e) => e.type === 'cardsGained'), { type: 'cardsGained', seat: 0, count: 3 })
+  const wind = start()
+  wind.m.do(0, { type: 'chooseWish', wish: 'wind' })
+  assert.deepEqual(wind.m.state.phase, { type: 'turn', seat: 0 })
+  for (const { m } of [riches, drawn, wind]) assertConserved(m.state)
+})
+
+cardTest(['23'], 'tauchen, bis man aufhört oder die Haie kommen', () => {
+  const start = (prepare?: (m: Match) => void) => draw('23', prepare)
+  const calm = start()
+  calm.m.illegal(0, { type: 'endTurn' })
+  calm.m.do(0, { type: 'rollRisk' }, dice(4)).do(0, { type: 'rollRisk' }, dice(6))
+  assert.deepEqual(calm.m.p(0).goods, goods(), 'der Fang zählt erst an Bord')
+  calm.m.do(0, { type: 'endTurn' })
+  assert.deepEqual(calm.m.p(0).goods, goods({ pearl: 10 }))
+  assert.ok(kept(calm.m, calm.card))
+  const sharks = start((m) => m.set(0, { goods: { pearl: 2 } })).m.do(0, { type: 'rollRisk' }, dice(5)).do(0, { type: 'rollRisk' }, dice(1))
+  assert.deepEqual(sharks.p(0).goods, goods({ pearl: 2 }), 'nur der Fang ist weg')
+  assert.equal(sharks.state.phase.seat, 1)
+  const empty = start((m) => m.set(1, { goods: { pearl: SUPPLY - 14 } })).m.do(0, { type: 'rollRisk' }, dice(6))
+  assert.equal(empty.state.phase.seat, 1, 'ohne Vorrat endet der Tauchgang')
+  assertConserved(calm.m.state)
+})
+
+cardTest(['24'], 'in eine Stadt nach Wahl, nicht nach Basra', () => {
+  const { m, card } = draw('24')
+  assert.deepEqual(m.state.phase, { type: 'target', seat: 0, options: ['nhill', 'ayr', 'souan', 'bur'] })
+  m.illegal(0, { type: 'chooseTarget', node: 'basra' })
+  m.do(0, { type: 'chooseTarget', node: 'bur' })
+  assert.equal(m.p(0).node, 'bur')
+  assert.equal(m.state.phase.type, 'port')
+  assert.ok(kept(m, card))
+})
+
+cardTest(['25'], 'zieht alle auf See heran, danach darf man kämpfen', () => {
+  const m = new Match(4)
+  m.set(0, { node: 'souan-1' }).set(1, { node: 'ayr-4', goods: { pearl: 1 } }).set(2, { node: 'bur' }).set(3, { node: 'thieves-cave' })
+  const card = m.top('25')
+  m.do(0, { type: 'rollMove' }, dice(1))
+  assert.deepEqual(m.state.players.map((p) => p.node), ['souan-2', 'souan-2', 'bur', 'thieves-cave'], 'Häfen und Höhlen halten fest')
+  assert.deepEqual(m.state.phase, { type: 'challenge', seat: 0, targets: [1], looted: true })
+  assert.ok(kept(m, card))
+  m.do(0, { type: 'skipChallenge' })
+  assert.equal(m.state.phase.seat, 1, 'keine zweite Karte')
+  assertConserved(m.state)
+  assert.ok(draw('25').m.has('noEffect'), 'niemand auf See')
+})
+
+cardTest(['26'], 'der Reichste gibt dem Ärmsten', () => {
+  const { m } = draw('26', (x) => x.set(1, { goods: { diamond: 5, pearl: 4 } }))
+  assert.deepEqual([m.p(0).goods, m.p(1).goods], [goods({ diamond: 3 }), goods({ diamond: 2, pearl: 4 })])
+  assertConserved(m.state)
+  const self = draw('26', (x) => x.set(0, { money: 50_000 })).m
+  assert.deepEqual([self.p(0).money, self.p(1).money], [25_000, 35_000], 'es trifft auch den, der sie zieht')
+  assert.ok(draw('26').m.has('noEffect'), 'alle gleich reich')
+  assert.ok(draw('26', (x) => x.set(1, { money: 0, vault: 90_000 })).m.has('noEffect'), 'an die Schatzkammer kommt niemand')
+})
+
+cardTest(['27'], 'Affen werfen Beute über Bord, Rettung ab 4 oder Pärchen ab 3', () => {
+  const start = (values: number[] = []) => draw('27', (x) => x.set(0, { goods: { ambergris: 3, pearl: 1 }, hand: hand(values) })).m
+  const hit = start().do(0, { type: 'rollRisk' }, dice(3))
+  assert.deepEqual(hit.p(0).goods, goods({ ambergris: 1, pearl: 1 }))
+  assert.deepEqual(hit.state.treasures['souan-2']!.goods, goods({ ambergris: 2 }))
+  assert.equal(start().do(0, { type: 'rollRisk' }, dice(4)).p(0).goods.ambergris, 3)
+  const paired = start([3, 3])
+  assert.equal(paired.do(0, { type: 'playCombination', cards: paired.p(0).hand }).p(0).goods.ambergris, 3)
+  assert.ok(draw('27', (m) => m.set(0, { money: 0 })).m.has('noEffect'))
+  assertConserved(hit.state)
+})
+
+cardTest(['28', '29'], 'Karawane und Hochzeit bringen Waren', () => {
+  const caravan = draw('28')
+  assert.deepEqual(caravan.m.p(0).goods, goods({ pearl: 3, diamond: 1, ivory: 2, ambergris: 1 }))
+  assert.ok(caravan.m.state.discards.yellow.includes(caravan.card))
+  const feast = draw('29').m
+  assert.deepEqual([feast.p(0).goods, feast.p(1).goods], [goods({ pearl: 6, ivory: 2 }), goods({ pearl: 3, ivory: 1 })])
+  assertConserved(feast.state)
+})
+
+cardTest(['30'], 'Sesam: ab 4 oder mit Pärchen ab 3 in die Höhle, bei 1 ist die Ladung weg', () => {
+  const start = (values: number[] = []) => draw('30', (x) => x.set(0, { goods: { ivory: 4 }, hand: hand(values) })).m.do(0, { type: 'acceptCard' })
+  const open = start().do(0, { type: 'rollRisk' }, dice(4))
+  assert.equal(open.p(0).node, 'thieves-cave')
+  assert.deepEqual(open.p(0).goods, goods({ ivory: 4, pearl: 14 }))
+  assert.equal(open.state.phase.seat, 1)
+  const shut = start().do(0, { type: 'rollRisk' }, dice(3))
+  assert.deepEqual([shut.p(0).node, shut.p(0).goods], ['home-2', goods({ ivory: 4 })])
+  const caught = start().do(0, { type: 'rollRisk' }, dice(1))
+  assert.deepEqual(caught.p(0).goods, goods())
+  assert.deepEqual(caught.state.treasures['thieves-cave']!.goods, goods({ pearl: 14, ivory: 4 }))
+  const paired = start([3, 3])
+  assert.equal(paired.do(0, { type: 'playCombination', cards: paired.p(0).hand }).p(0).node, 'thieves-cave')
+  for (const m of [open, shut, caught]) assertConserved(m.state)
+  assert.ok(!draw('30').m.do(0, { type: 'acceptCard' }).do(0, { type: 'rollRisk' }, dice(1)).has('lost'), 'ohne Ladung gibt es nichts zu nehmen')
+})
+
+cardTest(['31'], 'vierzig Räuber plündern alle auf See', () => {
+  const { m } = draw('31', (x) => x.set(0, { goods: { pearl: 5 } }).set(1, { node: 'ayr-4', goods: { diamond: 2 } }))
+  assert.deepEqual([m.p(0).goods, m.p(1).goods], [goods({ pearl: 2 }), goods({ diamond: 1 })])
+  assert.deepEqual(m.state.treasures['thieves-cave']!.goods, goods({ pearl: 17, diamond: 1 }))
+  const safe = draw('31', (x) => x.set(1, { node: 'basra', goods: { diamond: 2 } })).m
+  assert.ok(safe.has('noEffect') && safe.p(1).goods.diamond === 2, 'im Hafen ist man sicher')
+  assertConserved(m.state)
+})
+
+test('Aus der Partie genommen: Karten in Wunsch und Tauchgang gehen nicht verloren', () => {
+  for (const type of ['22', '23']) {
+    const { m } = draw(type)
+    m.state = removePlayer(m.state, 0, () => 0).state
+    assertConserved(m.state)
+  }
+})
+
 test('alle Kartentypen sind abgedeckt', () => {
   assert.deepEqual([...covered].sort(), cardTypes.map((t) => t.type).sort())
-  assert.equal(cards.length, 90)
 })

@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../model.dart';
 import 'address.dart';
 
-const protocol = 1;
+const protocol = 2;
 
 class ServerEntry {
   ServerEntry({required this.name, required this.address, this.resolved});

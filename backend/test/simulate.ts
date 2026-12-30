@@ -72,6 +72,6 @@ export function simulate(t: TestContext, from: number, to: number, worldOf: (see
   rounds.sort((a, b) => a - b)
   const at = (q: number) => rounds[Math.floor(rounds.length * q)]
   t.diagnostic(`Siege: ${wins}, Runden bis zum Sieg: 10 % ${at(0.1)}, Median ${at(0.5)}, 90 % ${at(0.9)}`)
-  assert.equal(seen.size, 14, `nicht erreicht: ${[...seen]}`)
+  assert.equal(seen.size, 16, `nicht erreicht: ${[...seen]}`)
   assert.ok(wins > (to - from) * 0.8)
 }

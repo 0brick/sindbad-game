@@ -3,7 +3,7 @@ import { basraPrices, buyPrices, storyGoods, type Figure } from './board.ts'
 import { cardById, typeOf } from './cards.ts'
 import type { ComboChoice } from './combos.ts'
 import { fightChoices, MAX_TRADE_OFFERS, ownsSomething, prizesOf, raiseChoices, riskChoices, type FightResult } from './engine.ts'
-import { GOODS, noGoods, type Good, type Goods, type Player, type Prize, type State } from './types.ts'
+import { GOODS, noGoods, WISHES, type Good, type Goods, type Player, type Prize, type State, type Wish } from './types.ts'
 
 /**
  * Was ein Platz gerade tun darf, mit allen Grenzen, die das Frontend für seine Eingabefelder braucht.
@@ -17,6 +17,7 @@ export type Option =
   | ({ type: 'playCombination'; result?: FightResult } & ComboChoice)
   | ({ type: 'raise' } & ComboChoice)
   | { type: 'stake'; max: Goods }
+  | { type: 'chooseWish'; wish: Wish }
   | { type: 'challenge'; seat: number }
   | { type: 'choosePrize'; prize: Prize }
   | { type: 'buy'; good: Good; price: number; max: number }
@@ -53,6 +54,8 @@ export function legalActions(state: State, seat: number): Option[] {
         { type: 'rollRisk' },
         ...fightChoices(p.hand, phase.figure).map((c) => ({ type: 'playCombination' as const, ...c })),
       ]
+    case 'wish': return WISHES.map((wish) => ({ type: 'chooseWish', wish }))
+    case 'dive': return [{ type: 'rollRisk' }, ...(phase.found > 0 ? [{ type: 'endTurn' as const }] : [])]
     case 'stake': {
       const { effect } = typeOf(phase.card)
       return effect.do === 'gamble' ? [{ type: 'stake', max: pick(p, effect.goods) }] : []
@@ -134,6 +137,8 @@ export function autoAction(state: State): Action {
     case 'offer': return { type: 'declineCard' }
     case 'risk': return { type: typeOf(phase.card).effect.do === 'stolen' ? 'takeLoss' : 'rollRisk' }
     case 'fight': return { type: 'rollRisk' }
+    case 'wish': return { type: 'chooseWish', wish: 'goods' }
+    case 'dive': return { type: phase.found > 0 ? 'endTurn' : 'rollRisk' }
     case 'stake': {
       const p = state.players.find((q) => q.seat === phase.seat)!
       const { effect } = typeOf(phase.card)

@@ -19,7 +19,7 @@ const DASHBOARD = fileURLToPath(new URL('../../admin/dist', import.meta.url))
 const GAME = fileURLToPath(new URL('../../../app/build/web', import.meta.url))
 
 /** Steigt, wenn ältere Apps den Server nicht mehr verstehen. Die Serverliste der App vergleicht sie. */
-export const PROTOCOL = 1
+export const PROTOCOL = 2
 /** Unterprotokoll des WebSockets. An zweiter Stelle nennt die App ihren Zugang, denn Browser können dort keine Kopfzeilen setzen. */
 export const SUBPROTOCOL = 'sindbad'
 

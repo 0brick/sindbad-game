@@ -1,26 +1,35 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { board, cards, cardTypes, comboChoices, comboOf, compareCombos, figures, type NodeKind } from '../src/rules/index.ts'
+import { board, cards, cardTypes, deck, comboChoices, comboOf, compareCombos, figures, type NodeKind } from '../src/rules/index.ts'
 import { hand } from './helpers.ts'
 
 const ofKind = (kind: NodeKind) => Object.keys(board).filter((id) => board[id]!.kind === kind)
 
-test('60 grüne und 30 gelbe Karten, 15 Tauben, jeder Wert zehnmal', () => {
-  const green = cards.filter((c) => c.color === 'green')
+test('60 grüne und 42 gelbe Karten im Stapel, 15 Tauben, jeder Wert zehnmal', () => {
+  const green = deck.filter((c) => c.color === 'green')
   assert.equal(green.length, 60)
-  assert.equal(cards.length - green.length, 30)
+  assert.equal(deck.length - green.length, 42)
   assert.ok(cards.every((c, i) => c.id === i))
-  assert.equal(cards.filter((c) => c.dove).length, 15)
+  assert.equal(deck.filter((c) => c.dove).length, 15)
   for (let v = 1; v <= 6; v++) assert.equal(green.filter((c) => c.value === v).length, 10)
   assert.ok(new Set(green.filter((c) => c.dove).map((c) => c.value)).size === 6)
   assert.ok(cards.every((c) => !c.dove || !cardTypes.find((t) => t.type === c.type)!.optional))
 })
 
+test('Kennungen gespeicherter Partien behalten ihre Bedeutung', () => {
+  const digest = (from: number, to: number) => createHash('sha256').update(JSON.stringify(cards.slice(from, to))).digest('hex').slice(0, 16)
+  assert.equal(digest(0, 90), '48a52cc18daaa31a')
+  assert.equal(digest(90, 119), '37b6ea29f5f148e6')
+  assert.equal(cards.length, 119)
+  assert.ok(cardTypes.every((t) => deck.some((c) => c.type === t.type)), 'jeder Typ liegt in neuen Stapeln')
+})
+
 test('jeder Kartentyp hat ein Bild, und das Fragezeichen stimmt überein', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../assets/images/manifest.json', import.meta.url), 'utf8'))
   const images = Object.entries<{ typ?: string; ablehnbar?: boolean }>(manifest).filter(([id]) => /^karten\/(gruen|gelb)\//.test(id))
-  const want = cardTypes.flatMap((t) => [...(t.green ? [`gruen ${t.type}`] : []), ...(t.yellow ? [`gelb ${t.type}`] : [])])
+  const want = cardTypes.flatMap((t) => [...(t.green || t.added?.green ? [`gruen ${t.type}`] : []), ...(t.yellow || t.added?.yellow ? [`gelb ${t.type}`] : [])])
   assert.deepEqual(images.map(([id, i]) => `${id.split('/')[1]} ${i.typ}`).sort(), want.sort())
   for (const [, image] of images) {
     assert.equal(image.ablehnbar, cardTypes.find((t) => t.type === image.typ)!.optional ?? false, image.typ)

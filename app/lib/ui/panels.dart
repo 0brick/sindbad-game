@@ -40,10 +40,10 @@ class ActionPanel extends StatelessWidget {
         Text('${j['steps'] == 1 ? 'Noch ein Feld' : 'Noch ${j['steps']} Felder'}. Tippe auf der Karte auf einen Ring oder wähle hier. Ein Edelstein zeigt, wo die Fahrt endet.', style: body),
         ..._ways('chooseRoute'),
       ]),
-      'target' => ('Welcher Feluke folgst du?', _ways('chooseTarget')),
+      'target' => _carpet ? ('In welche Stadt fliegst du?', [for (final o in s.all('chooseTarget')) _city(o['node'] as String)]) : ('Welcher Feluke folgst du?', _ways('chooseTarget')),
       'offer' => (cardById(card!).type.title, [
         _CardLine(card),
-        GameButton(switch (cardById(card).type.type.substring(0, 2)) { '21' => 'Wagnis eingehen', '19' => 'Mitspielen', '20' => 'Handeln', _ => 'Annehmen' }, icon: 'bestaetigen', tone: Tone.green, onPressed: _go({'type': 'acceptCard'})),
+        GameButton(switch (cardById(card).type.type.substring(0, 2)) { '21' => 'Wagnis eingehen', '19' => 'Mitspielen', '20' => 'Handeln', '30' => 'Sesam, öffne dich!', _ => 'Annehmen' }, icon: 'bestaetigen', tone: Tone.green, onPressed: _go({'type': 'acceptCard'})),
         GameButton('Ablehnen', icon: 'schliessen', onPressed: _go({'type': 'declineCard'})),
       ]),
       'risk' => (cardById(card!).type.title, [
@@ -55,6 +55,19 @@ class ActionPanel extends StatelessWidget {
       'fight' => (figureName(j['figure'] as String), [
         Text((j['figure'] as String).startsWith('pirates') ? 'Wirf den Würfel. 1 bis 3 kosten dich Beute, ab 4 entkommst du, mit 6 siegst du.' : 'Wirf den Würfel. Bei 1 stirbst du, ab 2 entkommst du, mit 6 siegst du.', style: strong),
         ..._combos(),
+      ]),
+      'wish' => ('Was wünschst du dir?', [
+        _CardLine(card!),
+        for (final (wish, image, text, sub) in [
+          ('goods', 'waren/diamant-1', 'Reichtum', switch (g.supply[Good.diamond]!) { 0 => 'Es sind keine Diamanten mehr da', final n => amount(Good.diamond, math.min(3, n)) }),
+          ('cards', 'ui/symbole/handkarten', 'Abenteuer', '3 neue Handkarten'),
+          ('wind', 'zeichen/wellen', 'Rückenwind', 'Du bist sofort noch einmal am Zug'),
+        ])
+          _Row(image: image, text: text, sub: sub, onPressed: _go({'type': 'chooseWish', 'wish': wish})),
+      ]),
+      'dive' => (cardById(card!).type.title, [
+        Text((j['found'] as int) == 0 ? 'Wirf den Würfel und tauche hinab.' : 'Im Netz: ${amount(Good.pearl, j['found'] as int)}. Noch ein Tauchgang oder zurück an Bord?', style: strong),
+        _CardLine(card),
       ]),
       'stake' => ('Dein Einsatz', [
         _CardLine(card!),
@@ -113,11 +126,21 @@ class ActionPanel extends StatelessWidget {
           const SizedBox(height: 8),
           Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(3), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 9, children: content))),
           // Bleibt sichtbar, auch wenn die Angebote darüber scrollen
-          if (s.option('endTurn') != null) Padding(padding: const EdgeInsets.fromLTRB(3, 10, 3, 0), child: GameButton(phase.type == 'port' ? 'Zug beenden' : 'Weiterfahren', icon: 'segeln', tone: Tone.red, onPressed: _go({'type': 'endTurn'}))),
+          if (s.option('endTurn') != null) Padding(padding: const EdgeInsets.fromLTRB(3, 10, 3, 0), child: GameButton(switch (phase.type) { 'port' => 'Zug beenden', 'dive' => 'Auftauchen mit ${amount(Good.pearl, j['found'] as int)}', _ => 'Weiterfahren' }, icon: 'segeln', tone: phase.type == 'dive' ? Tone.green : Tone.red, onPressed: _go({'type': 'endTurn'}))),
         ],
       ),
     );
   }
+
+  /// Der fliegende Teppich bietet Städte an, auch ohne Feluke. Karte 8 und 9 führen immer zu einer hin.
+  bool get _carpet => s.all('chooseTarget').any((o) => !g.players.any((p) => p.node == o['node'] && p.seat != s.you && !p.out && !p.dead));
+
+  Widget _city(String node) => _Row(
+    image: 'zeichen/feluke',
+    text: placeText(node, 'city'),
+    sub: 'Hier gibt es ${listing([for (final e in buyPrices[node]!.entries) '${goodText[e.key]!.$2} für ${number(e.value)}'])}',
+    onPressed: _go({'type': 'chooseTarget', 'node': node}),
+  );
 
   List<Widget> _ways(String type) => [
     for (final (i, o) in s.all(type).indexed)

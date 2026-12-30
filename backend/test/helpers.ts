@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  apply, cards, createGame, figures, GOODS, IllegalAction, SUPPLY, type Action, type GameEvent, type Goods, type Player,
+  apply, cards, createGame, deck, figures, GOODS, IllegalAction, SUPPLY, type Action, type GameEvent, type Goods, type Player,
   type Random, type State, type Variants,
 } from '../src/rules/index.ts'
 
@@ -23,7 +23,10 @@ export function seeded(seed: number): Random {
   }
 }
 
-/** Bequemer Umgang mit einer Partie, in der Platz 0 am Zug ist. */
+/** Stapel, aus dem eine Karte dieses Typs gezogen wird. Gibt es beide Farben, zählt grün. */
+export const pileOf = (type: string) => (deck.some((c) => c.type === type && c.color === 'green') ? 'green' : 'yellow')
+
+/** Bequemer Umgang mit einer Partie, in der Platz 0 am Zug ist. Die Startladung liegt im Vorrat, damit jeder Test nur seine eigenen Waren sieht. */
 export class Match {
   state: State
   events: GameEvent[] = []
@@ -31,6 +34,10 @@ export class Match {
   constructor(seats = 2, variants: Partial<Variants> = {}) {
     const all = Array.from({ length: seats }, (_, i) => i)
     this.state = createGame(all, { mutualChallenge: false, strictAdventures: false, ...variants }, () => 0).state
+    for (const p of this.state.players) {
+      for (const g of GOODS) this.state.supply[g] += p.goods[g]
+      p.goods = goods()
+    }
   }
 
   p(seat: number): Player { return this.state.players[seat]! }
@@ -52,11 +59,11 @@ export class Match {
   }
 
   /** Legt eine Karte dieses Typs oben auf den passenden Stapel. */
-  top(type: string, color: 'green' | 'yellow' = /^(6|7|1[5-9]|20)/.test(type) ? 'yellow' : 'green') {
-    const deck = this.state.decks[color]
-    const id = deck.find((c) => cards[c]!.type === type)
+  top(type: string, color: 'green' | 'yellow' = pileOf(type)) {
+    const pile = this.state.decks[color]
+    const id = pile.find((c) => cards[c]!.type === type)
     assert.ok(id !== undefined, `Karte ${type} fehlt`)
-    this.state.decks[color] = [...deck.filter((c) => c !== id), id]
+    this.state.decks[color] = [...pile.filter((c) => c !== id), id]
     return id
   }
 
@@ -80,7 +87,7 @@ export class Match {
 export function hand(values: number[], dove?: boolean): number[] {
   const used = new Set<number>()
   return values.map((value) => {
-    const card = cards.find((c) => c.color === 'green' && c.value === value && !used.has(c.id) && (dove === undefined || c.dove === dove))
+    const card = deck.find((c) => c.color === 'green' && c.value === value && !used.has(c.id) && (dove === undefined || c.dove === dove))
     assert.ok(card, `keine Karte mit Wert ${value}`)
     used.add(card.id)
     return card.id
@@ -105,5 +112,5 @@ export function assertConserved(state: State) {
     ...('card' in phase ? [phase.card] : []),
     ...(phase.type === 'duel' ? [...phase.attackerCards, ...phase.defenderCards] : []),
   ]
-  assert.deepEqual(all.sort((a, b) => a - b), cards.map((c) => c.id), 'Karten nicht erhalten')
+  assert.deepEqual(all.sort((a, b) => a - b), deck.map((c) => c.id), 'Karten nicht erhalten')
 }
