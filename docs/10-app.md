@@ -80,7 +80,7 @@ Die App fragt `/api/server` ab, zeigt Antwortzeit und Verschlüsselung und merkt
 
 ## Musik, Geräusche, Erzähler
 
-Die Musik aus `packages/music` ist als Assetpaket eingebunden und folgt der Tabelle in [07-musik.md](07-musik.md). Die Dateien liegen als Opus in WebM vor. Weil die Ton-Bibliothek [`flutter_soloud`](https://pub.dev/packages/flutter_soloud) kein WebM liest, verpackt `audio/webm.dart` sie beim Laden verlustfrei in Ogg um.
+Die Musik aus `packages/music` ist als Assetpaket eingebunden und folgt der Tabelle in [07-musik.md](07-musik.md). Die Dateien liegen als Opus in WebM vor. Weil die Ton-Bibliothek [`flutter_soloud`](https://pub.dev/packages/flutter_soloud) kein WebM liest, verpackt `audio/webm.dart` sie beim Laden verlustfrei in Ogg um. Die Themen bleiben gepackt im Speicher und werden beim Spielen dekodiert, entpackt wären es rund 90 MB je Thema. Eine Aufnahme aus dem Browser hat gezeigt: Die Schleife schließt auf die Probe genau, alle vier Spuren bleiben deckungsgleich.
 
 31 Geräusche erzeugt `packages/sounds/klaenge.py` rein rechnerisch, ohne fremde Aufnahmen: Würfel in der Schale, Segel, Wellen, Donner, Münzen und die Stimmen der Ungeheuer.
 

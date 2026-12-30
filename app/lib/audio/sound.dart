@@ -46,7 +46,7 @@ class Sound {
   bool _on = false;
   double _music = .7, _effects = .8;
 
-  /// Fertig dekodierte Themen, zuletzt benutzte hinten. Je Thema rund 90 MB, deshalb nur zwei.
+  /// Geladene Themen, zuletzt benutzte hinten
   final _themes = <String, Future<List<AudioSource>>>{};
   final _clips = <String, Future<AudioSource>>{};
   final _left = <String, (double, DateTime)>{};
@@ -85,7 +85,8 @@ class Sound {
 
   Future<Uint8List> _bytes(String key) async => (await rootBundle.load(key)).buffer.asUint8List();
 
-  Future<AudioSource> _track(String name) async => _so.loadMem('$name.ogg', webmToOgg(await _bytes('packages/sindbad_music/assets/$name.webm')));
+  /// Themen bleiben gepackt im Speicher und werden beim Spielen dekodiert. Entpackt wären es rund 90 MB je Thema.
+  Future<AudioSource> _track(String name, {LoadMode mode = LoadMode.memory}) async => _so.loadMem('$name.ogg', webmToOgg(await _bytes('packages/sindbad_music/assets/$name.webm')), mode: mode);
 
   Future<AudioSource> _clip(String name) => _clips[name] ??= name.startsWith(RegExp('sting|rise')) ? _track(name) : () async {
     return _so.loadMem('$name.ogg', await _bytes('assets/klaenge/$name.ogg'));
@@ -93,7 +94,7 @@ class Sound {
 
   Future<List<AudioSource>> _theme(String id) {
     final job = _themes.remove(id) ?? () async {
-      return [for (final s in _stems) await _track('$id.$s')];
+      return [for (final s in _stems) await _track('$id.$s', mode: LoadMode.disk)];
     }();
     _themes[id] = job;
     for (final old in [..._themes.keys].take(math.max(0, _themes.length - 2))) {
