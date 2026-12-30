@@ -54,7 +54,15 @@ Nichts erscheint oder verschwindet hart. `Morph` in `ui/kit.dart` blendet um, so
 
 Eigene Materialien liegen in `assets/stoffe`: `karte` (Pergament, Meer, Wasserlinien, Brandung), `gelaende`, `tusche` (Aquarellstufen und Schraffur für alle Modelle) und `tisch`. `shaders/kontur.frag` zeichnet die Tuschekonturen über das fertige Bild. Der Kontur-Shader muss in derselben Fassung übersetzt werden wie die Bibliothek (`glesLanguageVersion: 300` in `hook/build.dart`), sonst bleibt die Welt unter Linux schwarz. Der Browser verzeiht das, deshalb jede Shaderänderung auch nativ ansehen. Die drei Grafikstufen „Einfach“, „Schön“ und „Prächtig“ ändern Auflösung, Schatten und Konturen.
 
-Gemessen im Browser bei 1440 × 900 auf einer Intel Iris Xe, in Bildern je Sekunde: am eigenen Zug mit Würfelschale 42, 34 und 26 (Einfach, Schön, Prächtig), unterwegs 57 (Schön). Diese Werte stammen von der gröberen ersten Modellfassung. Im direkten Vergleich auf dem Startbildschirm lagen beide Fassungen ohne Fremdlast gleichauf: 56 bis 58 mit den alten, 55 und 56 mit den jetzigen Modellen.
+Damit die Welt auch auf gewöhnlichen Geräten flüssig bleibt:
+
+- Das Rauschen für Meer, Land und Tisch kommt aus einer einmal berechneten Textur (`_noise` in `stage.dart`), nicht mehr aus dem Shader.
+- Die Bildpunkte sind je Grafikstufe gedeckelt (`Stage.density`). Reicht das nicht, senkt die Bibliothek die Auflösung im laufenden Spiel bis auf 70 % (Einfach: 55 %).
+- Kleine Modelle werden mit gröberen Netzen gezeichnet (`-mittel.glb`, `-fern.glb`, Dreieckszahlen in `stufen.json`). `python3 spielmodelle.py --fern` erzeugt sie neu und braucht `meshoptimizer`. Was außerhalb des Bildes liegt, ruht.
+- Die Würfelschale zeichnet nur in Bewegung. Jeder gesetzte Materialwert weckt alle Szenen, deshalb Werte nur bei Änderung setzen.
+- Ungenutzte Lichtfunktionen sind in `pubspec.yaml` abgeschaltet.
+
+Gemessen im Browser auf einer Intel Iris Xe bei 1360 × 800, Pixeldichte 1,5, Stufe „Schön“, neben einem zweiten laufenden Spiel: rund 49 Bilder je Sekunde am eigenen Zug, 34 in der Kartenübersicht, 26 während des Wurfs. In Handygröße (412 × 850) mit vierfach gedrosseltem Prozessor: 27, 16 und 11. Beim Wurf bremst noch, dass Karte und Schale sich im Browser eine Zeichenfläche verschiedener Größe teilen.
 
 ## Modelle
 
