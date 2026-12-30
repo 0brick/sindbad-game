@@ -33,7 +33,7 @@ void main() {
     }
   });
 
-  Future<void> show(WidgetTester tester, Json view, {required double width, double height = 420, double text = 1, required void Function(Json) act}) => tester.pumpWidget(
+  Future<void> show(WidgetTester tester, Json view, {required double width, double height = 420, double text = 1, required void Function(Json) act, VoidCallback? onFold}) => tester.pumpWidget(
     App(
       state: app,
       child: MaterialApp(
@@ -42,7 +42,7 @@ void main() {
           child: Scaffold(
             body: Align(
               alignment: Alignment.topLeft,
-              child: ConstrainedBox(constraints: BoxConstraints.loose(Size(width, height)), child: ActionPanel(Snapshot(view), plan: plan, from: Offset.zero, act: act, enabled: true)),
+              child: ConstrainedBox(constraints: BoxConstraints.loose(Size(width, height)), child: ActionPanel(Snapshot(view), plan: plan, from: Offset.zero, act: act, enabled: true, onFold: onFold)),
             ),
           ),
         ),
@@ -61,6 +61,18 @@ void main() {
     await tester.pumpWidget(page(const {SingleActivator(LogicalKeyboardKey.enter): ButtonActivateIntent()}));
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(hits, 3);
+  });
+
+  testWidgets('die Tafel an der Gabelung lässt sich einklappen, auch mit der Tastatur', (tester) async {
+    var folds = 0;
+    // Schmal und mit großer Schrift muss der Knopf neben die Überschrift passen
+    await show(tester, views['route']!, width: 308, text: 1.4, act: (_) {}, onFold: () => folds++);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.tap(find.byType(RoundButton));
+    expect(folds, 2);
+    await show(tester, views['turn']!, width: 308, act: (_) {});
+    expect(find.byType(RoundButton), findsNothing);
   });
 
   for (final MapEntry(key: name, value: view) in views.entries) {

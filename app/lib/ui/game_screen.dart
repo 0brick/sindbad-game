@@ -36,6 +36,9 @@ class _GameScreenState extends State<GameScreen> {
   Director get d => widget.director;
   bool _resultClosed = false;
 
+  /// Die Gabelung, deren Tafel eingeklappt ist. An der nächsten geht sie wieder auf.
+  Object? _folded;
+
   void _act(Json action) {
     if (d.busy) return;
     if (c.act(action)) d.stage.markFields(const []);
@@ -79,7 +82,17 @@ class _GameScreenState extends State<GameScreen> {
           height: wide ? math.min(320, box.maxHeight * .40) : flat ? box.maxHeight * .44 : math.min(270, box.maxHeight * .32),
           child: _Tray(d, s, mine: mine && roll),
         );
-        final panel = mine && !over ? ActionPanel(s, key: ValueKey(g.phase.type), plan: d.plan, from: d.stage.ships[s.you]?.at ?? Offset.zero, act: _act, enabled: !c.waiting) : null;
+        final fork = g.phase.type == 'route' ? (g.turnNo, g.player(s.you).node, g.phase.json['steps']) : null, folded = fork != null && fork == _folded;
+        final panel = !mine || over
+            ? null
+            : folded
+            ? GameButton('Weg auswählen', icon: 'hoch', autofocus: true, onPressed: () => setState(() => _folded = null))
+            : ActionPanel(s, key: ValueKey(g.phase.type), plan: d.plan, from: d.stage.ships[s.you]?.at ?? Offset.zero, act: _act, enabled: !c.waiting, onFold: fork == null
+                  ? null
+                  : () {
+                      setState(() => _folded = fork);
+                      d.showWays();
+                    });
         final hand = Hand(cards: [for (final id in g.hand) if (!d.played.contains(id)) id], width: wide ? math.max(260, box.maxWidth - 250 - 410 - 60) : box.maxWidth - (flat ? 370 : 24), card: wide ? (box.maxHeight > 760 ? 104 : 84) : flat ? 50 : 62, glow: mine ? {for (final o in s.all('playMoveCard')) o['cardId'] as int} : const {}, onTap: (id) => _showCard(id, s));
         final top = _TopBar(s: s, d: d, c: c, wide: wide);
         if (d.opening) {
@@ -131,7 +144,7 @@ class _GameScreenState extends State<GameScreen> {
                         ],
                       ),
                     ),
-                    if (tray || panel != null) SizedBox(width: 340, child: Padding(padding: const EdgeInsets.all(5), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [if (tray) trayBox, if (panel != null) Flexible(child: panel)]))),
+                    if (tray || panel != null) SizedBox(width: 340, child: Padding(padding: const EdgeInsets.all(5), child: Column(mainAxisAlignment: folded ? MainAxisAlignment.end : MainAxisAlignment.center, children: [if (tray) trayBox, if (panel != null) Flexible(child: panel)]))),
                   ],
                 ),
               )

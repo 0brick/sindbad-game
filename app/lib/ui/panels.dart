@@ -12,7 +12,7 @@ import 'kit.dart';
 
 /// Was der eigene Platz gerade entscheiden muss. Zeigt nur an, was der Server als erlaubt nennt.
 class ActionPanel extends StatelessWidget {
-  const ActionPanel(this.s, {super.key, required this.plan, required this.from, required this.act, required this.enabled});
+  const ActionPanel(this.s, {super.key, required this.plan, required this.from, required this.act, required this.enabled, this.onFold});
   final Snapshot s;
   final Plan plan;
 
@@ -20,6 +20,9 @@ class ActionPanel extends StatelessWidget {
   final Offset from;
   final void Function(Json) act;
   final bool enabled;
+
+  /// Räumt die Tafel beiseite, damit die Karte frei liegt; `null`, wo es nichts zu sehen gibt
+  final VoidCallback? onFold;
 
   VoidCallback? _go(Json action) => enabled ? () => act(action) : null;
   GameView get g => s.game!;
@@ -34,7 +37,7 @@ class ActionPanel extends StatelessWidget {
         if (s.option('playMoveCard') != null) const Text('Oder tippe auf eine Handkarte und ziehe ihre Zahl.', style: body),
       ]),
       'route' => ('Wohin geht die Fahrt?', [
-        Text(j['steps'] == 1 ? 'Noch ein Feld. Tippe auf der Karte auf einen Ring oder wähle hier.' : 'Noch ${j['steps']} Felder. Tippe auf der Karte auf einen Ring oder wähle hier.', style: body),
+        Text('${j['steps'] == 1 ? 'Noch ein Feld' : 'Noch ${j['steps']} Felder'}. Tippe auf der Karte auf einen Ring oder wähle hier. Ein Edelstein zeigt, wo die Fahrt endet.', style: body),
         ..._ways('chooseRoute'),
       ]),
       'target' => ('Welcher Feluke folgst du?', _ways('chooseTarget')),
@@ -101,7 +104,12 @@ class ActionPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, liveRegion: true, child: Text(heading, style: title)),
+          Row(
+            children: [
+              Expanded(child: Semantics(header: true, liveRegion: true, child: Text(heading, style: title))),
+              if (onFold != null) RoundButton('runter', 'Tafel einklappen und Wege ansehen', size: 46, autofocus: true, onPressed: onFold),
+            ],
+          ),
           const SizedBox(height: 8),
           Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(3), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 9, children: content))),
           // Bleibt sichtbar, auch wenn die Angebote darüber scrollen
@@ -112,13 +120,15 @@ class ActionPanel extends StatelessWidget {
   }
 
   List<Widget> _ways(String type) => [
-    for (final o in s.all(type))
+    for (final (i, o) in s.all(type).indexed)
       () {
-        final node = o['node'] as String, d = plan.toWorld(plan.basins[node] ?? plan.nodes[node]!.at) - from;
+        final node = o['node'] as String, d = plan.spot(node) - from, course = s.courses(plan).elementAtOrNull(i);
         final dir = const ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'][((math.atan2(d.dy, d.dx) / (math.pi / 4)).round() + 8) % 8];
         final figure = g.figures.entries.where((f) => f.value == node).firstOrNull?.key, there = g.players.where((p) => p.node == node && p.seat != s.you && !p.out && !p.dead).map((p) => s.name(p.seat)).toList();
         final notes = [if (figure != null) figureName(figure), if (g.treasures[node] != null) 'Schatz', ...there];
-        return _Row(image: 'zeichen/feluke', text: 'Nach $dir', sub: '${placeText(node, plan.nodes[node]!.kind)}${notes.isEmpty ? '' : ': ${listing(notes)}'}', onPressed: _go({'type': type, 'node': node}));
+        // Was die Farben auf der Karte zeigen, steht hier auch als Text
+        final ends = course == null || course.ends.contains(node) ? '' : '\nFahrt endet: ${{for (final e in course.ends) placeText(e, plan.nodes[e]!.kind)}.join(' oder ')}';
+        return _Row(image: course == null ? 'zeichen/feluke' : null, lead: course == null ? null : _Band(i), text: 'Nach $dir', sub: '${placeText(node, plan.nodes[node]!.kind)}${notes.isEmpty ? '' : ': ${listing(notes)}'}$ends', onPressed: _go({'type': type, 'node': node}));
       }(),
   ];
 
@@ -233,6 +243,21 @@ class _CardLine extends StatelessWidget {
 }
 
 /// Auswahlzeile mit Bild, Text und Erklärung
+/// Farbe und Strich eines Wegs, wie er auf der Karte liegt: der erste durchgezogen, der zweite gestrichelt
+class _Band extends StatelessWidget {
+  const _Band(this.index);
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 4,
+    children: [
+      for (final width in index.isEven ? const [42.0] : const [19.0, 19.0]) Container(width: width, height: 13, decoration: BoxDecoration(color: courseColors[index % 2], border: Border.all(color: ink, width: 1.6), borderRadius: BorderRadius.circular(3))),
+    ],
+  );
+}
+
 class _Row extends StatelessWidget {
   const _Row({required this.text, required this.onPressed, this.sub, this.image, this.icon, this.portrait, this.lead});
   final String text;

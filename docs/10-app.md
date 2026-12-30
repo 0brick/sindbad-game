@@ -65,6 +65,10 @@ Gewürfelt wird mit der Hand: Würfel greifen, schütteln, loslassen. Schwung un
 
 Mit der Tastatur: Leertaste halten, loslassen. Vorleseprogramme lösen denselben Wurf über die normale Aktivierung aus.
 
+## Gabelungen
+
+An einer Gabelung liegen beide Wege farbig auf der Karte, bis zu den Feldern, auf denen die Fahrt mit den übrigen Schritten endet. Kommt unterwegs noch eine Gabelung, sind alle Arme eingefärbt. Der Pfeil in der Tafel klappt sie ein und rückt beide Wege ins Bild, „Weg auswählen“ holt sie zurück. Gewählt wird in der Tafel oder mit einem Tipp auf einen der Ringe. Die Vorausschau rechnet `Plan.course`, sie zeigt nur an: Gefahren wird, was der Server sagt.
+
 ## Server hinzufügen
 
 Wie bei Minecraft führt der Startbildschirm eine Liste gemerkter Server. Eingegeben wird eine IP-Adresse oder Domain, wahlweise mit Port.
@@ -95,7 +99,7 @@ Der Erzähler meldet sich an den großen Stellen, jeder Anlass höchstens einmal
 ## Barrierefreiheit
 
 - Alles geht mit Tastatur, Maus und Finger. Was sich ziehen lässt, hat auch einen Knopf.
-- Die Karte nennt mögliche Ziele zusätzlich als Liste mit Himmelsrichtung und Ortsname.
+- Die Karte nennt mögliche Ziele zusätzlich als Liste mit Himmelsrichtung und Ortsname, an Gabelungen auch, wo die Fahrt enden kann. Die beiden Wege unterscheiden sich nicht nur in der Farbe, der zweite ist gestrichelt.
 - Ansagen, Ereignisse und Erzähler sind für Vorleseprogramme als Live-Bereich ausgezeichnet.
 - „Weniger Bewegung“ schaltet Kameraflüge, Ruckeln und Blitze ab. Voreinstellung ist die des Systems.
 - Tafeln passen auch bei 140 % Schriftgröße in ein 308 Pixel breites Fenster, das prüft `test/panels_test.dart`.
@@ -134,6 +138,7 @@ fvm flutter run -d chrome -t tool/schaukasten.dart # Karte, Figuren und Tageszei
 |---|---|
 | `dice_physics_test` | Der Würfel bleibt in der Schale, liegt flach und zeigt die Zahl des Servers |
 | `rules_test` | Kartentabelle und Bildrezepte stimmen mit dem Server überein |
+| `wege_test` | Die gezeigten Wege enden dort, wo die Fahrt enden kann, und passen ganz ins Bild |
 | `panels_test` | Jede von 60 echten Lagen ist bedienbar, jede Aktion versteht der Server, jedes Ereignis hat einen Satz |
 | `address_test`, `servers_test` | Adressen, Serverliste, Beitritt und Fehlermeldungen |
 | `webm_test` | Musik wird unverändert umgepackt, kaputte Dateien werden abgewiesen |

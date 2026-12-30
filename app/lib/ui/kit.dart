@@ -8,6 +8,9 @@ import '../app.dart';
 const ink = Color(0xff2a1710), cream = Color(0xfffff3d6), gold = Color(0xfff0c25a), wine = Color(0xff9e2219), faded = Color(0xff6b4a33), night = Color(0xff1c100b);
 const shipColors = <String, Color>{'rot': Color(0xffd23b2e), 'blau': Color(0xff3f7fd6), 'gelb': Color(0xffe8b52a), 'gruen': Color(0xff35a35c), 'weiss': Color(0xfff1ece0)};
 
+/// Farben der beiden Wege an einer Gabelung, passend zu `Models.courses` auf der Karte
+const courseColors = [Color(0xffffd95e), Color(0xfff546a8)];
+
 const title = TextStyle(fontFamily: 'Aref Ruqaa', fontWeight: FontWeight.w700, fontSize: 26, height: 1.15, color: ink);
 const body = TextStyle(fontFamily: 'Alegreya Sans', fontWeight: FontWeight.w500, fontSize: 17, height: 1.3, color: ink);
 const strong = TextStyle(fontFamily: 'Alegreya Sans', fontWeight: FontWeight.w700, fontSize: 17, height: 1.25, color: ink);
@@ -210,11 +213,12 @@ class GameButton extends StatelessWidget {
 }
 
 class RoundButton extends StatelessWidget {
-  const RoundButton(this.icon, this.label, {super.key, required this.onPressed, this.size = 52, this.badge});
+  const RoundButton(this.icon, this.label, {super.key, required this.onPressed, this.size = 52, this.badge, this.autofocus = false});
   final String icon, label;
   final VoidCallback? onPressed;
   final double size;
   final String? badge;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -224,6 +228,7 @@ class RoundButton extends StatelessWidget {
       onPressed: onPressed,
       label: label,
       radius: size,
+      autofocus: autofocus,
       builder: (context, over, down) => SizedBox.square(
         dimension: size,
         child: Stack(
