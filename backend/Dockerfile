@@ -18,6 +18,8 @@ COPY --from=build /app/backend/node_modules ./node_modules
 COPY --from=build /app/backend/admin/dist ./admin/dist
 COPY packages/board/src /app/packages/board/src
 COPY backend/src ./src
+# Die Webfassung der App, falls gebaut. Das Symbol liegt ohnehin darin und hält den Schritt am Leben, wenn sie fehlt.
+COPY app/web/favicon.png app/build/we[b] /app/app/build/web/
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --start-interval=1s \

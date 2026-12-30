@@ -283,7 +283,7 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
 
   if (existsSync(DASHBOARD)) await app.register(fastifyStatic, { root: DASHBOARD, prefix: '/admin/' })
   app.get('/admin', async (_request, reply) => reply.redirect('/admin/'))
-  if (existsSync(GAME)) await app.register(fastifyStatic, { root: GAME, prefix: '/', decorateReply: !existsSync(DASHBOARD) })
+  if (existsSync(`${GAME}/index.html`)) await app.register(fastifyStatic, { root: GAME, prefix: '/', decorateReply: !existsSync(DASHBOARD) })
   else app.get('/', async (_request, reply) => reply.redirect('/admin/'))
 
   // Regelmäßige Aufgaben

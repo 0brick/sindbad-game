@@ -115,6 +115,8 @@ fvm flutter build ipa --release                              # nur unter macOS m
 
 `--no-web-resources-cdn` ist Pflicht: Der Server verbietet dem Spiel, Dateien von fremden Rechnern zu laden. Den Ordner `app/build/web` liefert das Backend unter `/` aus.
 
+Das Backend schickt dazu `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy`. Nur damit zeichnet Flutter im Browser mit mehreren Threads. Gemessen auf dem Startbildschirm mit einer Intel Iris Xe: 48 statt 29 Bilder je Sekunde. Wer die Dateien anders ausliefert, muss beide Kopfzeilen selbst setzen.
+
 Für Android fehlt noch ein eigener Signaturschlüssel, für iOS ein Entwicklerkonto, siehe [offene Punkte](README.md#offene-punkte).
 
 ## Prüfen
