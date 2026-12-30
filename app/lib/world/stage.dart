@@ -482,7 +482,8 @@ class Stage {
     if (active != null) {
       _gem
         ..position = vm.Vector3(active.at.dx, 2.25 + .12 * math.sin(time * 2.6), active.at.dy)
-        ..scale = vm.Vector3.all(.34)
+        // Aus der Nähe kleiner, damit er beim Kampf nicht die Szene verdeckt
+        ..scale = vm.Vector3.all(.34 * (rig.distance / 16).clamp(.45, 1.6))
         ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), time * 1.7);
     }
     rig.update(dt);

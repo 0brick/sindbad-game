@@ -43,7 +43,7 @@ for (let game = 0; game < 40; game++) {
     const key = [phase.type, 'card' in phase ? typeOf(phase.card).type : '', 'figure' in phase ? phase.figure : '', 'city' in phase ? phase.city : ''].filter(Boolean).join(':')
     const old = views.get(key) as { options: Option[] } | undefined
     if (!old || old.options.length < options.length) {
-      views.set(key, { type: 'view', version: step + 1, status: phase.type === 'over' ? 'finished' : 'running', title: 'Probe', you: seat, seats: seats.map((s) => ({ seat: s, name: names[s], color: colors[s], ready: true, removed: false })), game: viewFor(state, seat), options, deadline: null, events: happened })
+      views.set(key, { type: 'view', version: step + 1, status: phase.type === 'over' ? 'finished' : 'running', title: 'Probe', you: seat, seats: seats.map((s) => ({ seat: s, name: names[s], color: colors[s], ready: true, connected: s !== 1, removed: false })), game: viewFor(state, seat), options, deadline: null, events: happened })
     }
     if (phase.type === 'over') break
     const trade = options.filter((o) => ['sell', 'buy', 'tellStories', 'redeemTrophies'].includes(o.type))

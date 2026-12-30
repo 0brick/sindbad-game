@@ -31,11 +31,15 @@ Future<void> warmUp() async {
   final all = (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets();
   await Future.wait([
     for (final path in all)
-      if (path.startsWith('assets/bilder/ui/') || path.startsWith('assets/bilder/portraets/'))
+      for (final image in [
+        if (path.startsWith('assets/bilder/ui/') || path.startsWith('assets/bilder/portraets/')) AssetImage(path),
+        // Gestreckte Tafeln benutzen eine eigene Auflösung und damit einen eigenen Platz im Bildspeicher
+        if (path.startsWith('assets/bilder/ui/') && !path.contains('symbole')) ExactAssetImage(path, scale: 2),
+      ])
         () {
           final done = Completer<void>();
           void ready() => done.isCompleted ? null : done.complete();
-          AssetImage(path).resolve(ImageConfiguration.empty).addListener(ImageStreamListener((_, _) => ready(), onError: (_, _) => ready()));
+          image.resolve(ImageConfiguration.empty).addListener(ImageStreamListener((_, _) => ready(), onError: (_, _) => ready()));
           return done.future;
         }(),
   ]);

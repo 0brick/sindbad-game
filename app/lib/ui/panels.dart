@@ -50,7 +50,6 @@ class ActionPanel extends StatelessWidget {
         if (s.option('takeLoss') != null) GameButton('Verlust hinnehmen', icon: 'verlassen', tone: Tone.red, onPressed: _go({'type': 'takeLoss'})),
       ]),
       'fight' => (figureName(j['figure'] as String), [
-        _Scene('kampf-${figureArt(j['figure'] as String)}'),
         Text((j['figure'] as String).startsWith('pirates') ? 'Wirf den Würfel. 1 bis 3 kosten dich Beute, ab 4 entkommst du, mit 6 siegst du.' : 'Wirf den Würfel. Bei 1 stirbst du, ab 2 entkommst du, mit 6 siegst du.', style: strong),
         ..._combos(),
       ]),
@@ -58,7 +57,7 @@ class ActionPanel extends StatelessWidget {
         _CardLine(card!),
         _GoodsForm(key: ValueKey(s.version), max: goodsOf(s.option('stake')?['max']), button: 'Setzen', icon: 'wuerfeln', submit: enabled ? (g) => act({'type': 'stake', 'goods': g}) : null),
       ]),
-      'merchant' => ('Der Händler', [_CardLine(card!), ..._sell(), GameButton('Weiterfahren', icon: 'segeln', onPressed: _go({'type': 'endTurn'}))]),
+      'merchant' => ('Der Händler', [_CardLine(card!), ..._sell()]),
       'challenge' || 'counter' => ('Zweikampf?', [
         Text(phase.type == 'counter' ? 'Du darfst ${s.name(g.turn)} herausfordern.' : 'Hier liegt noch jemand vor Anker. Fordere ihn heraus und nimm dir einen Preis.', style: body),
         for (final o in s.all('challenge'))
@@ -86,7 +85,7 @@ class ActionPanel extends StatelessWidget {
         ..._combos(type: 'raise'),
         if (s.option('giveUp') != null) GameButton('Aufgeben', icon: 'schliessen', tone: Tone.red, onPressed: _go({'type': 'giveUp'})),
       ]),
-      'port' => (placeText(j['city'] as String, 'city'), _port(context)),
+      'port' => (placeText(j['city'] as String, 'city'), [if (MediaQuery.sizeOf(context).height > 760) _Scene(j['city'] as String), ..._port(context)]),
       'trade' => ('Ein Angebot', [
         Text('${s.name(j['from'] as int)} bietet dir', style: body),
         _Deal(j['give'], good: true),
@@ -105,6 +104,8 @@ class ActionPanel extends StatelessWidget {
           Semantics(header: true, liveRegion: true, child: Text(heading, style: title)),
           const SizedBox(height: 8),
           Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(3), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 9, children: content))),
+          // Bleibt sichtbar, auch wenn die Angebote darüber scrollen
+          if (s.option('endTurn') != null) Padding(padding: const EdgeInsets.fromLTRB(3, 10, 3, 0), child: GameButton(phase.type == 'port' ? 'Zug beenden' : 'Weiterfahren', icon: 'segeln', tone: Tone.red, onPressed: _go({'type': 'endTurn'}))),
         ],
       ),
     );
@@ -163,7 +164,6 @@ class ActionPanel extends StatelessWidget {
     for (final o in s.all('offerTrade'))
       _Row(portrait: s.seat(o['seat'] as int).color, text: 'Mit ${s.name(o['seat'] as int)} tauschen', sub: 'Noch ${o['left']} ${o['left'] == 1 ? 'Angebot' : 'Angebote'} bei diesem Besuch', onPressed: enabled ? () => _offer(context, o['seat'] as int) : null),
     if (s.options.length == 1) const Text('Hier kannst du gerade nichts kaufen oder verkaufen.', style: body),
-    GameButton('Zug beenden', icon: 'segeln', tone: Tone.red, onPressed: _go({'type': 'endTurn'})),
   ];
 
   void _offer(BuildContext context, int seat) {
@@ -217,7 +217,7 @@ class _Scene extends StatelessWidget {
     foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(7), border: Border.all(color: ink, width: 2.5)),
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(borderRadius: BorderRadius.circular(7)),
-    child: AspectRatio(aspectRatio: 2.4, child: Image(image: art('szenen/$name'), fit: BoxFit.cover, excludeFromSemantics: true)),
+    child: AspectRatio(aspectRatio: 3.2, child: Image(image: art('szenen/$name'), fit: BoxFit.cover, excludeFromSemantics: true)),
   );
 }
 

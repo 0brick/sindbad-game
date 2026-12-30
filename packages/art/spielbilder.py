@@ -11,7 +11,8 @@ from PIL import Image
 WURZEL = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 BILDER = os.path.join(WURZEL, 'assets', 'images'); ZIEL = os.path.join(WURZEL, 'app', 'assets', 'bilder')
 M = json.load(open(os.path.join(BILDER, 'manifest.json')))
-UNNOETIG = ('ui/hintergrund', 'ui/zeiger', 'ui/laden', 'ui/am-zug', 'karten/ablage')          # ersetzt die 3D-Szene oder ein Animationsmodell
+UNNOETIG = ('ui/hintergrund', 'ui/zeiger', 'ui/laden', 'ui/am-zug', 'karten/ablage',
+            *(f'szenen/{n}' for n in ('kampf', 'hoehle', 'bekannte', 'unerforschte', 'wagnis', 'gluecksspiel', 'zweikampf', 'sieg')))          # ersetzt die 3D-Szene oder ein Animationsmodell
 
 
 def gebraucht(k, e):
