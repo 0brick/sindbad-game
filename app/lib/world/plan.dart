@@ -29,6 +29,14 @@ class PlanRoute {
   Offset at(double t) => start * ((1 - t) * (1 - t)) + bend * (2 * t * (1 - t)) + end * (t * t);
 }
 
+/// Ein wählbarer Weg an einer Gabelung: alle Strecken, die noch befahrbar sind, und die Felder, auf denen die Fahrt enden kann
+class Course {
+  Course(this.first, this.legs, this.ends);
+  final String first;
+  final Set<(String, String)> legs;
+  final Set<String> ends;
+}
+
 class PlanSprite {
   PlanSprite(Map<String, dynamic> j)
     : model = (j['asset'] as String).split('/').last,
@@ -88,6 +96,30 @@ class Plan {
   }
 
   Offset get half => Offset(width / 2 / unit, height / 2 / unit);
+
+  /// Mitte eines Felds für Ringe und Zeichen, bei Städten das Hafenbecken
+  Offset spot(String node) => toWorld(basins[node] ?? nodes[node]!.at);
+
+  /// Wohin `steps` Felder führen, wenn das nächste `first` ist. Hinter weiteren Gabelungen zählen alle Arme, in Basra endet jede Fahrt.
+  Course course(String from, String first, int steps) {
+    final legs = {(from, first)}, ends = <String>{};
+    var heads = {first};
+    for (var left = steps - 1; left > 0; left--) {
+      final next = <String>{};
+      for (final at in heads) {
+        if (at == 'basra') {
+          ends.add(at);
+          continue;
+        }
+        for (final to in nodes[at]!.next) {
+          legs.add((at, to));
+          next.add(to);
+        }
+      }
+      heads = next;
+    }
+    return Course(first, legs, ends..addAll(heads));
+  }
 
   /// Seeweg über mehrere Felder als dichte Punktfolge in Weltkoordinaten
   List<Offset> voyage(List<String> path) {

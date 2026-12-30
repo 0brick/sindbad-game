@@ -1,4 +1,5 @@
 import 'rules.dart';
+import 'world/plan.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -102,4 +103,7 @@ class Snapshot {
   Json? option(String type) => options.where((o) => o['type'] == type).firstOrNull;
   Iterable<Json> all(String type) => options.where((o) => o['type'] == type);
   bool get myDecision => options.isNotEmpty;
+
+  /// Die Wege, zwischen denen der eigene Platz gerade wählt, in der Reihenfolge der Aktionen
+  List<Course> courses(Plan plan) => [for (final o in all('chooseRoute')) plan.course(game!.player(you).node, o['node'] as String, game!.phase.json['steps'] as int)];
 }

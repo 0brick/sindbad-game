@@ -13,6 +13,7 @@ import '../texts.dart';
 import '../world/dice_tray.dart';
 import '../world/effects.dart';
 import '../world/plan.dart';
+import '../world/rig.dart';
 import '../world/stage.dart';
 
 /// Text, der über einer Stelle der Karte aufsteigt
@@ -192,12 +193,22 @@ class Director extends ChangeNotifier {
       dice.disarm();
     }
     final ways = [for (final o in s.options) if (o['type'] == 'chooseRoute' || o['type'] == 'chooseTarget') o['node'] as String];
-    stage.markFields(ways);
-    if (ways.isNotEmpty) {
-      final points = [for (final w in ways) plan.toWorld(plan.basins[w] ?? plan.nodes[w]!.at), stage.ships[s.you]?.at ?? Offset.zero];
-      final mid = points.reduce((a, b) => a + b) / points.length.toDouble(), wide = points.map((p) => (p - mid).distance).reduce(math.max);
-      _fly(mid, distance: math.max(15, wide * 3.6));
-    }
+    stage.markFields(ways, courses: s.courses(plan));
+    if (ways.isNotEmpty) showWays();
+  }
+
+  /// Rückt die eigene Feluke und alles Wählbare ins Bild, an Gabelungen bis zum Ende der Fahrt.
+  void showWays() {
+    final s = shown!, courses = s.courses(plan);
+    final points = [
+      stage.ships[s.you]?.at ?? Offset.zero,
+      for (final o in s.all('chooseTarget')) plan.spot(o['node'] as String),
+      for (final c in courses)
+        for (final (_, to) in c.legs) plan.spot(to),
+    ];
+    final xs = points.map((p) => p.dx), ys = points.map((p) => p.dy), view = PlatformDispatcher.instance.views.first.physicalSize;
+    final mid = Offset(xs.reduce(math.min) + xs.reduce(math.max), ys.reduce(math.min) + ys.reduce(math.max)) / 2;
+    _fly(mid, distance: Rig.fit(points, mid, view.isEmpty ? 1 : view.aspectRatio));
   }
 
   void _thrown() {

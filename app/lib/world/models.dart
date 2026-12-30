@@ -3,17 +3,22 @@ import 'package:vector_math/vector_math.dart' as vm;
 
 /// Lädt Modelle und gibt ihnen den Tuschelook. Jede Datei wird nur einmal gelesen.
 class Models {
-  Models._(this.matt, this.shine, this.glow, this.bolt, this.jewel);
+  Models._(this.matt, this.shine, this.glow, this.bolt, this.jewel, this.courses);
 
   final FmatMaterial matt, shine, glow, bolt, jewel;
 
+  /// Leuchtfarben der beiden Wege an einer Gabelung, passend zu `courseColors` der Oberfläche
+  final List<FmatMaterial> courses;
+
   static Future<Models> load() async {
-    final [matt, shine, glow, bolt, jewel] = await Future.wait([for (var i = 0; i < 5; i++) loadFmatMaterial('assets/stoffe/tusche.fmat')]);
+    final [matt, shine, glow, bolt, jewel, east, west] = await Future.wait([for (var i = 0; i < 7; i++) loadFmatMaterial('assets/stoffe/tusche.fmat')]);
     shine.parameters.setFloat('metall', 1);
     glow.parameters.setVec4('glut', vm.Vector4(1.0, .62, .14, 1));
     bolt.parameters.setVec4('glut', vm.Vector4(1.6, 2.2, 3.2, 1));
     jewel.parameters.setVec4('glut', vm.Vector4(1, .5, .06, .4));
-    return Models._(matt, shine, glow, bolt, jewel);
+    east.parameters.setVec4('glut', vm.Vector4(1, .72, .05, 1));
+    west.parameters.setVec4('glut', vm.Vector4(.85, .04, .38, 1));
+    return Models._(matt, shine, glow, bolt, jewel, [east, west]);
   }
 
   Future<Node> get(String name, {double scale = 1, bool shadow = true}) async {

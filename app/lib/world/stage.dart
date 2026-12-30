@@ -67,7 +67,12 @@ class Stage {
   final _map = Node(name: 'karte');
   final _sprites = <(Node, Offset, double)>[];
   final _drifters = <_Drifter>[];
-  final _marks = <(Node, String)>[];
+  /// Antippbare Stellen und das Feld, das dort gewählt wird
+  final _marks = <(Offset, String)>[];
+  final _marked = <Node>[], _gems = <Node>[];
+
+  /// Ringe mit ihrer Größe
+  final _rings = <(Node, double)>[];
   final _treasures = <String, Node>{};
   final _actors = <Actor>[];
   final _lamps = <PointLight>[];
@@ -164,10 +169,10 @@ class Stage {
   /// Legt eine neue Karte auf den Tisch. Mit `grow` wächst sie von Basra aus aus dem Papier.
   Future<void> setPlan(Plan next, {bool grow = false, void Function(double)? onProgress}) async {
     plan = next;
+    markFields(const []);
     _map.removeAll();
     _sprites.clear();
     _drifters.clear();
-    _marks.clear();
     _treasures.clear();
     ships.clear();
     figures.clear();
@@ -392,39 +397,58 @@ class Stage {
     }
   }
 
-  /// Hebt wählbare Felder hervor.
-  void markFields(Iterable<String> ids) {
-    for (final (node, _) in _marks) {
+  /// Hebt wählbare Felder hervor. Mit `courses` in derselben Reihenfolge auch die Wege dorthin und weiter bis zum Ende der Fahrt.
+  void markFields(Iterable<String> ids, {List<Course> courses = const []}) {
+    for (final node in _marked) {
       _map.remove(node);
     }
+    _marked.clear();
     _marks.clear();
-    for (final id in ids) {
-      final base = plan!.basins[id] ?? plan!.nodes[id]!.at, p = plan!.toWorld(base), k = plan!.scale;
-      final node = Node(name: 'marke-$id')
-        ..position = vm.Vector3(p.dx, .06, p.dy)
-        ..add(
-          Node(mesh: Mesh(_ringGeometry, models.glow))
-            ..scale = vm.Vector3.all(1.95 * k)
-            ..shadowCastingMode = ShadowCastingMode.off,
-        )
-        ..add(
-          Node(mesh: Mesh(_gemGeometry, models.jewel))
-            ..scale = vm.Vector3.all(.5)
-            ..shadowCastingMode = ShadowCastingMode.off,
-        );
+    _rings.clear();
+    _gems.clear();
+    final k = plan?.scale ?? 1;
+    Node add(Geometry geometry, Material material, Offset at, double y) {
+      final node = Node(mesh: Mesh(geometry, material))
+        ..position = vm.Vector3(at.dx, y, at.dy)
+        ..shadowCastingMode = ShadowCastingMode.off;
       _map.add(node);
-      _marks.add((node, id));
+      _marked.add(node);
+      return node;
+    }
+
+    for (final (i, id) in ids.indexed) {
+      final p = plan!.spot(id), course = courses.elementAtOrNull(i);
+      _marks.add((p, id));
+      _rings.add((add(_ringGeometry, course == null ? models.glow : models.courses[i % 2], p, .06), 1));
+      if (course == null) {
+        _gems.add(add(_gemGeometry, models.jewel, p, 2.7)..scale = vm.Vector3.all(.5));
+        continue;
+      }
+      bool shared(bool Function(Course) test) => courses.any((c) => c != course && test(c));
+      for (final leg in course.legs) {
+        // Teilen sich beide Wege eine Strecke, laufen sie nebeneinander
+        final lane = shared((c) => c.legs.contains(leg)) ? (i.isEven ? -.24 : .24) * k : 0.0;
+        if (_ribbon(leg, lane: lane, dashed: i.isOdd) case final band?) add(band, models.courses[i % 2], Offset.zero, .05);
+      }
+      for (final end in course.ends) {
+        final both = shared((c) => c.ends.contains(end)), at = plan!.spot(end);
+        _gems.add(add(_gemGeometry, models.courses[i % 2], at + Offset(both ? (i.isEven ? -.5 : .5) * k : 0, 0), 2.7)..scale = vm.Vector3.all(.5));
+        // Enden beide am selben Feld, liegt ein Ring im anderen
+        if (end != id) _rings.add((add(_ringGeometry, models.courses[i % 2], at, .06), both && i.isOdd ? .84 : 1));
+        // Wo beide enden können, sagt das Ziel nichts über den Weg
+        if (!both && end != id && !courses.any((c) => c.first == end)) _marks.add((at, id));
+      }
     }
   }
 
-  /// Hervorgehobenes Feld unter einem Bildpunkt
+  /// Hervorgehobenes Feld unter einem Bildpunkt; ein Fahrtziel steht für den Weg dorthin
   String? markAt(Offset point, Size view) {
     final p = rig.ground(point, view);
     if (p == null) return null;
     String? best;
     var near = 3.2;
-    for (final (node, id) in _marks) {
-      final d = (Offset(node.position.x, node.position.z) - p).distance;
+    for (final (at, id) in _marks) {
+      final d = (at - p).distance;
       if (d < near) (near, best) = (d, id);
     }
     return best;
@@ -480,11 +504,13 @@ class Stage {
     for (final ship in [...ships.values]) {
       _advance(ship, dt);
     }
-    for (final (i, (node, _)) in _marks.indexed) {
-      final beat = .5 + .5 * math.sin(time * 3.2 + i);
-      node.children[0].scale = vm.Vector3.all((1.85 + .16 * beat) * plan!.scale);
-      node.children[1]
-        ..position = vm.Vector3(0, 2.7 + .25 * beat, 0)
+    double beat(int i) => .5 + .5 * math.sin(time * 3.2 + i);
+    for (final (i, (node, size)) in _rings.indexed) {
+      node.scale = vm.Vector3.all(size * (1.85 + .16 * beat(i)) * plan!.scale);
+    }
+    for (final (i, node) in _gems.indexed) {
+      node
+        ..position = vm.Vector3(node.position.x, 2.7 + .25 * beat(i), node.position.z)
         ..rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), time * 2);
     }
     final active = ships[activeSeat];
@@ -650,6 +676,31 @@ class Stage {
         final a = i * 3 + r, c = a + 3;
         b.addQuad(a, a + 1, c + 1, c, outwardHint: vm.Vector3(0, 1, 0));
       }
+    }
+    return b.build();
+  }
+
+  /// Farbband über einem Seeweg, `lane` seitlich versetzt; `null`, wenn der Plan die Strecke nicht zeichnet
+  Geometry? _ribbon((String, String) leg, {required double lane, required bool dashed}) {
+    final route = plan!.routes.where((r) => (r.from, r.to) == leg).firstOrNull;
+    if (route == null) return null;
+    const n = 48;
+    final k = plan!.scale, half = (lane == 0 ? .24 : .16) * k, b = GeometryBuilder(), up = vm.Vector3(0, 1, 0);
+    final points = [for (var i = 0; i <= n; i++) plan!.toWorld(route.at(i / n))];
+    var gone = 0.0;
+    (int, int)? last;
+    for (var i = 0; i <= n; i++) {
+      final along = points[math.min(n, i + 1)] - points[math.max(0, i - 1)], side = Offset(-along.dy, along.dx) / math.max(1e-6, along.distance);
+      if (i > 0) gone += (points[i] - points[i - 1]).distance;
+      // Der erste Strich ist nie eine Lücke, sonst fehlte kurzen Strecken das Band
+      if (dashed && gone % (1.15 * k) > .75 * k) {
+        last = null;
+        continue;
+      }
+      final l = points[i] + side * (lane - half), r = points[i] + side * (lane + half);
+      final now = (b.addVertex(vm.Vector3(l.dx, 0, l.dy)), b.addVertex(vm.Vector3(r.dx, 0, r.dy)));
+      if (last case final p?) b.addQuad(p.$1, p.$2, now.$2, now.$1, outwardHint: up);
+      last = now;
     }
     return b.build();
   }

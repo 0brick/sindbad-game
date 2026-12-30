@@ -19,7 +19,8 @@ class Rig {
   double _time = 0;
   ({Offset target, double distance, double yaw, double t, double seconds})? _from;
 
-  double get pitch => vm.radians(36 + 30 * smooth(10, 58, distance));
+  static double _pitch(double distance) => vm.radians(36 + 30 * smooth(10, 58, distance));
+  double get pitch => _pitch(distance);
 
   /// Verschiebt den Ausschnitt um eine Strecke auf der Karte.
   void pan(Offset world) {
@@ -52,6 +53,22 @@ class Rig {
       this.distance = _wantDistance;
       this.yaw = _wantYaw;
     }
+  }
+
+  /// Kleinster Abstand, aus dem bei Blick auf `mid` nach Norden alle Punkte mit Rand ins Bild passen
+  static double fit(Iterable<Offset> points, Offset mid, double aspect) {
+    const step = 1.0;
+    final tan = math.tan(fov / 2);
+    var d = 15.0;
+    bool inside(Offset p) {
+      final look = _pitch(d), q = p - mid, depth = d - q.dy * math.cos(look);
+      return depth > 0 && q.dx.abs() < .76 * depth * tan * aspect && q.dy.abs() * math.sin(look) < .68 * depth * tan;
+    }
+
+    while (d < far && !points.every(inside)) {
+      d += step;
+    }
+    return math.min(d, far);
   }
 
   void update(double dt) {
