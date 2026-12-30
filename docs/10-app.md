@@ -31,6 +31,16 @@ flowchart LR
 
 **Die Regie zeigt nie den neuesten Stand, sondern den gerade erzählten.** Ansichten kommen in eine Warteschlange. Der `Director` spielt zu jeder die Ereignisse nacheinander ab und gibt erst danach die Bedienung frei. Hängt er mehr als vier Ansichten hinterher, springt er direkt zum Stand. Der Knopf mit dem Doppelpfeil spult vor.
 
+Handel im Hafen hält niemanden auf: Bleibt die Entscheidung beim eigenen Platz und bewegt sich auf der Karte nichts, gilt der neue Stand sofort (`Director._small`). Töne und aufsteigende Zahlen laufen nebenher, die Tafel bleibt stehen und bedienbar. Auch beim eigenen Wurf bleibt sie offen, gesperrt, bis der Würfel liegt.
+
+## Übergänge
+
+Nichts erscheint oder verschwindet hart. `Morph` in `ui/kit.dart` blendet um, sobald sein Inhalt einen anderen Schlüssel trägt, und zieht dabei die eigene Größe nach, damit Nachbarn gleiten statt springen. Daran hängen Würfelschale, Tafel, Banner, Untertitel, Handkarten und die ganzen Bildschirme. Was ausblendet, nimmt keine Klicks mehr an und ist für Vorleseprogramme schon weg. In der Tafel bleibt das Pergament liegen, nur die Schrift darauf wechselt. Geld und Waren zählen hoch und herunter (`Count`).
+
+## Fahrt
+
+`world/seaway.dart` legt den Kurs: Die gezeichneten Wege geben die Richtung vor, ein gespanntes Band glättet sie und hält Abstand zum Ufer. Die Feluke dreht erst bei, nimmt weich Fahrt auf, legt sich in die Kurve und rollt aus. Die Kamera fährt mit, bis jemand die Karte verschiebt. Wird ein Kameraflug unterbrochen, übernimmt der nächste den Schwung. `test/fahrt_test.dart` prüft jeden Weg der Karte auf Haken und Landberührung.
+
 ## 3D-Bibliothek
 
 [`flutter_scene`](https://pub.dev/packages/flutter_scene) 0.25.1, MIT-Lizenz. Sie rendert unter Android, iOS, Windows und Linux über Flutter GPU, im Browser über WebGL 2. Flutter GPU ist je Plattform eingeschaltet:
@@ -101,7 +111,7 @@ Der Erzähler meldet sich an den großen Stellen, jeder Anlass höchstens einmal
 - Alles geht mit Tastatur, Maus und Finger. Was sich ziehen lässt, hat auch einen Knopf.
 - Die Karte nennt mögliche Ziele zusätzlich als Liste mit Himmelsrichtung und Ortsname, an Gabelungen auch, wo die Fahrt enden kann. Die beiden Wege unterscheiden sich nicht nur in der Farbe, der zweite ist gestrichelt.
 - Ansagen, Ereignisse und Erzähler sind für Vorleseprogramme als Live-Bereich ausgezeichnet.
-- „Weniger Bewegung“ schaltet Kameraflüge, Ruckeln und Blitze ab. Voreinstellung ist die des Systems.
+- „Weniger Bewegung“ schaltet Kameraflüge, Ruckeln, Blitze und alle Übergänge ab. Voreinstellung ist die des Systems.
 - Tafeln passen auch bei 140 % Schriftgröße in ein 308 Pixel breites Fenster, das prüft `test/panels_test.dart`.
 
 ## Bauen
