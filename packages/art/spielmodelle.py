@@ -63,16 +63,38 @@ def kanten(m, grad=38):
     return {**{k: m[k][ecke[erst]] for k in m if k not in 'FN'}, 'N': N[erst].astype(np.float32), 'F': inv.reshape(-1, 3)}
 
 
-def vereinfache(m, ziel, farbe=1.6):
-    """Quadrik-Vereinfachung, die Kanten in Richtung und Farbe achtet."""
+def vereinfache(m, ziel, farbe=1.6, kleines=False):
+    """Quadrik-Vereinfachung, die Kanten in Richtung und Farbe achtet. Ohne `kleines` dürfen lose Kleinteile ganz verschwinden."""
     m = verschweisse(m)
     if len(m['F']) > ziel:
         attr = np.ascontiguousarray(np.column_stack([m['N'] * .3, m['C'] * farbe, m['Z'][:, None]]).astype(np.float32)); gew = np.ones(attr.shape[1], np.float32)
         idx = np.ascontiguousarray(m['F'].reshape(-1).astype(np.uint32)); aus = np.zeros_like(idx); lage = np.ascontiguousarray(m['V'])
-        z = lambda a: a.ctypes.data; n = LIB.meshopt_simplifyWithAttributes(z(aus), z(idx), len(idx), z(lage), len(lage), 12, z(attr), attr.shape[1] * 4, z(gew), attr.shape[1], None, ziel * 3, .05, 8, None)
+        z = lambda a: a.ctypes.data; n = LIB.meshopt_simplifyWithAttributes(z(aus), z(idx), len(idx), z(lage), len(lage), 12, z(attr), attr.shape[1] * 4, z(gew), attr.shape[1], None, ziel * 3, .05, 0 if kleines else 8, None)
         if n > ziel * 4.5: print('nur bis %d statt %d Dreiecke vereinfacht' % (n // 3, ziel))
         m = nimm(m, aus[:n].reshape(-1, 3).astype(np.int64))
     return kanten(m)
+
+
+def teile(m):
+    """Nummer des zusammenhängenden Teils je Dreieck."""
+    F = m['F']; p = np.arange(len(m['V']))
+    while True:
+        q = p.copy(); [np.minimum.at(q, F[:, i], q[F].min(1)) for i in range(3)]; q = q[q]
+        if (q == p).all(): return np.unique(p[F[:, 0]], return_inverse=True)[1].reshape(-1)
+        p = q
+
+
+def vereinfache_teile(m, ziel, farbe=.5, wenigstens=160):
+    """Vereinfacht jedes Teil für sich. Sonst opfert das gemeinsame Budget kleine Kuppeln, Zinnen und Palmenstämme zuerst."""
+    m = verschweisse(m); V, F = m['V'], m['F']; t = teile(m); n = np.bincount(t)
+    w = np.sqrt(np.bincount(t, np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1))); lo, hi = 0., 1e7
+    budget = lambda x: np.minimum(n, np.maximum(wenigstens, x * w)).astype(int)
+    for _ in range(50): x = (lo + hi) / 2; lo, hi = (x, hi) if budget(x).sum() < ziel else (lo, x)
+    return vereine_netze([vereinfache(nimm(m, F[t == i]), int(b), farbe, True) for i, b in enumerate(budget(lo))])
+
+
+def vereine_netze(l):
+    n = np.cumsum([0] + [len(m['V']) for m in l]); return {**{k: np.concatenate([m[k] for m in l]) for k in l[0] if k != 'F'}, 'F': np.concatenate([m['F'] + a for m, a in zip(l, n)])}
 
 
 def abstand_kleiner(s, P, tief):
@@ -139,7 +161,7 @@ def fest(key):
     m = vereine(prims); vorher = len(m['F']); s = modelle.baue_szene(key, extras['bildnummer'] - 1)
     weg = abstand_kleiner(s, m['V'], .012)
     if key.startswith('spielplan/'): weg |= m['V'][:, 1] < -.14                # liegt unter Wasser oder im Boden
-    return vereinfache(nimm(m, m['F'][~weg[m['F']].all(1)]), FEST[key]), vorher
+    return vereinfache_teile(nimm(m, m['F'][~weg[m['F']].all(1)]), FEST[key]), vorher
 
 
 # ---------------------------------------------------------------- Neue feste Modelle
@@ -316,7 +338,7 @@ def skelett(name, stelle, ablaeufe, ziel, zusatz=None, gleich=4e-3):
         if t is None: t = len(vertreter); vertreter.append(b)
         neu_[b] = t
     for q, wahl, m in netze:
-        m = vereinfache(m, max(200, round(ziel * len(m['F']) / summe))); f0 = 0 if q is grund else n0 - v
+        m = vereinfache_teile(m, max(200, round(ziel * len(m['F']) / summe)), 1.6, 60); f0 = 0 if q is grund else n0 - v
         ids = {i: ref[i if q is grund else n0 + i - v] for i in wahl}; W = anteile(q, m, {i: k for i, k in ids.items() if q.prims[i]['op'] != 2})  if q is grund else anteile_ab(q, m, ids)
         W2 = np.zeros((len(W), len(vertreter))); np.add.at(W2.T, neu_[:W.shape[1]] if q is grund else neu_[min(min(k) for k in ids.values()):][:W.shape[1]], W.T)
         J = np.argsort(-W2, 1)[:, :4]; G = np.take_along_axis(W2, J, 1); G[G < .02] = 0; G /= G.sum(1, keepdims=True); m['J'], m['W'] = J, G; fertig.append(m)
