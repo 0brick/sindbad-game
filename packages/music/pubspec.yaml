@@ -1,0 +1,11 @@
+name: sindbad_music
+description: Musikdateien des Spiels als Assets für die App in app/
+publish_to: 'none'
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+flutter:
+  assets:
+    - assets/
