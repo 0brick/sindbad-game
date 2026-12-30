@@ -113,6 +113,8 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
       'referrer-policy': 'no-referrer',
       'x-robots-tag': 'noindex, nofollow',
       'cross-origin-opener-policy': 'same-origin',
+      // Zusammen mit der Zeile darüber darf Flutter in mehreren Threads zeichnen
+      'cross-origin-embedder-policy': 'require-corp',
       'cross-origin-resource-policy': 'same-origin',
       ...(config.secure && { 'strict-transport-security': 'max-age=31536000' }),
       ...(request.url.startsWith('/api/') && { 'cache-control': 'no-store' }),
