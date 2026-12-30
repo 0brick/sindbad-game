@@ -1,6 +1,6 @@
 import type { Action } from './actions.ts'
 import {
-  basraPrices, board, buyPrices, figures, GOAL, START_MONEY, storyGoods, SUPPLY, TROPHY_VALUE, type Figure,
+  basraPrices, buyPrices, fixedWorld, GOAL, START_MONEY, storyGoods, SUPPLY, TROPHY_VALUE, type Figure, type World,
 } from './board.ts'
 import { cardById, cards, typeOf } from './cards.ts'
 import { comboChoices, comboOf, compareCombos, type Combo, type ComboChoice } from './combos.ts'
@@ -22,13 +22,14 @@ export interface Result {
 
 type PhaseOf<T extends Phase['type']> = Extract<Phase, { type: T }>
 
-export function createGame(seats: number[], variants: Variants, random: Random): Result {
+export function createGame(seats: number[], variants: Variants, random: Random, world: World = fixedWorld): Result {
   const supply = Object.fromEntries(GOODS.map((g) => [g, SUPPLY])) as Goods
   supply.pearl -= 14
   supply.ivory -= 7
   const start = seats[random(seats.length)]!
   const state: State = {
     variants,
+    world,
     players: seats.map((seat, i) => ({
       seat, node: 'basra', money: START_MONEY, vault: 0, goods: noGoods(), trophies: [], hand: [],
       skip: 0, dead: false, out: false, arrival: i,
@@ -37,7 +38,7 @@ export function createGame(seats: number[], variants: Variants, random: Random):
     turnNo: 1,
     round: 1,
     arrivals: seats.length,
-    figures: { ...figures },
+    figures: { ...world.figures },
     supply,
     treasures: {
       'thieves-cave': { money: 0, goods: { ...noGoods(), pearl: 14 }, trophies: [] },
@@ -128,7 +129,7 @@ function canAccept(p: Player, card: number): boolean {
 }
 
 /** Schritte von `from` nach `to` in Pfeilrichtung, ohne Basra zu durchqueren */
-function distance(from: string, to: string): number {
+function distance(board: World['nodes'], from: string, to: string): number {
   const seen = new Set([from])
   let front = [from]
   for (let steps = 1; front.length > 0; steps++) {
@@ -199,8 +200,6 @@ class Table {
     this.#discard(p.hand.splice(0))
 
     const left = s.players.filter((q) => !q.out)
-    if (left.length === 1) return this.#finish(null)
-
     const inDuel = (phase.type === 'prize' || phase.type === 'duel') && (phase.attacker === seat || phase.defender === seat)
     if (phase.type === 'duel' && inDuel) {
       // Der Verbliebene bekommt seine Karten zurück, der Kampf gilt als nicht geführt.
@@ -211,11 +210,9 @@ class Table {
       this.#discard(mine)
       other.hand.push(...theirs)
     }
-    if (s.turn === seat) {
-      if ('card' in phase) this.#discard([phase.card])
-      return this.#endTurn()
-    }
-    if (inDuel) return this.#endTurn()
+    if ('card' in phase && (s.turn === seat || left.length === 1)) this.#discard([phase.card])
+    if (left.length === 1) return this.#finish(null)
+    if (s.turn === seat || inDuel) return this.#endTurn()
     if (phase.type === 'trade' && phase.seat === seat) {
       const { city, told, offers, from } = phase
       s.phase = { type: 'port', seat: from, city, told, offers }
@@ -243,13 +240,15 @@ class Table {
     this.#sail(p, value)
   }
 
+  #node(id: string) { return this.s.world.nodes[id]! }
+
   /** Zieht bis zur nächsten Gabelung oder bis die Schritte aufgebraucht sind. In Basra verfällt der Rest. */
   #sail(p: Player, steps: number, first?: string) {
     const path: string[] = []
     let next = first
     let options: string[] = []
     while (steps > 0 && (path.length === 0 || p.node !== 'basra')) {
-      options = board[p.node]!.next
+      options = this.#node(p.node).next
       if (!next && options.length > 1) break
       p.node = next ?? options[0]!
       next = undefined
@@ -271,7 +270,7 @@ class Table {
   #arrive(p: Player) {
     const { s } = this
     p.arrival = s.arrivals++
-    const { kind } = board[p.node]!
+    const { kind } = this.#node(p.node)
     const figure = this.#figureAt(p.node)
     if (figure) {
       this.events.push({ type: 'fight', seat: p.seat, figure })
@@ -293,7 +292,7 @@ class Table {
 
   #draw(p: Player) {
     const { s } = this
-    const { kind } = board[p.node]!
+    const { kind } = this.#node(p.node)
     if (kind === 'cave') return this.#endTurn()
     const color = kind === 'yellow' ? 'yellow' : 'green'
     if (s.decks[color].length === 0) {
@@ -364,8 +363,8 @@ class Table {
       }
       case 'follow': {
         const reach = s.players
-          .filter((q) => q !== p && !q.out && !q.dead && q.node !== p.node && board[q.node]!.kind !== 'cave')
-          .map((q) => ({ node: q.node, far: effect.direction === 'ahead' ? distance(p.node, q.node) : distance(q.node, p.node) }))
+          .filter((q) => q !== p && !q.out && !q.dead && q.node !== p.node && this.#node(q.node).kind !== 'cave')
+          .map((q) => ({ node: q.node, far: effect.direction === 'ahead' ? distance(s.world.nodes, p.node, q.node) : distance(s.world.nodes, q.node, p.node) }))
         const nearest = Math.min(...reach.map((r) => r.far))
         if (nearest === Infinity) return this.#noEffect(p, card)
         const options = [...new Set(reach.filter((r) => r.far === nearest).map((r) => r.node))]
@@ -801,7 +800,7 @@ class Table {
     const pile = (this.s.treasures[to] ??= { money: 0, goods: noGoods(), trophies: [] })
     addHoard(pile, lost)
     this.events.push({ type: 'lost', seat: p.seat, to, ...lost })
-    if (board[to]!.kind !== 'cave') return
+    if (this.#node(to).kind !== 'cave') return
     const [first] = this.s.players
       .filter((q) => q.node === to && !q.out && !q.dead)
       .sort((a, b) => a.arrival - b.arrival)

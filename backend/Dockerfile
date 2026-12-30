@@ -10,11 +10,13 @@ RUN npm run build && npm prune --omit=dev
 
 FROM node:26-alpine
 ENV NODE_ENV=production
-WORKDIR /app
+# Gleiche Ordner wie im Repo, denn der Server lädt den Kartengenerator über einen relativen Pfad.
+WORKDIR /app/backend
 RUN mkdir /data && chown node:node /data
 COPY --from=build /app/backend/package.json ./
 COPY --from=build /app/backend/node_modules ./node_modules
 COPY --from=build /app/backend/admin/dist ./admin/dist
+COPY packages/board/src /app/packages/board/src
 COPY backend/src ./src
 USER node
 EXPOSE 8080

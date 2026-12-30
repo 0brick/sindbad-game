@@ -1,11 +1,5 @@
 import type { Good } from './types.ts'
 
-/**
- * Ersatz-Spielplan [ASSUMED], bis ein Foto des Originals vorliegt (docs/02-spielregeln.md, Abschnitt 8).
- *
- * Belegt sind nur die Zugänge nach Bur und der Ausgang der Piratenhöhle. Die drei Routen
- * nehmen an Länge und Gefahr ab: Souan, Ayr, Nhill.
- */
 export type NodeKind = 'green' | 'yellow' | 'monster' | 'pirates' | 'city' | 'cave'
 
 export interface BoardNode {
@@ -17,8 +11,24 @@ export interface BoardNode {
   y: number
 }
 
+/** Plan einer Partie: Felder in Planeinheiten und Startfelder der Figuren */
+export interface World {
+  /** Startwert, aus dem der Plan entstand */
+  seed: string
+  width: number
+  height: number
+  nodes: Record<string, BoardNode>
+  figures: Record<Figure, string>
+}
+
 const node = (kind: NodeKind, x: number, y: number, ...next: string[]): BoardNode => ({ kind, x, y, next })
 
+/**
+ * Fester Ersatzplan [ASSUMED] für Tests und für Partien, die vor den erzeugten Plänen begonnen wurden.
+ *
+ * Belegt sind nur die Zugänge nach Bur und der Ausgang der Piratenhöhle. Die drei Routen
+ * nehmen an Länge und Gefahr ab: Souan, Ayr, Nhill.
+ */
 export const board: Record<string, BoardNode> = {
   'basra': node('city', 500, 90, 'nhill-1', 'ayr-1', 'souan-1'),
 
@@ -93,6 +103,8 @@ export const figures: Record<Figure, string> = {
   'pirates-3': 'souan-3',
   'pirates-4': 'skull-1',
 }
+
+export const fixedWorld: World = { seed: 'fest', width: 1000, height: 700, nodes: board, figures }
 
 /** Kaufpreise. Bur ist durch ein Foto belegt, die übrigen sind [ASSUMED]. */
 export const buyPrices: Record<string, Partial<Record<Good, number>>> = {

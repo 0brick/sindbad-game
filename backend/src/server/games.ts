@@ -1,9 +1,10 @@
 import { randomInt } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { WebSocket } from 'ws'
+import { dress, generate, type Plan } from '../../../packages/board/src/index.ts'
 import {
-  apply, autoAction, createGame, forLog, IllegalAction, legalActions, removePlayer, viewFor,
-  type Action, type GameEvent, type LogEvent, type Option, type Result, type State, type Variants, type View,
+  apply, autoAction, createGame, fixedWorld, forLog, IllegalAction, legalActions, removePlayer, viewFor,
+  type Action, type GameEvent, type LogEvent, type NodeKind, type Option, type Result, type State, type Variants, type View,
 } from '../rules/index.ts'
 import { transaction } from './db.ts'
 import { hash, newCode, newToken } from './secrets.ts'
@@ -75,6 +76,8 @@ export interface GameDetail extends GameSummary {
   /** Zeitpunkt, zu dem der Server für den wartenden Platz handelt */
   deadline: number | null
   game: View | null
+  /** Art jedes Felds, damit das Logbuch Orte benennen kann */
+  kinds: Record<string, NodeKind>
   log: { at: number; event: LogEvent }[]
 }
 
@@ -91,6 +94,8 @@ export type ServerMessage =
       deadline: number | null
       events: GameEvent[]
     }
+  /** Der eingerichtete Plan. Kommt einmal je Verbindung und vor der ersten Ansicht einer laufenden Partie. */
+  | { type: 'board'; plan: Plan }
   | { type: 'presence'; connected: number[] }
   | { type: 'rejected'; id: string | null; reason: 'stale' | 'illegal' | 'invalid' }
   | { type: 'closed'; reason: 'aborted' | 'deleted' | 'released' | 'removed' | 'left' }
@@ -118,6 +123,8 @@ export class Games {
   #sockets = new Map<number, Map<number, Set<WebSocket>>>()
   /** Seit wann die Partie auf denselben Platz im selben Zug wartet. Beginnt nach einem Neustart von vorn. */
   #clocks = new Map<number, { key: string; since: number }>()
+  /** Eingerichtete Pläne laufender Partien. Sie folgen aus dem Startwert und werden nicht gespeichert. */
+  #plans = new Map<number, Plan>()
 
   constructor(db: DatabaseSync, now: () => number = Date.now) {
     this.#db = db
@@ -141,6 +148,7 @@ export class Games {
       ...this.#summary(row),
       deadline: this.#deadline(row, state),
       game: state && viewFor(state, null),
+      kinds: Object.fromEntries(Object.entries(state?.world.nodes ?? {}).map(([node, { kind }]) => [node, kind])),
       log: entries.reverse().flatMap(({ at, events }) => (JSON.parse(events) as GameEvent[]).map((e) => ({ at, event: forLog(e) }))),
     }
   }
@@ -165,7 +173,10 @@ export class Games {
     if (row.status !== 'lobby') throw new ApiError(409, 'not_in_lobby')
     const seats = this.#seats(id).map((s) => s.seat)
     if (seats.length < 2) throw new ApiError(409, 'too_few_players')
-    this.#commit(row, createGame(seats, JSON.parse(row.variants), randomInt), null, { type: 'start' })
+    const seed = newCode()
+    const created = createGame(seats, JSON.parse(row.variants), randomInt, { seed, ...generate(seed) })
+    this.#eachSocket(id, (socket) => this.#sendPlan(socket, id, created.state))
+    this.#commit(row, created, null, { type: 'start' })
   }
 
   /** Der alte Zugang verfällt sofort, mit dem Code kann jemand den Platz übernehmen. */
@@ -278,6 +289,7 @@ export class Games {
     game.set(seat, own)
     if (own.size >= MAX_SOCKETS_PER_SEAT) [...own][0]!.close(4000, 'replaced')
     own.add(socket)
+    this.#sendPlan(socket, gameId, parseState(this.#game(gameId)))
     this.#send(socket, gameId, seat, [])
     this.#presence(gameId)
   }
@@ -287,7 +299,10 @@ export class Games {
     const own = game?.get(seat)
     if (!game || !own?.delete(socket)) return
     if (own.size === 0) game.delete(seat)
-    if (game.size === 0) this.#sockets.delete(gameId)
+    if (game.size === 0) {
+      this.#sockets.delete(gameId)
+      this.#plans.delete(gameId)
+    }
     this.#presence(gameId)
   }
 
@@ -366,11 +381,20 @@ export class Games {
     })
   }
 
+  #sendPlan(socket: WebSocket, gameId: number, state: State | null) {
+    if (!state) return
+    const plan = this.#plans.get(gameId) ?? dress(state.world, state.world.seed)
+    this.#plans.set(gameId, plan)
+    send(socket, { type: 'board', plan })
+  }
+
   #presence(gameId: number) {
-    const game = this.#sockets.get(gameId)
-    if (!game) return
-    const connected = [...game.keys()].sort()
-    for (const sockets of game.values()) for (const socket of sockets) send(socket, { type: 'presence', connected })
+    const connected = [...this.#sockets.get(gameId)?.keys() ?? []].sort()
+    this.#eachSocket(gameId, (socket) => send(socket, { type: 'presence', connected }))
+  }
+
+  #eachSocket(gameId: number, run: (socket: WebSocket) => void) {
+    for (const sockets of this.#sockets.get(gameId)?.values() ?? []) for (const socket of sockets) run(socket)
   }
 
   #disconnect(gameId: number, seat: number, reason: Extract<ServerMessage, { type: 'closed' }>['reason']) {
@@ -469,11 +493,18 @@ export class Games {
   }
 }
 
-const parseState = (row: GameRow): State | null => (row.state === null ? null : (JSON.parse(row.state) as State))
+/** Partien aus der Zeit vor den erzeugten Plänen haben keinen Plan im Zustand, sie spielen auf dem festen weiter. */
+const parseState = (row: GameRow): State | null => {
+  if (row.state === null) return null
+  const state = JSON.parse(row.state) as State
+  state.world ??= fixedWorld
+  return state
+}
 
 /** Ändert sich, sobald jemand anderes entscheiden muss oder ein neuer Zug beginnt. Bloßes Hin und Her im Hafen verlängert nichts. */
 const clockKey = (state: State) => `${state.turnNo}:${state.phase.seat}`
 
 export function send(socket: WebSocket, message: ServerMessage) {
-  if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
+  // Zwei Nachkommastellen reichen für jede Lage auf dem Plan und halbieren seine Größe.
+  if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message, (_key, value) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value)))
 }

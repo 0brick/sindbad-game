@@ -7,6 +7,7 @@
 !backend/src
 !backend/admin
 backend/admin/dist
+!packages/board/src
 !assets/images/ui/logo.svg
 !assets/images/szenen/titel.svg
 # Ganze Ordner, denn ohne Buildx greifen Muster unterhalb eines Platzhalters nicht.

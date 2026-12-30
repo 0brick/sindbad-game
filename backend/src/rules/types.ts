@@ -1,4 +1,4 @@
-import type { Figure } from './board.ts'
+import type { Figure, World } from './board.ts'
 import type { ComboKind } from './combos.ts'
 
 export const GOODS = ['pearl', 'diamond', 'ivory', 'ambergris'] as const
@@ -83,6 +83,8 @@ export type Phase =
 
 export interface State {
   variants: Variants
+  /** Entsteht beim Start der Partie und ändert sich danach nicht mehr */
+  world: World
   players: Player[]
   /** Platz, der am Zug ist */
   turn: number

@@ -1,4 +1,4 @@
-import { board, type Figure, type NodeKind } from '../../src/rules/board.ts'
+import type { Figure, NodeKind } from '../../src/rules/board.ts'
 import { cardTypes, type Effect } from '../../src/rules/cards.ts'
 import type { ComboKind } from '../../src/rules/combos.ts'
 import { GOODS, type Good, type Goods, type Prize } from '../../src/rules/types.ts'
@@ -36,10 +36,12 @@ const comboText: Record<ComboKind, string> = {
   single: 'einzelne Karte', pair: 'Pärchen', twoPairs: 'zwei Pärchen', triple: 'Drilling', straight: 'Straße', four: 'Vierling',
 }
 
-export function placeText(node: string): string {
+export type Kinds = Record<string, NodeKind>
+
+export function placeText(node: string, kinds: Kinds): string {
   if (node === 'thieves-cave') return 'Höhle der Diebe'
   if (node === 'pirates-cave') return 'Höhle der Piraten'
-  const kind = board[node]?.kind
+  const kind = kinds[node]
   return kind === 'city' ? node[0]!.toUpperCase() + node.slice(1) : kind ? kindText[kind] : node
 }
 
@@ -58,7 +60,7 @@ const prizeText = (prize: Prize) =>
   prize === 'money' ? 'alles Geld' : (GOODS as readonly string[]).includes(prize) ? `alle Ware ${goodText[prize as Good][0]}` : 'eine Trophäe'
 
 /** Eine Zeile fürs Logbuch, `null` für Ereignisse ohne eigenen Informationswert. */
-export function eventText(e: LogEvent, name: (seat: number) => string): string | null {
+export function eventText(e: LogEvent, name: (seat: number) => string, kinds: Kinds): string | null {
   const who = 'seat' in e ? name(e.seat) : ''
   switch (e.type) {
     case 'started': return `Partie gestartet, ${who} beginnt`
@@ -68,7 +70,7 @@ export function eventText(e: LogEvent, name: (seat: number) => string): string |
     case 'restarted': return `${who} beginnt neu in Basra`
     case 'moveRolled': return `${who} würfelt eine ${e.value}`
     case 'moveCard': return `${who} spielt eine ${e.value} zum Ziehen aus`
-    case 'moved': return `${who} erreicht: ${placeText(e.path.at(-1)!)}`
+    case 'moved': return `${who} erreicht: ${placeText(e.path.at(-1)!, kinds)}`
     case 'drew': return `${who} zieht eine Karte: ${cardText(e.card)}`
     case 'declined': return `${who} lehnt ab: ${cardText(e.card)}`
     case 'noEffect': return `${cardText(e.card)} bleibt für ${who} ohne Wirkung`
@@ -77,7 +79,7 @@ export function eventText(e: LogEvent, name: (seat: number) => string): string |
     case 'combination': return `${who} spielt ${comboText[e.kind]} (${e.value}) aus`
     case 'gained': return `${who} erhält ${hoardText(e)}`
     case 'paid': return `${who} zahlt ${money(e.money)} Miskhals`
-    case 'lost': return `${who} verliert ${hoardText(e)} (${placeText(e.to)})`
+    case 'lost': return `${who} verliert ${hoardText(e)} (${placeText(e.to, kinds)})`
     case 'looted': return `${who} findet ${hoardText(e)}`
     case 'cardsLost': return `${who} verliert ${e.count} ${e.count === 1 ? 'Karte' : 'Karten'}`
     case 'converted': return `${who} tauscht ${e.amount} ${goodText[e.from][1]} gegen ${goodText[e.to][1]}`
@@ -86,7 +88,7 @@ export function eventText(e: LogEvent, name: (seat: number) => string): string |
     case 'gambled': return `${who} ${e.won ? 'gewinnt' : 'verliert'} beim Glücksspiel ${hoardText({ goods: e.stake })}`
     case 'fight': return `${who} trifft auf ${figureText[e.figure]}`
     case 'defeated': return `${who} besiegt ${figureText[e.figure]}`
-    case 'died': return `${who} stirbt (${placeText(e.at)})`
+    case 'died': return `${who} stirbt (${placeText(e.at, kinds)})`
     case 'challenged': return `${who} fordert ${name(e.target)} heraus`
     case 'prizeChosen': return `${who} verlangt ${prizeText(e.prize)}`
     case 'raised': return `${who} legt ${comboText[e.kind]} (${e.value})`

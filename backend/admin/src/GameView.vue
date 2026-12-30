@@ -26,7 +26,7 @@ usePolling(async () => {
 const nameOf = (seat: number) => game.value?.seats.find((s) => s.seat === seat)?.name ?? `Platz ${seat + 1}`
 const active = computed(() => game.value?.status === 'lobby' || game.value?.status === 'running')
 const log = computed(() => (game.value?.log ?? [])
-  .map(({ at, event }) => ({ at, text: eventText(event, nameOf) }))
+  .map(({ at, event }) => ({ at, text: eventText(event, nameOf, game.value!.kinds) }))
   .filter((line) => line.text)
   .reverse())
 const facts = computed(() => {
@@ -166,7 +166,7 @@ const askDelete = () => ask({
             <StatusDot :status="stateOf(s).status" :label="game.status === 'lobby' && s.ready ? `${stateOf(s).label}, bereit` : stateOf(s).label" />
           </div>
           <p v-if="playerOf(s.seat) && !s.removed" class="seat__has">
-            {{ placeText(playerOf(s.seat)!.node) }}, {{ playerOf(s.seat)!.cards }} {{ playerOf(s.seat)!.cards === 1 ? 'Karte' : 'Karten' }}<br>
+            {{ placeText(playerOf(s.seat)!.node, game.kinds) }}, {{ playerOf(s.seat)!.cards }} {{ playerOf(s.seat)!.cards === 1 ? 'Karte' : 'Karten' }}<br>
             {{ hoardText(playerOf(s.seat)!) }}<template v-if="playerOf(s.seat)!.vault">, {{ money(playerOf(s.seat)!.vault) }} in Basra</template>
           </p>
           <div v-if="active && !s.removed" class="cui-cluster seat__do">
