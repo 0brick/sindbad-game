@@ -1,0 +1,66 @@
+// Festland: wächst aus dem Papier. uv.x Abstand zur Küste, uv.y Wüste oder Dschungel, uv1.x Abstand zum Blattrand.
+material {
+  name: "Gelaende",
+  shading_model: lit,
+  parameters: [
+    { name: "wuchs", type: float, default: 1.0 },
+    { name: "ursprung", type: vec2, default: [0.0, 0.0] },
+  ],
+}
+
+vertex {
+  void Vertex(inout VertexInputs vertex) {
+    float weit = length(vertex.world_position.xz - material_params.ursprung) / 58.0;
+    float da = smoothstep(weit, weit + 0.18, material_params.wuchs * 1.2);
+    vertex.world_position.y = mix(-0.04, vertex.world_position.y, da * (1.0 + 0.35 * sin(da * 3.14159)));
+  }
+}
+
+fragment {
+  #include <noise.glsl>
+
+  void Surface(inout MaterialInputs material) {
+    highp vec3 p = GetWorldPosition();
+    float kueste = GetUV0().x, wald = smoothstep(0.42, 0.58, GetUV0().y + 0.10 * NoiseValue2(p.xz * 1.7, 5)), rand = GetUV1().x;
+    float gross = NoiseFbm2(p.xz * 0.35, 11, 3, 2.0, 0.5), fein = NoiseValue2(p.xz * 9.0, 7), korn = NoiseValue2(p.xz * 34.0, 3);
+
+    vec3 sand = mix(vec3(0.80, 0.50, 0.17), vec3(0.90, 0.63, 0.27), smoothstep(-0.35, 0.35, gross));
+    float duene = sin(dot(p.xz, vec2(5.2, 8.6)) + 5.0 * gross + 2.0 * fein * 0.4);
+    sand *= 1.0 + 0.055 * duene * smoothstep(0.7, 1.6, kueste);
+    vec3 gras = mix(vec3(0.115, 0.27, 0.055), vec3(0.27, 0.43, 0.09), smoothstep(-0.4, 0.4, gross + 0.25 * fein));
+    vec3 farbe = mix(sand, gras, wald);
+    farbe = mix(vec3(0.93, 0.76, 0.45), farbe, smoothstep(0.10, mix(0.42, 0.26, wald), kueste + 0.10 * fein));
+
+    float steil = 1.0 - smoothstep(0.66, 0.90, GetWorldNormal().y);
+    farbe = mix(farbe, mix(vec3(0.30, 0.15, 0.07), vec3(0.45, 0.25, 0.11), smoothstep(-0.3, 0.3, sin(p.y * 46.0 + fein * 3.0))), steil * 0.85);
+    farbe *= 1.0 + 0.07 * korn;
+
+    // Höhenlinien, wie von der Feder gezogen
+    highp float h = p.y * 6.5 + 0.10 * fein; float dh = fwidth(h);
+    float linie = (1.0 - smoothstep(0.0, 1.4 * dh, abs(fract(h - 0.5) - 0.5))) * (1.0 - smoothstep(0.18, 0.5, dh)) * smoothstep(0.35, 0.8, kueste);
+    farbe = mix(farbe, farbe * vec3(0.42, 0.33, 0.30), 0.45 * linie);
+
+    // Zum Rand hin bleibt nur das Papier mit seiner Tusche
+    float blatt = 1.0 - smoothstep(0.15, 1.9, rand + 0.45 * gross + 0.15 * fein);
+    float weit = length(p.xz - material_params.ursprung) / 58.0;
+    float da = smoothstep(weit, weit + 0.12, material_params.wuchs * 1.2 - 0.05 + 0.05 * gross);
+    vec3 papier = vec3(0.78, 0.60, 0.34) * (1.0 + 0.10 * gross + 0.05 * korn);
+    float schraffe = 1.0 - smoothstep(0.10, 0.22, abs(fract(dot(p.xz, vec2(2.4, 3.1))) - 0.5));
+    papier = mix(papier, papier * 0.62, 0.35 * schraffe * smoothstep(0.0, 0.5, kueste) * (1.0 - wald * 0.4));
+    farbe = mix(farbe, papier, max(blatt * 0.92, 1.0 - da));
+
+    material.base_color = vec4(max(farbe, vec3(0.0)), 1.0);
+    material.roughness = 0.95;
+    material.metallic = 0.0;
+    material.specular = 0.2;
+  }
+
+  LightTerms Light(MaterialInputs material, LightContext light) {
+    LightTerms t;
+    float n = dot(light.normal, light.light_vector), hell = max(n, 0.0);
+    if (light.type < 0.5) hell = mix(hell, 0.5 * smoothstep(0.05, 0.25, n) + 0.5 * smoothstep(0.55, 0.80, n), 0.45);
+    t.diffuse = light.radiance * 0.3183 * hell * material.base_color.rgb;
+    t.specular = vec3(0.0);
+    return t;
+  }
+}

@@ -1,0 +1,45 @@
+// Figuren, Häuser, Schiffe und Gerät: Farbe aus den Eckpunkten, Licht in Aquarellstufen, Schraffur im Schatten.
+material {
+  name: "Tusche",
+  shading_model: lit,
+  culling: none,
+  parameters: [
+    { name: "metall", type: float, default: 0.0 },
+    { name: "schraffur", type: float, default: 1.0 },
+    { name: "glut", type: vec4, default: [0.0, 0.0, 0.0, 0.0] },
+  ],
+}
+
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec3 farbe = GetVertexColor().rgb;
+    material.base_color = vec4(mix(farbe, material_params.glut.rgb, material_params.glut.a), 1.0);
+    material.emissive = material_params.glut.rgb * material_params.glut.a * 0.8;
+    material.roughness = mix(0.93, 0.32, material_params.metall);
+    material.metallic = material_params.metall * 0.7;
+    material.specular = mix(0.25, 1.0, material_params.metall);
+
+    // Der Strichabstand braucht Ableitungen, die nur hier gelten; `debug` trägt ihn zum Licht
+    highp float s = dot(GetWorldPosition(), vec3(0.57, 0.62, -0.54)) * 11.0;
+    float weit = fwidth(s);
+    material.debug = vec3((1.0 - smoothstep(0.10, 0.10 + 1.5 * weit, abs(fract(s) - 0.5))) * (1.0 - smoothstep(0.25, 0.6, weit)));
+  }
+
+  LightTerms Light(MaterialInputs material, LightContext light) {
+    LightTerms t;
+    float n = dot(light.normal, light.light_vector);
+    float hell = clamp(n, 0.0, 1.0);
+    if (light.type < 0.5) {
+      float stufen = 0.42 * smoothstep(0.02, 0.10, n) + 0.33 * smoothstep(0.38, 0.50, n) + 0.25 * smoothstep(0.76, 0.86, n);
+      hell = mix(hell, stufen, 0.6);
+      float dunkel = 1.0 - smoothstep(0.05, 0.45, n * light.shadow);
+      hell += 0.06 * dunkel;
+      hell *= 1.0 - 0.5 * material_params.schraffur * dunkel * material.debug.x;
+    }
+    t.diffuse = light.radiance * 0.3183 * hell * material.base_color.rgb * (1.0 - material.metallic * 0.6);
+    vec3 h = normalize(light.light_vector + light.view);
+    float g = mix(12.0, 90.0, 1.0 - material.roughness);
+    t.specular = light.radiance * 0.4 * pow(max(dot(light.normal, h), 0.0), g) * step(0.0, n) * mix(vec3(0.03), material.base_color.rgb * 1.6, material_params.metall);
+    return t;
+  }
+}

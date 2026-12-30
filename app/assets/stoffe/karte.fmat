@@ -1,0 +1,92 @@
+// Das Kartenblatt: am Rand Pergament mit Tusche, innen lebendiges Meer mit gestochenen Küstenlinien.
+material {
+  name: "Karte",
+  shading_model: lit,
+  parameters: [
+    { name: "tinte", type: sampler2D, hint: default_transparent },
+    { name: "feld", type: sampler2D, hint: default_black },
+    { name: "halb", type: vec2, default: [25.0, 17.5] },
+    { name: "blatt", type: vec2, default: [28.0, 20.5] },
+    { name: "wuchs", type: float, default: 1.0 },
+    { name: "ursprung", type: vec2, default: [0.0, 0.0] },
+    { name: "nacht", type: float, default: 0.0 },
+  ],
+}
+
+fragment {
+  #include <noise.glsl>
+
+  void Surface(inout MaterialInputs material) {
+    highp vec2 p = GetWorldPosition().xz;
+    float t = GetTime();
+    highp vec2 uv = (p + material_params.blatt) / (2.0 * material_params.blatt);
+    float gross = NoiseFbm2(p * 0.22, 21, 3, 2.0, 0.5), mittel = NoiseValue2(p * 1.3, 8), korn = NoiseValue2(p * 26.0, 4);
+
+    // Pergament
+    vec3 papier = mix(vec3(0.70, 0.50, 0.25), vec3(0.84, 0.67, 0.40), smoothstep(-0.45, 0.35, gross)) * (1.0 + 0.045 * korn);
+    vec2 zumRand = material_params.blatt - abs(p);
+    papier *= mix(0.55, 1.0, smoothstep(0.0, 1.5, min(zumRand.x, zumRand.y) + 0.35 * mittel));
+
+    // Meer
+    float innen = min(material_params.halb.x - abs(p.x), material_params.halb.y - abs(p.y));
+    float weit = length(p - material_params.ursprung) / 58.0;
+    float da = smoothstep(weit, weit + 0.12, material_params.wuchs * 1.2 - 0.05 + 0.05 * gross);
+    float meer = smoothstep(0.10, 1.5, innen + 0.55 * gross + 0.22 * mittel) * da;
+    float s = textureLod(feld, uv, 0.0).r * 2.0 - 1.0;
+    float kueste = 8.0 * s * abs(s);
+    vec2 welle = vec2(NoiseValue2(p * 1.9 + vec2(t * 0.30, t * 0.21), 31), NoiseValue2(p * 1.9 + vec2(-t * 0.24, t * 0.33), 32));
+    vec2 kraus = vec2(NoiseValue2(p * 6.5 + vec2(t * 0.7, -t * 0.5), 33), NoiseValue2(p * 6.5 + vec2(-t * 0.6, -t * 0.65), 34));
+    float tief = smoothstep(0.0, 3.6, kueste + 0.6 * gross + 0.18 * welle.x);
+    vec3 wasser = mix(vec3(0.20, 0.56, 0.50), vec3(0.055, 0.27, 0.36), smoothstep(0.0, 0.45, tief));
+    wasser = mix(wasser, vec3(0.018, 0.115, 0.215), smoothstep(0.35, 1.0, tief));
+    wasser *= 1.0 + 0.16 * gross + 0.05 * korn + 0.07 * welle.y;
+
+    // Gestochene Wasserlinien laufen sacht vom Ufer weg, wie auf alten Seekarten
+    highp float phase = pow(max(kueste, 0.0), 0.62) * 5.2 + 0.22 * mittel - t * 0.10;
+    float dp = max(fwidth(phase), 0.0001);
+    float linie = 1.0 - smoothstep(0.045, 0.045 + 1.3 * dp, abs(fract(phase) - 0.5));
+    linie *= (1.0 - smoothstep(0.25, 0.6, dp)) * smoothstep(0.03, 0.16, kueste) * (1.0 - smoothstep(0.5, 2.4, kueste));
+    wasser = mix(wasser, vec3(0.62, 0.80, 0.72), 0.34 * linie);
+
+    // Schaumkämme und Brandung
+    // Kämme sind die kleinen Doppelbögen alter Seekarten: einer je Zelle, der auftaucht, ein Stück wandert und vergeht
+    highp vec2 raster = p / 1.55;
+    highp vec2 zelle = floor(raster);
+    vec3 los = fract(sin(vec3(dot(zelle, vec2(127.1, 311.7)), dot(zelle, vec2(269.5, 183.3)), dot(zelle, vec2(419.2, 371.9)))) * 43758.5453);
+    float leben = fract(t * 0.085 + los.x * 7.0);
+    vec2 q = (fract(raster) - 0.5) * 1.55 - (los.xy - 0.5) * vec2(0.62, 0.90) - vec2(0.24 * (leben - 0.5), 0.0);
+    float weg = clamp(1.0 - pow(q.x / 0.42, 2.0), 0.0, 1.0), dq = max(fwidth(p.x) + fwidth(p.y), 0.0001) * 0.7;
+    float strich = abs(q.y + 0.085 * abs(sin(q.x * 7.48)) - 0.04);
+    float kamm = (1.0 - smoothstep(0.022 * weg, 0.022 * weg + dq, strich)) * step(0.01, weg) * smoothstep(0.42, 0.44, los.z) * smoothstep(0.0, 0.25, leben) * (1.0 - smoothstep(0.55, 1.0, leben)) * smoothstep(1.5, 2.6, kueste) * (1.0 - smoothstep(0.03, 0.09, dq));
+    float saum = 0.13 + 0.07 * sin(t * 0.9 + mittel * 5.0) + 0.07 * kraus.y;
+    float brandung = (1.0 - smoothstep(saum - 0.05, saum + 0.04, kueste)) * step(-0.6, kueste);
+    wasser = mix(wasser, vec3(0.86, 0.93, 0.86), max(0.62 * kamm, 0.88 * brandung));
+
+    // Tusche der Karte; unter Wasser schwimmt sie mit
+    vec4 tusche = texture(tinte, uv + meer * 0.0011 * (welle + 0.5 * kraus));
+    vec3 land = mix(papier, tusche.rgb, tusche.a * 0.94);
+    wasser = mix(wasser, tusche.rgb * mix(vec3(1.0), vec3(0.90, 1.0, 1.02), 0.6), tusche.a * 0.93 * (1.0 - 0.5 * brandung));
+    float kante = meer * (1.0 - meer) * 4.0;
+    vec3 farbe = mix(land, wasser, meer) * (1.0 - 0.26 * kante * kante);
+
+    farbe = mix(farbe, farbe * vec3(0.42, 0.55, 0.92), 0.75 * material_params.nacht * meer);
+    material.base_color = vec4(max(farbe, vec3(0.0)), 1.0);
+    vec3 n = vec3(0.0, 1.0, 0.0);
+    n.xz += meer * (0.085 * welle + 0.075 * kraus) + (1.0 - meer) * 0.02 * vec2(korn, mittel);
+    material.normal = normalize(n);
+    material.roughness = mix(0.95, 0.30 + 0.5 * brandung, meer);
+    material.metallic = 0.0;
+    material.specular = mix(0.15, 0.9, meer);
+    material.debug = vec3(kueste);
+  }
+
+  LightTerms Light(MaterialInputs material, LightContext light) {
+    LightTerms t;
+    float n = max(dot(light.normal, light.light_vector), 0.0);
+    t.diffuse = light.radiance * 0.3183 * n * material.base_color.rgb;
+    vec3 h = normalize(light.light_vector + light.view);
+    float funkeln = smoothstep(0.55, 0.9, pow(max(dot(light.normal, h), 0.0), 220.0));
+    t.specular = light.radiance * step(material.roughness, 0.6) * (0.55 * funkeln + 0.03 * pow(max(dot(light.normal, h), 0.0), 24.0));
+    return t;
+  }
+}
