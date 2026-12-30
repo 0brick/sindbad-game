@@ -1,0 +1,607 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vector_math/vector_math.dart' as vm;
+
+import '../app.dart';
+import '../game/director.dart';
+import '../model.dart';
+import '../net/connection.dart';
+import '../rules.dart';
+import '../texts.dart';
+import '../world/dice_tray.dart';
+import 'cards.dart';
+import 'dialogs.dart';
+import 'home.dart';
+import 'kit.dart';
+import 'lobby.dart';
+import 'panels.dart';
+
+/// Die laufende Partie: Karte mit Bedienung, Mitspieler, Handkarten, Entscheidungen
+class GameScreen extends StatefulWidget {
+  const GameScreen(this.connection, this.director, this.app, {super.key});
+  final Connection connection;
+  final Director director;
+  final AppState app;
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  Connection get c => widget.connection;
+  Director get d => widget.director;
+  bool _resultClosed = false;
+
+  void _act(Json action) {
+    if (d.busy) return;
+    if (c.act(action)) d.stage.markFields(const []);
+  }
+
+  void _showCard(int id, Snapshot s) {
+    final move = s.all('playMoveCard').where((o) => o['cardId'] == id).firstOrNull, card = cardById(id);
+    showBoard<void>(
+      context,
+      heading: card.type.title,
+      width: 440,
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Center(child: CardFace(id, width: 190)),
+          Text('Auf der Hand zählt nur der Wert ${card.value}${card.dove ? ' und die Taube' : ''}: zum Ziehen, im Kampf oder im Zweikampf.${card.dove ? ' Mit der Taube erzählst du in Nhill, Ayr und Souan eine Geschichte und bekommst eine Ware geschenkt.' : ''}', style: body),
+          if (move != null)
+            GameButton('${card.value} ${card.value == 1 ? 'Feld' : 'Felder'} ziehen', icon: 'segeln', tone: Tone.green, onPressed: d.busy || c.waiting
+                ? null
+                : () {
+                    Navigator.pop(context);
+                    _act({'type': 'playMoveCard', 'cardId': id});
+                  }),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = d.shown ?? c.snapshot!, g = s.game;
+    if (g == null || !d.boardReady) return Waiting('Die Karte dieser Partie wird gezeichnet …', onCancel: widget.app.leave);
+    final mine = !d.busy && s.myDecision && c.link == Link.open, over = g.phase.type == 'over' && !d.busy;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 900 && box.maxHeight >= 540, size = box.biggest;
+        final roll = s.option('rollMove') != null || s.option('rollRisk') != null, tray = d.rolling || d.dice.flying || (mine && roll);
+        final trayBox = SizedBox(
+          width: double.infinity,
+          height: wide ? math.min(320, box.maxHeight * .40) : math.min(270, box.maxHeight * .32),
+          child: _Tray(d, s, mine: mine && roll),
+        );
+        final panel = mine && !over ? ActionPanel(s, key: ValueKey(g.phase.type), plan: d.plan, from: d.stage.ships[s.you]?.at ?? Offset.zero, act: _act, enabled: !c.waiting) : null;
+        final hand = Hand(cards: g.hand, width: wide ? math.max(260, box.maxWidth - 250 - 410 - 60) : box.maxWidth - 24, card: wide ? (box.maxHeight > 760 ? 104 : 84) : 62, glow: mine ? {for (final o in s.all('playMoveCard')) o['cardId'] as int} : const {}, onTap: (id) => _showCard(id, s));
+        final top = _TopBar(s: s, d: d, c: c, wide: wide);
+        if (d.opening) {
+          return SafeArea(child: Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: 14), child: top)));
+        }
+        return Stack(
+          children: [
+            Positioned.fill(child: _MapInput(widget.app, onPick: mine ? (node) => _act({'type': g.phase.type == 'target' ? 'chooseTarget' : 'chooseRoute', 'node': node}) : null)),
+            Positioned.fill(child: _MapLabels(widget.app, d, s)),
+            if (wide) ...[
+              Positioned(
+                left: 12,
+                top: 12,
+                bottom: 12,
+                width: 250,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Tools(widget.app, d, s),
+                    const Spacer(),
+                    for (final x in s.seats)
+                      if (!x.removed) Padding(padding: const EdgeInsets.only(top: 6), child: _Plaque(s, x, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat))),
+                  ],
+                ),
+              ),
+              Positioned(right: 12, top: 12, child: _Camera(widget.app, d, s)),
+              Positioned(left: 270, right: 420, bottom: 8, child: Column(mainAxisSize: MainAxisSize.min, children: [hand, const SizedBox(height: 2), _Cargo(g.player(s.you))])),
+              Positioned(
+                right: 12,
+                bottom: 12,
+                top: 210,
+                width: 396,
+                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [if (tray) trayBox, if (panel != null) Flexible(child: panel) else if (g.phase.type == 'duel' && !d.busy) Panel(child: DuelTable(s))]),
+              ),
+              Positioned(left: 270, right: 90, top: 10, child: top),
+            ] else
+              SafeArea(
+                child: Column(
+                  children: [
+                    Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 0), child: Row(children: [_Tools(widget.app, d, s, small: true), const Spacer(), _Camera(widget.app, d, s, small: true)])),
+                    SizedBox(
+                      height: 62,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        children: [
+                          for (final x in s.seats)
+                            if (!x.removed) Padding(padding: const EdgeInsets.only(right: 6), child: _Plaque(s, x, small: true, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat))),
+                        ],
+                      ),
+                    ),
+                    top,
+                    const Spacer(),
+                    if (tray) trayBox,
+                    if (panel != null) ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height * (tray ? .34 : .52)), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: panel)),
+                    if (!d.rolling) hand,
+                    _Cargo(g.player(s.you), small: true),
+                  ],
+                ),
+              ),
+            if (d.card case final card?)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CardReveal(card.id, key: ValueKey((card.id, s.version)), width: wide ? 230 : 180, still: widget.app.calm),
+                        const SizedBox(height: 10),
+                        Container(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                          decoration: BoxDecoration(color: const Color(0xe62a1710), borderRadius: BorderRadius.circular(12), border: Border.all(color: gold, width: 1.6)),
+                          child: Semantics(liveRegion: true, child: Text(cardById(card.id).type.text, textAlign: TextAlign.center, style: strong.copyWith(color: cream, fontSize: 18))),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (over && !_resultClosed) _Result(s, onClose: () => setState(() => _resultClosed = true), onLeave: widget.app.leave),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Würfelschale mit Beschriftung
+class _Tray extends StatelessWidget {
+  const _Tray(this.d, this.s, {required this.mine});
+  final Director d;
+  final Snapshot s;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: d.dice,
+    builder: (context, _) {
+      final t = d.thrown, text = t != null && d.rolling ? '${s.name(t.seat)}: ${t.value}' : d.dice.held ? 'Schütteln und loslassen!' : mine && !d.dice.flying ? 'Halten, schütteln, werfen' : '';
+      return Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          Positioned.fill(child: DiceView(d.dice, label: 'Würfel. Leertaste halten zum Schütteln, loslassen zum Werfen.', onTapped: () => ScaffoldMessenger.maybeOf(context)?..clearSnackBars()..showSnackBar(const SnackBar(duration: Duration(seconds: 3), content: Text('Halte den Würfel fest, schüttle ihn und lass dann los.', style: TextStyle(fontSize: 17)))))),
+          if (text.isNotEmpty)
+            IgnorePointer(
+              child: Semantics(
+                liveRegion: true,
+                child: Container(margin: const EdgeInsets.only(bottom: 4), padding: const EdgeInsets.fromLTRB(16, 4, 16, 6), decoration: BoxDecoration(color: const Color(0xd92a1710), borderRadius: BorderRadius.circular(16), border: Border.all(color: gold, width: 1.6)), child: Text(text, style: strong.copyWith(color: cream, fontSize: t != null && d.rolling ? 22 : 17))),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.s, required this.d, required this.c, required this.wide});
+  final Snapshot s;
+  final Director d;
+  final Connection c;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = s.game!, banner = d.banner, phase = g.phase, waiting = !d.busy && !s.myDecision && phase.seat != null;
+    final color = switch (banner?.seat == null ? null : s.seat(banner!.seat!).color) { 'blau' => 'blau', 'gruen' => 'gruen', _ => 'rot' };
+    final line = c.link != Link.open ? 'Verbindung verloren. Neuer Versuch läuft.' : waiting ? waitingText(phase, s.name(phase.seat!)) : d.busy ? d.caption : '';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedSwitcher(
+          duration: Duration(milliseconds: d.calm() ? 0 : 380),
+          transitionBuilder: (child, a) => ScaleTransition(scale: CurvedAnimation(parent: a, curve: Curves.easeOutBack), child: FadeTransition(opacity: a, child: child)),
+          child: banner == null ? const SizedBox(height: 0) : Semantics(key: ValueKey(banner.text), liveRegion: true, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? 520 : 360), child: Ribbon(banner.text, color: color, size: wide ? 29 : 24))),
+        ),
+        if (line.isNotEmpty)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.fromLTRB(14, 5, 8, 6),
+              decoration: BoxDecoration(color: const Color(0xd92a1710), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xffa97b38), width: 1.4)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (c.link != Link.open) const Padding(padding: EdgeInsets.only(right: 8), child: Sym('getrennt', size: 22)),
+                  Flexible(child: Text(line, style: strong.copyWith(color: cream))),
+                  if (s.deadline != null && !d.busy) _Clock(s.deadline!),
+                  const SizedBox(width: 6),
+                  if (d.busy && !d.hurry && c.link == Link.open)
+                    Press(
+                      onPressed: () => d.hurry = true,
+                      label: 'Vorspulen',
+                      radius: 16,
+                      builder: (_, over, _) => Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: over ? wine : const Color(0xff5b3219), borderRadius: BorderRadius.circular(14)), child: const Sym('schneller', size: 22)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (s.deadline != null && !d.busy && s.myDecision) Container(margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.fromLTRB(6, 3, 12, 4), decoration: BoxDecoration(color: const Color(0xd92a1710), borderRadius: BorderRadius.circular(16)), child: _Clock(s.deadline!)),
+      ],
+    );
+  }
+}
+
+/// Restzeit, bis der Server selbst entscheidet
+class _Clock extends StatefulWidget {
+  const _Clock(this.deadline);
+  final int deadline;
+
+  @override
+  State<_Clock> createState() => _ClockState();
+}
+
+class _ClockState extends State<_Clock> {
+  late final _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _timer.isActive;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = math.max(0, (widget.deadline - DateTime.now().millisecondsSinceEpoch) ~/ 1000), h = left ~/ 3600, m = left ~/ 60 % 60, sec = '${left % 60}'.padLeft(2, '0');
+    return Row(mainAxisSize: MainAxisSize.min, children: [const SizedBox(width: 8), const Sym('warten', size: 20), const SizedBox(width: 4), Text(h > 0 ? '$h Std. $m Min.' : '$m:$sec', style: strong.copyWith(color: left < 20 ? const Color(0xffffb3a0) : gold))]);
+  }
+}
+
+/// Mitspieler am linken Rand
+class _Plaque extends StatelessWidget {
+  const _Plaque(this.s, this.info, {required this.connected, required this.onTap, this.small = false});
+  final Snapshot s;
+  final SeatInfo info;
+  final bool connected, small;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = s.game!.player(info.seat), active = s.game!.turn == info.seat && s.game!.phase.type != 'over';
+    final state = p.out ? 'ausgeschieden' : p.dead ? 'gesunken' : p.skip > 0 ? 'setzt aus' : null;
+    final goods = [for (final g in Good.values) if (p.goods[g]! > 0) amount(g, p.goods[g]!)];
+    return Press(
+      onPressed: onTap,
+      label: '${info.name}${info.seat == s.you ? ' (du)' : ''}${active ? ', am Zug' : ''}: ${number(p.money)} Miskhals${p.vault > 0 ? ', ${number(p.vault)} in Basra' : ''}${goods.isEmpty ? '' : ', ${goods.join(', ')}'}${p.trophies.isEmpty ? '' : ', ${p.trophies.length} Trophäen'}, ${p.cards} Karten${state == null ? '' : ', $state'}${connected ? '' : ', getrennt'}. Zur Feluke schauen',
+      builder: (_, over, _) => AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        width: small ? 152 : active ? 250 : 226,
+        padding: EdgeInsets.fromLTRB(5, 4, small ? 8 : 10, 5),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xfff7e6ba) : over ? const Color(0xf0f0dcae) : const Color(0xd9e6cf9c),
+          borderRadius: BorderRadius.circular(32).copyWith(topRight: const Radius.circular(9), bottomRight: const Radius.circular(9)),
+          border: Border.all(color: active ? wine : ink, width: active ? 3 : 2),
+          boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 8, offset: Offset(0, 3))],
+        ),
+        child: Row(
+          children: [
+            Portrait(info.color, size: small ? 42 : 54, grey: p.dead || p.out || !connected),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(child: Text(info.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong.copyWith(fontSize: small ? 15 : 17))),
+                      if (!connected) const Padding(padding: EdgeInsets.only(left: 4), child: Sym('getrennt', size: 16)),
+                      if (p.skip > 0) const Padding(padding: EdgeInsets.only(left: 4), child: Sym('zeichen/sanduhr', size: 16)),
+                    ],
+                  ),
+                  if (small)
+                    Text(state ?? number(p.money), maxLines: 1, style: body.copyWith(fontSize: 14.5))
+                  else ...[
+                    Text(state ?? '${number(p.money)}${p.vault > 0 ? ' + ${number(p.vault)}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: body.copyWith(fontSize: 15.5)),
+                    Row(
+                      children: [
+                        const Sym('handkarten', size: 17),
+                        Text(' ${p.cards}  ', style: strong.copyWith(fontSize: 14)),
+                        for (final g in Good.values)
+                          if (p.goods[g]! > 0) ...[Sym('waren/${goodArt[g]}-1', size: 17), Text('${p.goods[g]} ', style: strong.copyWith(fontSize: 14))],
+                        if (p.trophies.isNotEmpty) ...[const Sym('trophaee', size: 17), Text('${p.trophies.length}', style: strong.copyWith(fontSize: 14))],
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Eigene Ladung und der Weg zur Million
+class _Cargo extends StatelessWidget {
+  const _Cargo(this.p, {this.small = false});
+  final PlayerState p;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = strong.copyWith(color: cream, fontSize: small ? 15 : 18), size = small ? 21.0 : 30.0, sum = p.money + p.vault;
+    Widget item(String icon, String value, String label) => Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(label: '$label: $value', excludeSemantics: true, child: Row(mainAxisSize: MainAxisSize.min, children: [Sym(icon, size: size), const SizedBox(width: 4), Text(value, style: style)])),
+    );
+    return Container(
+      padding: EdgeInsets.fromLTRB(small ? 10 : 18, small ? 5 : 8, small ? 10 : 18, small ? 6 : 9),
+      margin: small ? EdgeInsets.zero : null,
+      decoration: BoxDecoration(color: const Color(0xf03b2013), borderRadius: small ? BorderRadius.zero : BorderRadius.circular(12), border: Border.all(color: const Color(0xffb98a3c), width: 2)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: small ? 11 : 17,
+            runSpacing: 2,
+            children: [
+              item('zeichen/geldbeutel', number(p.money), 'Miskhals an Bord'),
+              if (p.vault > 0) item('startseite', number(p.vault), 'Miskhals in Basra'),
+              for (final g in Good.values) item('waren/${goodArt[g]}-1', '${p.goods[g]}', goodText[g]!.$2),
+              for (final t in p.trophies) Semantics(label: 'Trophäe ${figureName(t)}', child: Sym('trophaeen/${figureArt(t)}', size: size)),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Semantics(
+            label: 'Auf dem Weg zur Million: ${number(sum)} von ${number(goal)} Miskhals',
+            child: ClipRRect(borderRadius: BorderRadius.circular(4), child: SizedBox(width: small ? double.infinity : 420, height: small ? 5 : 7, child: Stack(fit: StackFit.expand, children: [const ColoredBox(color: Color(0xff1c100b)), FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: (sum / goal).clamp(.004, 1), child: const ColoredBox(color: gold))]))),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tools extends StatelessWidget {
+  const _Tools(this.app, this.d, this.s, {this.small = false});
+  final AppState app;
+  final Director d;
+  final Snapshot s;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 7,
+    children: [
+      RoundButton('menue', 'Menü', size: small ? 46 : 52, onPressed: () => showSettings(context, onLeave: app.leave)),
+      RoundButton('logbuch', 'Logbuch', size: small ? 46 : 52, onPressed: () => showLog(context, d, s)),
+      RoundButton('hilfe', 'Spielregeln', size: small ? 46 : 52, onPressed: () => showHelp(context)),
+      if (!small) Semantics(label: 'Runde ${s.game!.round}', child: Padding(padding: const EdgeInsets.only(left: 4), child: Text('Runde ${s.game!.round}', style: strong.copyWith(color: cream, fontSize: 18, shadows: onDark)))),
+    ],
+  );
+}
+
+class _Camera extends StatelessWidget {
+  const _Camera(this.app, this.d, this.s, {this.small = false});
+  final AppState app;
+  final Director d;
+  final Snapshot s;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final rig = d.stage.rig, buttons = [
+      RoundButton('zentrieren', 'Zur eigenen Feluke', size: small ? 46 : 48, onPressed: () => d.look(s.you)),
+      RoundButton('ansehen', 'Ganze Karte', size: small ? 46 : 48, onPressed: () => rig.flyTo(Offset.zero, distance: 60, yaw: 0, seconds: app.calm ? 0 : 1.3)),
+      if (!small) RoundButton('vergroessern', 'Näher heran', size: 48, onPressed: () => rig.zoom(.72)),
+      if (!small) RoundButton('verkleinern', 'Weiter weg', size: 48, onPressed: () => rig.zoom(1.4)),
+    ];
+    return small ? Row(mainAxisSize: MainAxisSize.min, spacing: 7, children: buttons) : Wrap(direction: Axis.vertical, spacing: 7, runSpacing: 7, children: buttons);
+  }
+}
+
+/// Karte schieben, zoomen, drehen und Felder antippen
+class _MapInput extends StatefulWidget {
+  const _MapInput(this.app, {this.onPick});
+  final AppState app;
+  final void Function(String node)? onPick;
+
+  @override
+  State<_MapInput> createState() => _MapInputState();
+}
+
+class _MapInputState extends State<_MapInput> {
+  Offset? _last;
+  double _scale = 1, _turn = 0;
+  final _keys = FocusNode(debugLabel: 'Karte');
+
+  void _keep(Offset at, double scale, double turn) {
+    _last = at;
+    _scale = scale;
+    _turn = turn;
+  }
+
+  @override
+  void dispose() {
+    _keys.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final stage = widget.app.stage!, rig = stage.rig, size = box.biggest;
+      return Focus(
+        focusNode: _keys,
+        onKeyEvent: (_, e) {
+          if (e is KeyUpEvent) return KeyEventResult.ignored;
+          final step = rig.distance * .08;
+          switch (e.logicalKey) {
+            case LogicalKeyboardKey.arrowLeft: rig.pan(Offset(step, 0));
+            case LogicalKeyboardKey.arrowRight: rig.pan(Offset(-step, 0));
+            case LogicalKeyboardKey.arrowUp: rig.pan(Offset(0, step));
+            case LogicalKeyboardKey.arrowDown: rig.pan(Offset(0, -step));
+            case LogicalKeyboardKey.add || LogicalKeyboardKey.numpadAdd: rig.zoom(.85);
+            case LogicalKeyboardKey.minus || LogicalKeyboardKey.numpadSubtract: rig.zoom(1.18);
+            default: return KeyEventResult.ignored;
+          }
+          return KeyEventResult.handled;
+        },
+        child: Semantics(
+          label: 'Seekarte. Pfeiltasten verschieben, Plus und Minus zoomen.',
+          child: Listener(
+            onPointerSignal: (e) {
+              if (e is PointerScrollEvent) rig.zoom(math.exp(e.scrollDelta.dy.clamp(-160, 160) * .0014), rig.ground(e.localPosition, size));
+            },
+            onPointerMove: (e) {
+              if (e.buttons == kSecondaryMouseButton) rig.rotate(-e.delta.dx * .006);
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (e) {
+                _keys.requestFocus();
+                final node = stage.markAt(e.localPosition, size);
+                if (node != null) widget.onPick?.call(node);
+              },
+              onScaleStart: (e) => _keep(e.localFocalPoint, 1, 0),
+              onScaleUpdate: (e) {
+                final from = rig.ground(_last!, size), to = rig.ground(e.localFocalPoint, size);
+                if (from != null && to != null) rig.pan(to - from);
+                if (e.pointerCount > 1) {
+                  rig
+                    ..zoom(_scale / e.scale, to)
+                    ..rotate(-(e.rotation - _turn));
+                }
+                _keep(e.localFocalPoint, e.scale, e.rotation);
+              },
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Namen über den Schiffen und aufsteigende Gewinne und Verluste
+class _MapLabels extends StatelessWidget {
+  const _MapLabels(this.app, this.d, this.s);
+  final AppState app;
+  final Director d;
+  final Snapshot s;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(
+      child: LayoutBuilder(
+        builder: (context, box) => ListenableBuilder(
+          listenable: app.frame,
+          builder: (context, _) {
+            final stage = d.stage, size = box.biggest;
+            Widget? at(vm.Vector3 p, Widget child) {
+              final o = stage.project(p, size);
+              return o == null || !size.contains(o) ? null : Positioned(left: o.dx, top: o.dy, child: FractionalTranslation(translation: const Offset(-.5, -.5), child: child));
+            }
+
+            return Stack(
+              clipBehavior: Clip.hardEdge,
+              children: [
+                if (stage.rig.distance < 34)
+                  for (final ship in stage.ships.values)
+                    if (ship.sunk < .3 && ship.shown > .6 && s.seats.any((x) => x.seat == ship.seat))
+                      ?at(
+                        vm.Vector3(ship.at.dx, -.05, ship.at.dy + .75),
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(7, 0, 7, 2),
+                          decoration: BoxDecoration(color: const Color(0xcc2a1710), borderRadius: BorderRadius.circular(8), border: Border.all(color: shipColors[s.seat(ship.seat).color]!, width: 1.8)),
+                          child: Text(s.name(ship.seat), style: strong.copyWith(color: cream, fontSize: 14)),
+                        ),
+                      ),
+                for (final f in d.floats)
+                  if (stage.time - f.born case final age when age < 2.8)
+                    ?at(
+                      f.at + vm.Vector3(0, .5 + age * .55, 0),
+                      Opacity(
+                        opacity: (age < .2 ? age / .2 : (2.8 - age) / .9).clamp(0, 1),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [if (f.art != null) Sym(f.art!, size: 42), const SizedBox(width: 5), Text(f.text, style: title.copyWith(fontSize: 31, color: f.good ? const Color(0xffffe08a) : const Color(0xffffb09c), shadows: const [Shadow(color: ink, blurRadius: 2), Shadow(color: ink, blurRadius: 5), Shadow(color: ink, blurRadius: 9)]))]),
+                      ),
+                    ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+class _Result extends StatelessWidget {
+  const _Result(this.s, {required this.onClose, required this.onLeave});
+  final Snapshot s;
+  final VoidCallback onClose, onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final winner = s.game!.phase.json['winner'] as int?, won = winner == s.you, ranks = [...s.game!.players]..sort((a, b) => a.seat == winner ? -1 : b.seat == winner ? 1 : b.worth - a.worth);
+    return ColoredBox(
+      color: const Color(0x88140a06),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Panel(
+              child: Column(
+                spacing: 9,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Image(image: art(won ? 'ui/sieg' : 'ui/niederlage'), height: 150, excludeFromSemantics: true),
+                  Semantics(header: true, liveRegion: true, child: Text(winner == null ? 'Die Partie endet ohne Sieger' : won ? 'Du bist die Legende von Basra!' : '${s.name(winner)} gewinnt die Partie', textAlign: TextAlign.center, style: title.copyWith(fontSize: 30))),
+                  for (final (i, p) in ranks.indexed)
+                    Row(
+                      children: [
+                        SizedBox(width: 30, child: Text('${i + 1}.', style: strong.copyWith(fontSize: 20))),
+                        Portrait(s.seat(p.seat).color, size: 42),
+                        const SizedBox(width: 9),
+                        Expanded(child: Text(s.name(p.seat), maxLines: 1, overflow: TextOverflow.ellipsis, style: strong)),
+                        Text(number(p.worth), style: strong),
+                      ],
+                    ),
+                  Text('Gezählt sind Geld, Waren zu den Preisen von Basra und Trophäen.', style: body.copyWith(fontSize: 15)),
+                  GameButton('Zum Startbildschirm', icon: 'startseite', tone: Tone.red, onPressed: onLeave),
+                  GameButton('Karte ansehen', icon: 'ansehen', onPressed: onClose),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
