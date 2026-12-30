@@ -539,6 +539,8 @@ class _MapInputState extends State<_MapInput> {
             },
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              // Als Aktion für Vorleseprogramme verlöre der Tipp im Browser seine Stelle; Ziele stehen dort als Liste in der Tafel
+              excludeFromSemantics: true,
               onTapUp: (e) {
                 _keys.requestFocus();
                 final node = stage.markAt(e.localPosition, size);
