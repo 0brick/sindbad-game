@@ -23,9 +23,9 @@ class HomeScreen extends StatelessWidget {
           listenable: servers,
           builder: (context, _) => LayoutBuilder(
             builder: (context, box) {
-              final wide = box.maxWidth > 980 && box.maxHeight > 560;
+              final wide = box.maxWidth > 980 && box.maxHeight > 560, flat = !wide && isFlat(box.biggest);
               final list = _ServerBoard(servers: servers, grow: wide), seats = servers.seats.isEmpty ? null : _SeatBoard(app);
-              final logo = Semantics(header: true, label: 'Sindbad', child: Image(image: art('ui/logo'), width: wide ? 430 : 290, excludeFromSemantics: true));
+              final logo = Semantics(header: true, label: 'Sindbad', child: Image(image: art('ui/logo'), width: wide ? 430 : flat ? 230 : 290, excludeFromSemantics: true));
               return Stack(
                 children: [
                   if (wide)
@@ -37,6 +37,19 @@ class HomeScreen extends StatelessWidget {
                           SizedBox(width: 440, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [logo, if (app.stageFailed) const No3d(), const Spacer(), ?seats])),
                           const Spacer(),
                           SizedBox(width: 520, child: Padding(padding: const EdgeInsets.only(top: 62), child: Align(alignment: Alignment.topCenter, child: list))),
+                        ],
+                      ),
+                    )
+                  else if (flat)
+                    // Handy im Querformat: eigene Plätze und Server nebeneinander, beide ohne Scrollen erreichbar
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 14,
+                        children: [
+                          Expanded(flex: 5, child: SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(spacing: 8, children: [logo, if (app.stageFailed) const No3d(), ?seats]))),
+                          Expanded(flex: 6, child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(0, 70, 0, 12), child: list)),
                         ],
                       ),
                     )

@@ -17,33 +17,39 @@ class LobbyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = connection.snapshot!, me = s.seat(s.you!), ready = s.seats.where((x) => x.ready).length;
+    final flat = isFlat(MediaQuery.sizeOf(context));
+    final head = [
+      Row(children: [Expanded(child: Semantics(header: true, child: Text(s.title, style: title))), RoundButton('einstellungen', 'Einstellungen', size: 46, onPressed: () => showSettings(context))]),
+      const SizedBox(height: 4),
+      Text(s.seats.length < 2 ? 'Warte auf Mitspieler. Die Spielleitung startet, sobald alle an Bord sind.' : 'Bereit: $ready von ${s.seats.length}. Die Spielleitung startet die Partie.', style: body),
+      const SizedBox(height: 12),
+    ];
+    final seats = [
+      for (var i = 0; i < 5; i++)
+        if (s.seats.where((x) => x.seat == i).firstOrNull case final x?) SeatRow(x, mine: i == s.you, connected: connection.connected.contains(i)),
+    ];
+    final start = GameButton('Zum Start', icon: 'startseite', onPressed: app.leave), quit = GameButton('Platz aufgeben', icon: 'verlassen', onPressed: connection.leaveLobby);
+    final buttons = [
+      const SizedBox(height: 6),
+      GameButton(me.ready ? 'Doch noch nicht bereit' : 'Ich bin bereit', icon: me.ready ? 'warten' : 'bestaetigen', tone: me.ready ? Tone.wood : Tone.green, autofocus: true, onPressed: connection.link == Link.open ? () => connection.setReady(!me.ready) : null),
+      const SizedBox(height: 8),
+      if (flat) ...[start, const SizedBox(height: 8), quit] else Row(spacing: 8, children: [Expanded(child: start), Expanded(child: quit)]),
+      if (connection.link != Link.open) const Padding(padding: EdgeInsets.only(top: 12), child: Hint('Verbindung verloren. Neuer Versuch läuft.', icon: 'getrennt')),
+    ];
+    Widget column(List<Widget> children) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
     return ColoredBox(
       color: const Color(0x66140a06),
       child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(14),
+            padding: EdgeInsets.all(flat ? 6 : 14),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: BoxConstraints(maxWidth: flat ? 800 : 560),
+              // Am Handy stehen die Plätze neben den Knöpfen, damit alle fünf auf einmal zu sehen sind
               child: Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(children: [Expanded(child: Semantics(header: true, child: Text(s.title, style: title))), RoundButton('einstellungen', 'Einstellungen', size: 46, onPressed: () => showSettings(context))]),
-                    const SizedBox(height: 4),
-                    Text(s.seats.length < 2 ? 'Warte auf Mitspieler. Die Spielleitung startet, sobald alle an Bord sind.' : 'Bereit: $ready von ${s.seats.length}. Die Spielleitung startet die Partie.', style: body),
-                    const SizedBox(height: 12),
-                    for (var i = 0; i < 5; i++) ...[
-                      if (s.seats.where((x) => x.seat == i).firstOrNull case final x?)
-                        SeatRow(x, mine: i == s.you, connected: connection.connected.contains(i)),
-                    ],
-                    const SizedBox(height: 6),
-                    GameButton(me.ready ? 'Doch noch nicht bereit' : 'Ich bin bereit', icon: me.ready ? 'warten' : 'bestaetigen', tone: me.ready ? Tone.wood : Tone.green, autofocus: true, onPressed: connection.link == Link.open ? () => connection.setReady(!me.ready) : null),
-                    const SizedBox(height: 8),
-                    Row(spacing: 8, children: [Expanded(child: GameButton('Zum Start', icon: 'startseite', onPressed: app.leave)), Expanded(child: GameButton('Platz aufgeben', icon: 'verlassen', onPressed: connection.leaveLobby))]),
-                    if (connection.link != Link.open) const Padding(padding: EdgeInsets.only(top: 12), child: Hint('Verbindung verloren. Neuer Versuch läuft.', icon: 'getrennt')),
-                  ],
-                ),
+                child: flat
+                    ? Row(spacing: 20, children: [Expanded(child: column([...head, ...buttons])), Expanded(child: FittedBox(child: SizedBox(width: 480, child: column(seats))))])
+                    : column([...head, ...seats, ...buttons]),
               ),
             ),
           ),

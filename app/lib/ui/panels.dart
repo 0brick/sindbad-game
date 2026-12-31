@@ -328,6 +328,8 @@ class _Row extends StatelessWidget {
 /// Gewählte Menge, wenn sich nach einem Handel die Obergrenze ändert: „alles“ bleibt alles, der Rest wird höchstens gekappt.
 int _refit(int n, int before, int now) => n == before ? now : math.min(n, now);
 
+String _each(BuildContext context, int price) => Dense.of(context) ? 'je ${number(price)}' : '${number(price)} je Stück';
+
 class _Buy extends StatefulWidget {
   const _Buy({super.key, required this.good, required this.price, required this.max, required this.submit});
   final Good good;
@@ -351,7 +353,7 @@ class _BuyState extends State<_Buy> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Amount(label: goodText[widget.good]!.$2, icon: 'waren/${goodArt[widget.good]}-1', note: '${number(widget.price)} je Stück', value: _n, max: widget.max, onChanged: (n) => setState(() => _n = n)),
+      Amount(label: goodText[widget.good]!.$2, icon: 'waren/${goodArt[widget.good]}-1', note: _each(context, widget.price), value: _n, max: widget.max, onChanged: (n) => setState(() => _n = n)),
       GameButton(_n == 0 ? 'Kaufen' : 'Kaufen für ${number(_n * widget.price)}', icon: 'geld', tone: Tone.green, onPressed: _n == 0 || widget.submit == null ? null : () => widget.submit!(_n)),
     ],
   );
@@ -387,7 +389,7 @@ class _GoodsFormState extends State<_GoodsForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final g in Good.values)
-          if (widget.max[g]! > 0) Amount(label: goodText[g]!.$2, icon: 'waren/${goodArt[g]}-1', note: widget.prices == null ? null : '${number(widget.prices![g]!)} je Stück', value: _n[g]!, max: widget.max[g]!, onChanged: (n) => setState(() => _n[g] = n)),
+          if (widget.max[g]! > 0) Amount(label: goodText[g]!.$2, icon: 'waren/${goodArt[g]}-1', note: widget.prices == null ? null : _each(context, widget.prices![g]!), value: _n[g]!, max: widget.max[g]!, onChanged: (n) => setState(() => _n[g] = n)),
         GameButton(sum > 0 ? '${widget.button} für ${number(sum)}' : widget.button, icon: widget.icon, tone: Tone.green, onPressed: any && widget.submit != null ? () => widget.submit!({for (final e in _n.entries) e.key.name: e.value}) : null),
       ],
     );

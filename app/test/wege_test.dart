@@ -42,6 +42,22 @@ void main() {
     expect(Snapshot((book['views'] as Json)['turn'] as Json).courses(plan), isEmpty);
   });
 
+  test('das Ziel steht in der Mitte der freien Fläche, ohne Tafeln in der Bildmitte', () {
+    const view = Size(844, 390);
+    for (final yaw in const [0.0, .6]) {
+      for (final (free, middle) in const [(Rig.whole, Offset(422, 195)), ((at: Offset(-.4, -.25), share: Size(.4, .7)), Offset(344, 146))]) {
+        final rig = Rig()
+          ..free = free
+          ..flyTo(const Offset(3, 2), distance: 16, yaw: yaw, seconds: 0);
+        for (var i = 0; i < 300; i++) {
+          rig.update(1 / 60);
+        }
+        final at = rig.camera.worldToScreen(vm.Vector3(3, 0, 2), Size2D(view.width, view.height))!;
+        expect((Offset(at.x, at.y) - middle).distance, lessThan(12), reason: '$free, Drehung $yaw: ${at.x}, ${at.y}');
+      }
+    }
+  });
+
   test('die Kamera zeigt beide Wege ganz, auch im Hochformat', () {
     for (final (aspect, steps) in [(16 / 9, 6), (.46, 3), (2.1, 6)]) {
       for (final from in forks) {

@@ -14,6 +14,11 @@ class Rig {
   double distance = far, _wantDistance = far, yaw = 0, _wantYaw = 0;
   Offset limit = const Offset(25, 17.5);
 
+  /// Der Teil des Bildes, den keine Tafel verdeckt: seine Mitte in halben Bildhöhen, gemessen von der Bildmitte, und sein Anteil an Breite und Höhe
+  static const whole = (at: Offset.zero, share: Size(1, 1));
+  ({Offset at, Size share}) free = whole;
+  Offset _shift = Offset.zero;
+
   /// Ruckeln bei Treffern, klingt von selbst ab
   double shake = 0;
   double _time = 0;
@@ -68,13 +73,13 @@ class Rig {
   }
 
   /// Kleinster Abstand, aus dem bei Blick auf `mid` nach Norden alle Punkte mit Rand ins Bild passen
-  static double fit(Iterable<Offset> points, Offset mid, double aspect) {
+  static double fit(Iterable<Offset> points, Offset mid, double aspect, [Size share = const Size(1, 1)]) {
     const step = 1.0;
     final tan = math.tan(fov / 2);
     var d = 15.0;
     bool inside(Offset p) {
       final look = _pitch(d), q = p - mid, depth = d - q.dy * math.cos(look);
-      return depth > 0 && q.dx.abs() < .76 * depth * tan * aspect && q.dy.abs() * math.sin(look) < .68 * depth * tan;
+      return depth > 0 && q.dx.abs() < .76 * share.width * depth * tan * aspect && q.dy.abs() * math.sin(look) < .68 * share.height * depth * tan;
     }
 
     while (d < far && !points.every(inside)) {
@@ -85,6 +90,7 @@ class Rig {
 
   void update(double dt) {
     _time += dt;
+    _shift = Offset.lerp(_shift, free.at, 1 - math.exp(-dt * 5))!;
     shake = math.max(0, shake - dt * 1.6);
     final before = (target, distance, yaw);
     if (_follow case final at?) {
@@ -118,7 +124,10 @@ class Rig {
 
   PerspectiveCamera get camera {
     final p = pitch, j = shake * shake * distance * .012;
-    final look = vm.Vector3(target.dx + math.sin(_time * 61) * j, math.sin(_time * 53) * j, target.dy + math.cos(_time * 47) * j);
+    // Rückt das Ziel in die Mitte der freien Fläche. Aus der Höhe bleibt der obere Kartenrand im Bild
+    final half = distance * math.tan(fov / 2), right = _shift.dx * half, back = -_shift.dy * (1 - .6 * smooth(34, 60, distance)) * half / math.sin(p);
+    final at = target + Offset(math.sin(yaw) * back - math.cos(yaw) * right, math.cos(yaw) * back + math.sin(yaw) * right);
+    final look = vm.Vector3(at.dx + math.sin(_time * 61) * j, math.sin(_time * 53) * j, at.dy + math.cos(_time * 47) * j);
     final eye = look + vm.Vector3(math.sin(yaw) * math.cos(p), math.sin(p), math.cos(yaw) * math.cos(p)) * distance;
     return PerspectiveCamera(position: eye, target: look, fovRadiansY: fov, fovNear: .3, fovFar: 260);
   }

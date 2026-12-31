@@ -153,6 +153,20 @@ class Count extends StatelessWidget {
   );
 }
 
+/// Handy im Querformat: breit, aber zu niedrig für die große Ansicht
+bool isFlat(Size s) => (s.width < 900 || s.height < 540) && s.width > s.height * 1.25;
+
+/// Verkleinert eine Tafel fürs Handy und sagt ihren Bausteinen, dass sie zusammenrücken sollen.
+class Dense extends InheritedWidget {
+  Dense({super.key, required double width, required double height, required Widget child})
+    : super(child: FittedBox(child: ConstrainedBox(constraints: BoxConstraints(minWidth: width / scale, maxWidth: width / scale, maxHeight: height / scale), child: child)));
+  static const scale = .86;
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<Dense>() != null;
+
+  @override
+  bool updateShouldNotify(Dense old) => false;
+}
+
 AssetImage art(String path) => AssetImage('assets/bilder/$path.webp');
 
 /// Lädt Tafeln, Knöpfe und Bildnisse vorab, damit kein Fenster erst nackt erscheint.
@@ -183,10 +197,10 @@ enum Board { parchment, wood, dark }
 
 /// Tafel aus Pergament, Holz oder Nachtblau
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.board = Board.parchment, this.padding = const EdgeInsets.fromLTRB(26, 24, 26, 24)});
+  const Panel({super.key, required this.child, this.board = Board.parchment, this.padding});
   final Widget child;
   final Board board;
-  final EdgeInsets padding;
+  final EdgeInsets? padding;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -201,7 +215,7 @@ class Panel extends StatelessWidget {
     ),
     child: DefaultTextStyle.merge(
       style: body.copyWith(color: board == Board.parchment ? ink : cream),
-      child: Padding(padding: padding, child: child),
+      child: Padding(padding: padding ?? (Dense.of(context) ? const EdgeInsets.fromLTRB(22, 18, 22, 18) : const EdgeInsets.fromLTRB(26, 24, 26, 24)), child: child),
     ),
   );
 }
@@ -536,6 +550,8 @@ class Amount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Am Handy zählt jede Zeile: Beschriftung und Knöpfe müssen nebeneinander passen
+    final dense = Dense.of(context);
     Widget button(String sym, String text, int to) => Press(
       onPressed: to == value ? null : () => onChanged(to),
       label: '$label: $text',
@@ -557,7 +573,7 @@ class Amount extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.symmetric(vertical: dense ? 0 : 4),
       // In schmalen Fenstern und bei großer Schrift rutschen die Knöpfe unter die Beschriftung
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -567,7 +583,7 @@ class Amount extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) Padding(padding: const EdgeInsets.only(right: 9), child: Sym(icon!, size: 38)),
+              if (icon != null && !(dense && step > 1)) Padding(padding: EdgeInsets.only(right: dense ? 6 : 9), child: Sym(icon!, size: dense ? 30 : 38)),
               Flexible(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -588,7 +604,7 @@ class Amount extends StatelessWidget {
                 label: '$label: $value von $max',
                 excludeSemantics: true,
                 child: SizedBox(
-                  width: step > 1 ? 70 : 42,
+                  width: step > 1 ? 70 : dense ? 34 : 42,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(step > 1 ? _dots(value) : '$value', textAlign: TextAlign.center, style: strong.copyWith(fontSize: 20)),

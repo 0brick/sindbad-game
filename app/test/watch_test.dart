@@ -139,9 +139,13 @@ void main() {
     // Darüber stehen noch die Knöpfe
     expect(tester.getTopLeft(find.byType(Plaque).first).dy, greaterThan(76 * 1.62));
 
-    final over = Snapshot({...view, 'seats': [for (final x in s.seats) {'seat': x.seat, 'name': x.name, 'color': x.color}], 'game': {...game, 'phase': {'type': 'over', 'seat': null, 'winner': 1}, 'players': [for (var i = 0; i < 5; i++) {...one, 'seat': i}]}});
+    final end = {...view, 'seats': [for (final x in s.seats) {'seat': x.seat, 'name': x.name, 'color': x.color}], 'game': {...game, 'phase': {'type': 'over', 'seat': null, 'winner': 1}, 'players': [for (var i = 0; i < 5; i++) {...one, 'seat': i}]}}, over = Snapshot(end);
     await show(tester, Result(over, onClose: () {}, onLeave: () {}), const Size(1920, 1080));
     expect(find.text('Bartholomäus der 1te ist die Legende von Basra!'), findsOneWidget);
     expect(tester.getBottomLeft(find.text('Karte ansehen')).dy, lessThan(1080 - 40));
+    // Wer am Handy mitspielt, sieht Rangliste und Knöpfe nebeneinander
+    await show(tester, Result(Snapshot({...end, 'you': 1}), onClose: () {}, onLeave: () {}), const Size(667, 340));
+    expect(tester.getBottomLeft(find.text('Karte ansehen')).dy, lessThan(340));
+    expect(tester.getTopLeft(find.text('Karte ansehen')).dx, lessThan(tester.getTopLeft(find.text('1.')).dx));
   });
 }

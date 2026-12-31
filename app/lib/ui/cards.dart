@@ -89,10 +89,13 @@ class CardReveal extends StatelessWidget {
 
 /// Handkarten als Fächer; die Karte unter dem Zeiger hebt sich.
 class Hand extends StatefulWidget {
-  const Hand({super.key, required this.cards, required this.onTap, required this.width, this.card = 92, this.glow = const {}});
+  const Hand({super.key, required this.cards, required this.onTap, required this.width, this.card = 92, this.glow = const {}, this.badges = false});
   final List<int> cards;
   final void Function(int id) onTap;
   final double width, card;
+
+  /// Zeigt Wert und Taube groß obenauf, wo die Karten zum Lesen zu klein sind.
+  final bool badges;
 
   /// Diese Karten lassen sich gerade ausspielen.
   final Set<int> glow;
@@ -161,7 +164,7 @@ class _HandState extends State<Hand> {
                         sound: 'karte',
                         builder: (_, over, _) => DecoratedBox(
                           decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), boxShadow: [const BoxShadow(color: Color(0x90000000), blurRadius: 7, offset: Offset(0, 3)), if (widget.glow.contains(id)) BoxShadow(color: gold.withValues(alpha: .85), blurRadius: 9, spreadRadius: 1.5)]),
-                          child: CardFace(id, width: w),
+                          child: widget.badges ? Stack(children: [CardFace(id, width: w), Positioned(left: 3, top: 3, child: _Badge(cardById(id)))]) : CardFace(id, width: w),
                         ),
                       ),
                     ),
@@ -173,4 +176,21 @@ class _HandState extends State<Hand> {
       ),
     );
   }
+}
+
+/// Was auf der Hand zählt: der Wert und die Taube. Steht links oben, denn rechts liegt die nächste Karte darüber
+class _Badge extends StatelessWidget {
+  const _Badge(this.card);
+  final GameCard card;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Column(
+      spacing: 2,
+      children: [
+        Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: cream, shape: BoxShape.circle, border: Border.all(color: ink, width: 2)), child: Text('${card.value}', textScaler: TextScaler.noScaling, style: strong.copyWith(fontSize: 16, height: 1.1))),
+        if (card.dove) Container(width: 24, height: 24, padding: const EdgeInsets.all(2), decoration: BoxDecoration(color: const Color(0xff2f6f86), shape: BoxShape.circle, border: Border.all(color: ink, width: 2)), child: const Sym('zeichen/taube')),
+      ],
+    ),
+  );
 }

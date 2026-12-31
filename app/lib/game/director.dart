@@ -256,7 +256,7 @@ class Director extends ChangeNotifier {
     ];
     final xs = points.map((p) => p.dx), ys = points.map((p) => p.dy), view = PlatformDispatcher.instance.views.first.physicalSize;
     final mid = Offset(xs.reduce(math.min) + xs.reduce(math.max), ys.reduce(math.min) + ys.reduce(math.max)) / 2;
-    _fly(mid, distance: Rig.fit(points, mid, view.isEmpty ? 1 : view.aspectRatio));
+    _fly(mid, distance: Rig.fit(points, mid, view.isEmpty ? 1 : view.aspectRatio, stage.rig.free.share));
   }
 
   void _thrown() {

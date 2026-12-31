@@ -34,7 +34,7 @@ void main() {
     }
   });
 
-  Future<void> show(WidgetTester tester, Json view, {required double width, double height = 420, double text = 1, required void Function(Json) act, VoidCallback? onFold}) => tester.pumpWidget(
+  Future<void> show(WidgetTester tester, Json view, {required double width, double height = 420, double text = 1, bool dense = false, required void Function(Json) act, VoidCallback? onFold}) => tester.pumpWidget(
     App(
       state: app,
       child: MaterialApp(
@@ -43,7 +43,10 @@ void main() {
           child: Scaffold(
             body: Align(
               alignment: Alignment.topLeft,
-              child: ConstrainedBox(constraints: BoxConstraints.loose(Size(width, height)), child: ActionPanel(Snapshot(view), plan: plan, from: Offset.zero, act: act, enabled: true, onFold: onFold)),
+              child: switch (ActionPanel(Snapshot(view), plan: plan, from: Offset.zero, act: act, enabled: true, onFold: onFold)) {
+                final panel when dense => Dense(width: width, height: height, child: panel),
+                final panel => ConstrainedBox(constraints: BoxConstraints.loose(Size(width, height)), child: panel),
+              },
             ),
           ),
         ),
@@ -103,6 +106,18 @@ void main() {
     expect(tester.element(find.byType(Panel)), same(board));
   });
 
+  testWidgets('am kleinen Handy steht jede Ware samt Knöpfen in einer Zeile', (tester) async {
+    final view = views.values.firstWhere((v) => (v['options'] as List).any((o) => (o as Json)['type'] == 'sell') && !(v['options'] as List).any((o) => (o as Json)['type'] == 'deposit'));
+    final sell = (view['options'] as List).cast<Json>().firstWhere((o) => o['type'] == 'sell');
+    final full = {...view, 'options': [for (final o in view['options'] as List) identical(o, sell) ? {...sell, 'max': {for (final g in Good.values) g.name: 12}, 'prices': {for (final g in Good.values) g.name: 20000}} : o]};
+    await show(tester, full, width: 295, height: 330, dense: true, act: (_) {});
+    final rows = find.byType(Amount);
+    expect(rows.evaluate().length, greaterThanOrEqualTo(Good.values.length));
+    for (var i = 0; i < Good.values.length; i++) {
+      expect(tester.getSize(rows.at(i)).height, lessThan(56), reason: tester.widget<Amount>(rows.at(i)).label);
+    }
+  });
+
   testWidgets('beim Umblenden nehmen nur die neuen Knöpfe Klicks an, und die Größe gleitet', (tester) async {
     final hits = <String>[];
     Widget page(String? name, double height) => App(
@@ -143,6 +158,10 @@ void main() {
       addTearDown(tester.view.reset);
       await show(tester, view, width: 308, text: 1.4, act: (_) {});
       await show(tester, view, width: 396, act: (_) {});
+      // Kleines Handy im Querformat, einmal ganz und einmal unter der Würfelschale
+      for (final height in const [330.0, 200.0]) {
+        await show(tester, view, width: 295, height: height, dense: true, act: (_) {});
+      }
 
       final got = <Json>[];
       await show(tester, view, width: 396, height: 2500, act: got.add);

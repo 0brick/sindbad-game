@@ -13,6 +13,7 @@ import '../net/connection.dart';
 import '../rules.dart';
 import '../texts.dart';
 import '../world/dice_tray.dart';
+import '../world/rig.dart';
 import 'cards.dart';
 import 'dialogs.dart';
 import 'home.dart';
@@ -49,17 +50,31 @@ class _GameScreenState extends State<GameScreen> {
     d.stage.markFields(const []);
   }
 
+  /// Sagt der Kamera, welcher Teil des Bildes frei liegt. Ändert er sich an einer Gabelung, rücken die Wege neu ins Bild.
+  void _frame(({Offset at, Size share}) free) {
+    final rig = d.stage.rig;
+    if (rig.free == free) return;
+    rig.free = free;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !d.busy && (d.shown?.all('chooseRoute').isNotEmpty ?? false)) d.showWays();
+    });
+  }
+
+  @override
+  void dispose() {
+    d.stage.rig.free = Rig.whole;
+    super.dispose();
+  }
+
   void _showCard(int id, Snapshot s) {
-    final move = s.all('playMoveCard').where((o) => o['cardId'] == id).firstOrNull, card = cardById(id);
+    final move = s.all('playMoveCard').where((o) => o['cardId'] == id).firstOrNull, card = cardById(id), beside = isFlat(MediaQuery.sizeOf(context));
     showBoard<void>(
       context,
       heading: card.type.title,
-      width: 440,
-      builder: (context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          Center(child: CardFace(id, width: 190)),
+      width: beside ? 580 : 440,
+      builder: (context) {
+        final picture = CardFace(id, width: beside ? 132 : 190);
+        final text = [
           Text('Auf der Hand zählt nur der Wert ${card.value}${card.dove ? ' und die Taube' : ''}: zum Ziehen, im Kampf oder im Zweikampf.${card.dove ? ' Mit der Taube erzählst du in Nhill, Ayr und Souan eine Geschichte und bekommst eine Ware geschenkt.' : ''}', style: body),
           if (move != null)
             GameButton('${card.value} ${card.value == 1 ? 'Feld' : 'Felder'} ziehen', icon: 'segeln', tone: Tone.green, onPressed: d.busy || c.waiting
@@ -68,8 +83,11 @@ class _GameScreenState extends State<GameScreen> {
                     Navigator.pop(context);
                     _act({'type': 'playMoveCard', 'cardId': id});
                   }),
-        ],
-      ),
+        ];
+        return beside
+            ? Row(spacing: 18, children: [picture, Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: text))])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [Center(child: picture), ...text]);
+      },
     );
   }
 
@@ -80,12 +98,12 @@ class _GameScreenState extends State<GameScreen> {
     final mine = d.steady && s.myDecision && c.link == Link.open, free = mine && !d.busy, over = g.phase.type == 'over' && !d.busy;
     return LayoutBuilder(
       builder: (context, box) {
-        final wide = box.maxWidth >= 900 && box.maxHeight >= 540, flat = !wide && box.maxWidth > box.maxHeight * 1.25;
+        final wide = box.maxWidth >= 900 && box.maxHeight >= 540, flat = isFlat(box.biggest);
         final roll = s.option('rollMove') != null || s.option('rollRisk') != null, tray = d.rolling || d.dice.flying || (mine && roll);
         final trayBox = SizedBox(
           key: const ValueKey('schale'),
           width: double.infinity,
-          height: wide ? math.min(320, box.maxHeight * .40) : flat ? box.maxHeight * .44 : math.min(270, box.maxHeight * .32),
+          height: wide ? math.min(320, box.maxHeight * .40) : flat ? box.maxHeight * (g.phase.type == 'turn' || !mine ? .58 : .36) : math.min(270, box.maxHeight * .32),
           child: DiceBox(d, s),
         );
         final fork = g.phase.type == 'route' ? (g.turnNo, g.player(me).node, g.phase.json['steps']) : null, folded = fork != null && fork == _folded;
@@ -99,8 +117,10 @@ class _GameScreenState extends State<GameScreen> {
                       setState(() => _folded = fork);
                       d.showWays();
                     });
-        final hand = Hand(cards: [for (final id in g.hand) if (!d.played.contains(id)) id], width: wide ? math.max(260, box.maxWidth - 250 - 410 - 60) : box.maxWidth - (flat ? 370 : 24), card: wide ? (box.maxHeight > 760 ? 104 : 84) : flat ? 50 : 62, glow: free ? {for (final o in s.all('playMoveCard')) o['cardId'] as int} : const {}, onTap: (id) => _showCard(id, s));
+        final cards = [for (final id in g.hand) if (!d.played.contains(id)) id], glow = free ? {for (final o in s.all('playMoveCard')) o['cardId'] as int} : const <int>{};
+        final hand = Hand(cards: cards, width: wide ? math.max(260, box.maxWidth - 250 - 410 - 60) : box.maxWidth - 24, card: wide ? (box.maxHeight > 760 ? 104 : 84) : 62, glow: glow, onTap: (id) => _showCard(id, s));
         final top = TopBar(s: s, d: d, c: c, wide: wide);
+        if (!flat) _frame(Rig.whole);
         // Von unten herein, damit Schale und Tafel aus derselben Richtung kommen wie die Handkarten
         Widget rise(Widget? child) => Morph(from: const Offset(0, .07), child: child);
         if (d.opening) {
@@ -138,36 +158,7 @@ class _GameScreenState extends State<GameScreen> {
               ),
               Positioned(left: 270, right: 90, top: 10, child: top),
             ] else if (flat)
-              SafeArea(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 0), child: Row(children: [Tools(widget.app, d, s, small: true), const Spacer(), CameraButtons(widget.app, d, s, small: true)])),
-                          Crew(s, d, c),
-                          top,
-                          const Spacer(),
-                          hand,
-                          _Cargo(g.player(me), small: true),
-                        ],
-                      ),
-                    ),
-                    // Die Spalte schiebt sich herein und nimmt der linken Seite den Platz nach und nach
-                    AnimatedContainer(
-                      duration: pace(context, 320),
-                      curve: Curves.easeInOutCubic,
-                      width: tray || panel != null ? 340 : 0,
-                      child: OverflowBox(
-                        minWidth: 340,
-                        maxWidth: 340,
-                        alignment: Alignment.centerLeft,
-                        child: Padding(padding: const EdgeInsets.all(5), child: Column(mainAxisAlignment: folded ? MainAxisAlignment.end : MainAxisAlignment.center, children: [rise(tray ? trayBox : null), Flexible(child: rise(panel))])),
-                      ),
-                    ),
-                  ],
-                ),
-              )
+              Positioned.fill(child: _flat(context, box.biggest, s, tray: tray, trayBox: trayBox, panel: panel, folded: folded, top: top, rise: rise, hand: (width) => Hand(cards: cards, width: width, card: 64, badges: true, glow: glow, onTap: (id) => _showCard(id, s))))
             else
               SafeArea(
                 child: Column(
@@ -182,21 +173,120 @@ class _GameScreenState extends State<GameScreen> {
                   ],
                 ),
               ),
-            Positioned.fill(child: DrawnCard(d, s, width: wide ? 230 : 180)),
+            Positioned.fill(child: DrawnCard(d, s, width: wide ? 230 : flat ? 150 : 180, beside: flat)),
             Positioned.fill(child: Morph(ms: 500, child: over && !_resultClosed ? Result(s, key: const ValueKey('ergebnis'), onClose: () => setState(() => _resultClosed = true), onLeave: widget.app.leave) : null)),
           ],
         ));
       },
     );
   }
+
+  /// Handy im Querformat: links die Mitspieler, unten Hand und eigene Ladung, rechts die Entscheidung. Dazwischen bleibt die Karte frei.
+  Widget _flat(BuildContext context, Size view, Snapshot s, {required bool tray, required Widget trayBox, required Widget? panel, required bool folded, required Widget top, required Widget Function(Widget?) rise, required Widget Function(double width) hand}) {
+    const crew = 176.0, bar = 42.0, peek = 64.0;
+    final g = s.game!, pad = MediaQuery.paddingOf(context), width = view.width - pad.horizontal, height = view.height - pad.vertical, side = (width * .4).clamp(305.0, 350.0);
+    // Am Zug sagt die Schale fast alles, eine ganze Tafel nähme nur der Karte den Platz
+    final turn = panel != null && g.phase.type == 'turn' && s.option('endTurn') == null;
+    final right = turn ? _TurnHint(cards: s.option('playMoveCard') != null, key: const ValueKey('hinweis')) : panel ?? (g.phase.type == 'duel' && !d.busy && width >= 720 ? Panel(key: const ValueKey('duell'), child: Column(mainAxisSize: MainAxisSize.min, children: [DuelTable(s)])) : null);
+    final inset = right == null || turn || folded ? 0.0 : side, open = tray || right != null, taken = open && !folded ? side : 0.0, left = pad.left + crew + 14, clear = Rect.fromLTRB(left, pad.top, view.width - pad.right - taken, view.height - pad.bottom - bar - peek);
+    _frame((at: (clear.center - view.center(Offset.zero)) / (view.height / 2), share: Size(1.15 * clear.width / view.width, 1.25 * clear.height / view.height)));
+    d.whole = (at: Offset.zero, distance: Rig.far);
+    final board = Row(
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 8,
+                  top: 6,
+                  bottom: bar + 6,
+                  width: crew,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      Tools(widget.app, d, s, small: true),
+                      // Auf sehr niedrigen Handys rücken fünf Mitspieler zusammen, statt aus dem Bild zu fallen
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.topLeft,
+                          child: Column(spacing: 4, children: [for (final x in s.seats) if (!x.removed && x.seat != s.you) SizedBox(width: crew, child: _Mate(s, x, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat)))]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(left: crew + 14, right: 0, bottom: 7, child: Center(child: hand(width - crew - 30 - (open ? side : 0)))),
+                Positioned(left: 0, right: 0, bottom: 0, height: bar, child: _Cargo(g.player(s.you!), small: true, round: g.round)),
+              ],
+            ),
+          ),
+          // Die Spalte schiebt sich herein und nimmt der linken Seite den Platz nach und nach
+          AnimatedContainer(
+            duration: pace(context, 320),
+            curve: Curves.easeInOutCubic,
+            width: open ? side : 0,
+            child: OverflowBox(
+              minWidth: side,
+              maxWidth: side,
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Column(
+                  mainAxisAlignment: folded || turn || right == null ? MainAxisAlignment.end : MainAxisAlignment.center,
+                  children: [
+                    rise(tray ? trayBox : null),
+                    Flexible(child: rise(right == null || turn ? right : Dense(key: right.key, width: side - 10, height: height - 10 - (tray ? view.height * .36 : 0), child: right))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    Widget glide(double left, double right, Widget child) => AnimatedPositioned(duration: pace(context, 320), curve: Curves.easeInOutCubic, left: left < 0 ? null : left, right: right, top: 6, child: child);
+    return SafeArea(
+      child: Stack(
+        children: [
+          Positioned.fill(child: board),
+          // Nur eine Tafel reicht bis oben. Über der Würfelschale ist Platz für Zeile und Knöpfe
+          glide(-1, inset + 8, CameraButtons(widget.app, d, s, small: true, axis: Axis.vertical)),
+          glide(crew + 14, inset + 60, top),
+        ],
+      ),
+    );
+  }
+}
+
+/// Der eigene Zug in einem Satz, unter der Würfelschale
+class _TurnHint extends StatelessWidget {
+  const _TurnHint({super.key, required this.cards});
+
+  /// Ob sich auch eine Handkarte ziehen lässt
+  final bool cards;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      margin: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+      padding: const EdgeInsets.fromLTRB(16, 7, 16, 9),
+      decoration: BoxDecoration(color: const Color(0xe62a1710), borderRadius: BorderRadius.circular(14), border: Border.all(color: gold, width: 1.6)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [Text('Du bist am Zug', style: title.copyWith(fontSize: 21, color: cream)), Text(cards ? 'Würfle oder tippe auf eine Handkarte.' : 'Schüttle den Würfel und lass los.', textAlign: TextAlign.center, style: body.copyWith(fontSize: 16, color: cream))]),
+    ),
+  );
 }
 
 /// Gerade gezogene Karte mit ihrem Text, groß über allem
 class DrawnCard extends StatelessWidget {
-  const DrawnCard(this.d, this.s, {super.key, required this.width});
+  const DrawnCard(this.d, this.s, {super.key, required this.width, this.beside = false});
   final Director d;
   final Snapshot s;
   final double width;
+
+  /// Text neben statt unter der Karte, wo die Höhe knapp ist
+  final bool beside;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -204,13 +294,14 @@ class DrawnCard extends StatelessWidget {
       null => null,
       final card => Center(
         key: ValueKey((card.id, s.version)),
-        child: Column(
+        child: Flex(
+          direction: beside ? Axis.horizontal : Axis.vertical,
           mainAxisSize: MainAxisSize.min,
           children: [
             CardReveal(card.id, width: width, still: App.of(context).calm),
-            const SizedBox(height: 10),
+            const SizedBox.square(dimension: 10),
             Container(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: BoxConstraints(maxWidth: beside ? 300 : 440),
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
               decoration: BoxDecoration(color: const Color(0xe62a1710), borderRadius: BorderRadius.circular(12), border: Border.all(color: gold, width: 1.6)),
               child: Semantics(liveRegion: true, child: Text(cardById(card.id).type.text, textAlign: TextAlign.center, style: strong.copyWith(color: cream, fontSize: 18))),
@@ -388,14 +479,20 @@ class Plaque extends StatelessWidget {
   final bool road;
   final VoidCallback onTap;
 
+  static String? stateOf(PlayerState p) => p.out ? 'ausgeschieden' : p.dead ? 'gesunken' : p.skip > 0 ? 'setzt aus' : null;
+
+  static String describe(Snapshot s, SeatInfo info, {required bool connected}) {
+    final p = s.game!.player(info.seat), state = stateOf(p), goods = [for (final g in Good.values) if (p.goods[g]! > 0) amount(g, p.goods[g]!)];
+    return '${info.name}${info.seat == s.you ? ' (du)' : ''}${s.game!.turn == info.seat && s.game!.phase.type != 'over' ? ', am Zug' : ''}: ${number(p.money)} Miskhals${p.vault > 0 ? ', ${number(p.vault)} in Basra' : ''}${goods.isEmpty ? '' : ', ${goods.join(', ')}'}${p.trophies.isEmpty ? '' : ', ${p.trophies.length} Trophäen'}, ${p.cards} Karten${state == null ? '' : ', $state'}${connected ? '' : ', getrennt'}. Zur Feluke schauen';
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = s.game!.player(info.seat), active = s.game!.turn == info.seat && s.game!.phase.type != 'over';
-    final state = p.out ? 'ausgeschieden' : p.dead ? 'gesunken' : p.skip > 0 ? 'setzt aus' : null;
-    final goods = [for (final g in Good.values) if (p.goods[g]! > 0) amount(g, p.goods[g]!)];
+    final state = stateOf(p);
     return Press(
       onPressed: onTap,
-      label: '${info.name}${info.seat == s.you ? ' (du)' : ''}${active ? ', am Zug' : ''}: ${number(p.money)} Miskhals${p.vault > 0 ? ', ${number(p.vault)} in Basra' : ''}${goods.isEmpty ? '' : ', ${goods.join(', ')}'}${p.trophies.isEmpty ? '' : ', ${p.trophies.length} Trophäen'}, ${p.cards} Karten${state == null ? '' : ', $state'}${connected ? '' : ', getrennt'}. Zur Feluke schauen',
+      label: describe(s, info, connected: connected),
       builder: (_, over, _) => AnimatedContainer(
         duration: pace(context, 260),
         curve: Curves.easeInOutCubic,
@@ -454,9 +551,15 @@ class Plaque extends StatelessWidget {
 
 /// Eigene Ladung und der Weg zur Million
 class _Cargo extends StatelessWidget {
-  const _Cargo(this.p, {this.small = false});
+  const _Cargo(this.p, {this.small = false, this.round});
   final PlayerState p;
+
+  /// Steht am Handy mit in der Leiste, dort ist oben kein Platz
+  final int? round;
   final bool small;
+
+  /// In der festen Leiste schrumpft eine lange Ladung, statt umzubrechen.
+  Widget _fit(Widget child) => round == null ? child : Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: child));
 
   @override
   Widget build(BuildContext context) {
@@ -473,23 +576,86 @@ class _Cargo extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Wrap(
+          _fit(Wrap(
             alignment: WrapAlignment.center,
+            crossAxisAlignment: round == null ? WrapCrossAlignment.start : WrapCrossAlignment.center,
             spacing: small ? 11 : 17,
             runSpacing: 2,
             children: [
+              if (round != null) Text('Runde $round', style: body.copyWith(fontSize: 15, color: const Color(0xffe0c48e))),
               item('zeichen/geldbeutel', p.money, 'Miskhals an Bord'),
               if (p.vault > 0) item('startseite', p.vault, 'Miskhals in Basra'),
               for (final g in Good.values) item('waren/${goodArt[g]}-1', p.goods[g]!, goodText[g]!.$2),
               for (final t in p.trophies) Semantics(label: 'Trophäe ${figureName(t)}', child: Sym('trophaeen/${figureArt(t)}', size: size)),
             ],
-          ),
-          const SizedBox(height: 5),
+          )),
+          SizedBox(height: round == null ? 5 : 3),
           Semantics(
             label: 'Auf dem Weg zur Million: ${number(sum)} von ${number(goal)} Miskhals',
             child: _Road(sum, width: small ? double.infinity : 420, height: small ? 5 : 7),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Mitspieler am Handy: Geld neben dem Namen, darunter alles, was sie an Bord haben, und ihr Weg zur Million
+class _Mate extends StatelessWidget {
+  const _Mate(this.s, this.info, {required this.connected, required this.onTap});
+  final Snapshot s;
+  final SeatInfo info;
+  final bool connected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = s.game!.player(info.seat), active = s.game!.turn == info.seat && s.game!.phase.type != 'over', state = Plaque.stateOf(p);
+    Widget count(String icon, int n) => Row(mainAxisSize: MainAxisSize.min, children: [Sym(icon, size: 16), Text(' $n', style: strong.copyWith(fontSize: 13.5, height: 1.1))]);
+    return Press(
+      onPressed: onTap,
+      label: Plaque.describe(s, info, connected: connected),
+      builder: (_, over, _) => AnimatedContainer(
+        duration: pace(context, 260),
+        padding: const EdgeInsets.fromLTRB(4, 3, 8, 4),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xfff7e6ba) : over ? const Color(0xf0f0dcae) : const Color(0xe0e6cf9c),
+          borderRadius: BorderRadius.circular(24).copyWith(topRight: const Radius.circular(8), bottomRight: const Radius.circular(8)),
+          border: Border.all(color: active ? wine : ink, width: active ? 2.5 : 1.6),
+        ),
+        child: Row(
+          spacing: 6,
+          children: [
+            Portrait(info.color, size: 36, grey: p.dead || p.out || !connected),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    spacing: 4,
+                    children: [
+                      Expanded(child: Text(info.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong.copyWith(fontSize: 14.5, height: 1.15))),
+                      if (!connected) const Sym('getrennt', size: 14),
+                      state == null ? Count(p.money, show: number, style: body.copyWith(fontSize: 13.5, height: 1.15)) : Text(state, style: body.copyWith(fontSize: 13.5, height: 1.15)),
+                    ],
+                  ),
+                  const SizedBox(height: 1),
+                  SizedBox(
+                    height: 17,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(spacing: 6, children: [count('handkarten', p.cards), for (final g in Good.values) if (p.goods[g]! > 0) count('waren/${goodArt[g]}-1', p.goods[g]!), if (p.trophies.isNotEmpty) count('trophaee', p.trophies.length)]),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  _Road(p.money + p.vault, height: 4),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -526,11 +692,12 @@ class Tools extends StatelessWidget {
 }
 
 class CameraButtons extends StatelessWidget {
-  const CameraButtons(this.app, this.d, this.s, {super.key, this.small = false});
+  const CameraButtons(this.app, this.d, this.s, {super.key, this.small = false, this.axis = Axis.horizontal});
   final AppState app;
   final Director d;
   final Snapshot s;
   final bool small;
+  final Axis axis;
 
   @override
   Widget build(BuildContext context) {
@@ -540,7 +707,7 @@ class CameraButtons extends StatelessWidget {
       if (!small) RoundButton('vergroessern', 'Näher heran', size: 48, onPressed: () => rig.zoom(.72)),
       if (!small) RoundButton('verkleinern', 'Weiter weg', size: 48, onPressed: () => rig.zoom(1.4)),
     ];
-    return small ? Row(mainAxisSize: MainAxisSize.min, spacing: 7, children: buttons) : Wrap(direction: Axis.vertical, spacing: 7, runSpacing: 7, children: buttons);
+    return small ? Flex(direction: axis, mainAxisSize: MainAxisSize.min, spacing: 7, children: buttons) : Wrap(direction: Axis.vertical, spacing: 7, runSpacing: 7, children: buttons);
   }
 }
 
@@ -687,24 +854,30 @@ class Result extends StatelessWidget {
   final Snapshot s;
   final VoidCallback onClose, onLeave;
 
+  /// Am Handy steht die Rangliste neben Bild und Knöpfen, damit niemand scrollen muss.
+  static Widget _columns(List<Widget> head, List<Widget> ranks, List<Widget> buttons, {required bool beside}) {
+    Widget column(List<Widget> children) => Column(mainAxisSize: MainAxisSize.min, spacing: 9, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    return beside ? Row(spacing: 22, children: [Expanded(child: column([...head, ...buttons])), Expanded(child: column(ranks))]) : column([...head, ...ranks, ...buttons]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final winner = s.game!.phase.json['winner'] as int?, won = winner != null && (s.you == null || winner == s.you), ranks = [...s.game!.players]..sort((a, b) => a.seat == winner ? -1 : b.seat == winner ? 1 : b.worth - a.worth);
+    final winner = s.game!.phase.json['winner'] as int?, won = winner != null && (s.you == null || winner == s.you), beside = s.you != null && isFlat(MediaQuery.sizeOf(context)), ranks = [...s.game!.players]..sort((a, b) => a.seat == winner ? -1 : b.seat == winner ? 1 : b.worth - a.worth);
     return ColoredBox(
       color: const Color(0x88140a06),
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(14),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
+            constraints: BoxConstraints(maxWidth: beside ? 720 : 500),
             child: Panel(
-              child: Column(
-                spacing: 9,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+              child: _columns(
+                [
                   // Am Fernseher scrollt niemand, dort muss auch der Endstand von fünf Spielern ganz ins Bild
-                  Image(image: art(won ? 'ui/sieg' : 'ui/niederlage'), height: s.you == null ? 72 : 150, excludeFromSemantics: true),
-                  Semantics(header: true, liveRegion: true, child: Text(winner == null ? 'Die Partie endet ohne Sieger' : s.you == null ? '${s.name(winner)} ist die Legende von Basra!' : won ? 'Du bist die Legende von Basra!' : '${s.name(winner)} gewinnt die Partie', textAlign: TextAlign.center, style: title.copyWith(fontSize: 30))),
+                  Image(image: art(won ? 'ui/sieg' : 'ui/niederlage'), height: s.you == null ? 72 : beside ? 96 : 150, excludeFromSemantics: true),
+                  Semantics(header: true, liveRegion: true, child: Text(winner == null ? 'Die Partie endet ohne Sieger' : s.you == null ? '${s.name(winner)} ist die Legende von Basra!' : won ? 'Du bist die Legende von Basra!' : '${s.name(winner)} gewinnt die Partie', textAlign: TextAlign.center, style: title.copyWith(fontSize: beside ? 24 : 30))),
+                ],
+                [
                   for (final (i, p) in ranks.indexed)
                     Row(
                       children: [
@@ -716,9 +889,12 @@ class Result extends StatelessWidget {
                       ],
                     ),
                   Text('Gezählt sind Geld, Waren zu den Preisen von Basra und Trophäen.', style: body.copyWith(fontSize: 15)),
+                ],
+                [
                   GameButton(s.you == null ? 'Andere Partie ansehen' : 'Zum Startbildschirm', icon: 'startseite', tone: Tone.red, onPressed: onLeave),
                   GameButton('Karte ansehen', icon: 'ansehen', onPressed: onClose),
                 ],
+                beside: beside,
               ),
             ),
           ),
