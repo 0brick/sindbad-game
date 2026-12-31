@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../model.dart';
@@ -21,7 +22,13 @@ class Connection extends ChangeNotifier {
     _open();
   }
 
-  static WebSocketChannel _dial(Uri uri, List<String> protocols) => WebSocketChannel.connect(uri, protocols: protocols);
+  // Wechselt ein Handy vom WLAN ins Mobilnetz, schließt niemand die alte Leitung. Nur ein ausbleibendes Echo verrät das.
+  // Browser senden selbst keins, dort hilft [_patience].
+  static WebSocketChannel _dial(Uri uri, List<String> protocols) =>
+      kIsWeb ? WebSocketChannel.connect(uri, protocols: protocols) : IOWebSocketChannel.connect(uri, protocols: protocols, pingInterval: const Duration(seconds: 15));
+
+  /// So lange darf der Server für die Antwort auf eine Aktion brauchen, dann gilt die Leitung als tot.
+  static const _patience = Duration(seconds: 8);
 
   /// `null` beim Zuschauen
   final SavedSeat? seat;
@@ -31,7 +38,7 @@ class Connection extends ChangeNotifier {
   final String pass;
   final Connect _connect;
   WebSocketChannel? _channel;
-  Timer? _retry;
+  Timer? _retry, _answer;
   int _fails = 0, _nextId = 0;
   bool _disposed = false;
 
@@ -71,7 +78,7 @@ class Connection extends ChangeNotifier {
       waiting = false;
       notifyListeners();
       await for (final data in mine.stream) {
-        if (_disposed) return;
+        if (_disposed || _channel != mine) return;
         if (data is String) _receive(data);
       }
     } on Object catch (e) {
@@ -93,6 +100,16 @@ class Connection extends ChangeNotifier {
     _open();
   }
 
+  /// Verbindet neu, ohne auf das Ende der alten Leitung zu warten.
+  void _hang() {
+    if (_disposed || !waiting || link != Link.open) return;
+    unawaited(_channel?.sink.close());
+    waiting = false;
+    link = Link.lost;
+    notifyListeners();
+    _open();
+  }
+
   void _receive(String data) {
     final Json m;
     try {
@@ -101,6 +118,7 @@ class Connection extends ChangeNotifier {
         case 'view':
           final next = Snapshot(m);
           snapshot = next;
+          _answer?.cancel();
           connected = {for (final s in next.seats) if (s.connected) s.seat};
           waiting = false;
           onSnapshot?.call(next);
@@ -111,6 +129,7 @@ class Connection extends ChangeNotifier {
           connected = {...ints(m['connected'])};
         case 'rejected':
           waiting = false;
+          _answer?.cancel();
           onRejected?.call(m['reason'] as String);
         case 'closed':
           link = Link.ended;
@@ -131,6 +150,8 @@ class Connection extends ChangeNotifier {
     if (link != Link.open || waiting || snapshot == null) return false;
     waiting = true;
     _send({'id': '${++_nextId}', 'version': snapshot!.version, 'action': action});
+    _answer?.cancel();
+    _answer = Timer(_patience, _hang);
     notifyListeners();
     return true;
   }
@@ -142,6 +163,7 @@ class Connection extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _retry?.cancel();
+    _answer?.cancel();
     _channel?.sink.close();
     super.dispose();
   }

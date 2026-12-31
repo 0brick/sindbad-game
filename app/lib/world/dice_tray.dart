@@ -53,6 +53,9 @@ class DiceController extends ChangeNotifier {
   void Function()? onThrown;
   void Function(int value)? onSettled;
 
+  /// Der Server hat zum Wurf nichts gesagt.
+  void Function()? onLost;
+
   /// Darf gerade gegriffen werden?
   bool armed = false;
   bool _held = false, _auto = false;
@@ -290,6 +293,7 @@ class DiceController extends ChangeNotifier {
     } else if (_waited > 12) {
       // Keine Antwort: zurück in die Schale, der Spielstand kommt mit der nächsten Verbindung
       _reset();
+      onLost?.call();
       notifyListeners();
     }
   }

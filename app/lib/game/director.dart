@@ -39,6 +39,7 @@ class Director extends ChangeNotifier {
       ..onHit = ((f) => sound.fx('wurf_${1 + _random.nextInt(3)}', volume: (f / 12).clamp(.15, 1)))
       ..onRattle = (() => sound.fx('schuetteln', volume: .5, vary: .12))
       ..onThrown = _thrown
+      ..onLost = _lost
       ..onSettled = (_) => _landed?.complete();
   }
 
@@ -272,6 +273,12 @@ class Director extends ChangeNotifier {
     _rolledMyself = false;
     _prepare();
     notifyListeners();
+  }
+
+  /// Die Verbindung riss mitten im Wurf ab. Steht er noch aus, liegt der Würfel wieder bereit.
+  void _lost() {
+    _rolledMyself = false;
+    if (!busy) _prepare();
   }
 
   // ------------------------------------------------------------ Hilfen
@@ -787,6 +794,7 @@ class Director extends ChangeNotifier {
     _rest?.cancel();
     dice
       ..onThrown = null
+      ..onLost = null
       ..onSettled = null
       ..disarm();
     for (final seat in [...stage.ships.keys]) {
