@@ -102,6 +102,20 @@ Die App fragt `/api/server` ab, zeigt Antwortzeit und Verschlüsselung und merkt
 
 **Grenze des Browsers:** Eine über HTTPS geladene Seite darf keine unverschlüsselten Server ansprechen. Die App erkennt das und sagt es. Die installierten Fassungen haben diese Grenze nicht. Liefert ein Sindbad-Server die Webfassung selbst aus, steht er von allein als „Dieser Server“ in der Liste.
 
+## Übersicht am Fernseher
+
+Unter `/viewgame` zeigt die Webfassung eine Partie für alle im Raum: Code eingeben, fertig. Gespielt wird weiter auf den eigenen Geräten. `ui/watch.dart` setzt dafür die Bausteine der Spielansicht neu zusammen.
+
+- **Wartebereich:** Wer ist da, und mit welchem Code kommen die anderen dazu.
+- **Partie:** links alle Spieler mit Besitz und dem Weg zur Million, dazu Würfe, gezogene Karten und Zweikämpfe. Überlegt jemand, bleibt die Karte dazu stehen, damit alle mitreden können. Handkarten sind nie zu sehen.
+- **Kamera:** folgt dem Geschehen und zeigt nach vier ruhigen Sekunden wieder die ganze Karte.
+- **Größe:** `Enlarged` vergrößert auf breiten Bildschirmen alles, damit es vom Sofa aus lesbar bleibt.
+- **Erzähler:** spricht hier zu allen, nicht nur zu einem Platz.
+
+Der zuletzt eingegebene Code bleibt im Browser gemerkt. `web/wach.js` hält den Bildschirm wach, das erlauben Browser nur über `https://` und auf dem eigenen Rechner. Im Heimnetz ohne Verschlüsselung den Bildschirmschoner deshalb von Hand abschalten.
+
+Der Browser braucht WebGL 2. Auf den eingebauten Browsern von Fernsehern ist die Ansicht nicht geprüft, sicherer ist ein Rechner am Fernseher.
+
 ## Musik, Geräusche, Erzähler
 
 Die Musik aus `packages/music` ist als Assetpaket eingebunden und folgt der Tabelle in [07-musik.md](07-musik.md). Die Dateien liegen als Opus in WebM vor. Weil die Ton-Bibliothek [`flutter_soloud`](https://pub.dev/packages/flutter_soloud) kein WebM liest, verpackt `audio/webm.dart` sie beim Laden verlustfrei in Ogg um. Die Themen bleiben gepackt im Speicher und werden beim Spielen dekodiert, entpackt wären es rund 90 MB je Thema. Eine Aufnahme aus dem Browser hat gezeigt: Die Schleife schließt auf die Probe genau, alle vier Spuren bleiben deckungsgleich.
@@ -159,4 +173,5 @@ fvm flutter run -d chrome -t tool/schaukasten.dart # Karte, Figuren und Tageszei
 | `wege_test` | Die gezeigten Wege enden dort, wo die Fahrt enden kann, und passen ganz ins Bild |
 | `panels_test` | Jede von 60 echten Lagen ist bedienbar, jede Aktion versteht der Server, jedes Ereignis hat einen Satz |
 | `address_test`, `servers_test` | Adressen, Serverliste, Beitritt und Fehlermeldungen |
+| `watch_test` | Zuschauen: Verbindung, falscher Code, Endstand, Größe auf Fernseher und Handy |
 | `webm_test` | Musik wird unverändert umgepackt, kaputte Dateien werden abgewiesen |

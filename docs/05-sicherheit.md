@@ -28,6 +28,7 @@
 - Erzeugt mit `crypto.randomInt`, nie mit `Math.random`.
 - Ungültige, abgelaufene und volle Partien ergeben beim Beitritt dieselbe Meldung.
 - Der Code endet mit der Partie und ist jederzeit erneuerbar. Er steht im Klartext in der Datenbank, weil die Spielleitung ihn erneut ansehen können muss.
+- Mit dem Code kann man auch zuschauen, selbst wenn alle Plätze besetzt sind. Zu sehen sind Namen, Karte, Besitz und die Anzahl der Handkarten, nie die Handkarten selbst. Wer das beenden will, erneuert den Code: Alle Zuschauer fliegen sofort raus, die Spieler bleiben.
 - Der Code ist **kein** Ausweis für einen bestimmten Platz. Dafür bekommt jeder Spieler ein eigenes Token mit 256 Bit, gültig bis zum Ende der Partie. Der Server speichert nur dessen SHA-256-Wert.
 
 ## Zugang der Spieler
@@ -43,10 +44,10 @@ Früher lag der Zugang in einem `HttpOnly`-Cookie. Das geht nicht mehr, seit die
 | Stelle | Startwert |
 |---|---|
 | Anmeldung | 5 Fehlversuche je 15 Minuten und IP |
-| Code prüfen und beitreten | 10 Fehlversuche je 15 Minuten und IP |
+| Code prüfen, beitreten und zuschauen | 10 Fehlversuche je 15 Minuten und IP |
 | Anfragen unter `/api/` | 300 je Minute und IP |
 | WebSocket-Nachricht | höchstens 4 KB, 10 je Sekunde, sonst wird getrennt |
-| Verbindungen | 3 je Platz, die älteste weicht |
+| Verbindungen | 3 je Platz, die älteste weicht; 10 Zuschauer je Partie, weitere werden abgewiesen |
 | Name und Titel | 1–20 und 1–60 Zeichen, reine Textausgabe |
 
 Die IP stammt nur dann aus dem Proxy-Header, wenn `PUBLIC_URL` mit `https://` beginnt und der direkte Absender aus einem privaten Netz kommt. Es zählt nur der letzte Eintrag. Der eigene Proxy muss `X-Forwarded-For` deshalb setzen, sonst teilen sich alle Spieler eine Grenze.

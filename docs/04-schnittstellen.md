@@ -20,6 +20,8 @@ sequenceDiagram
   B-->>S: Plan, danach Partie beginnt
 ```
 
+Mit demselben Code zeigt `/viewgame` die Partie auf einem gemeinsamen Bildschirm, siehe [Zuschauen](#zuschauen).
+
 Nur die Spielleitung startet. „Bereit“ zeigt ihr, ob alle so weit sind, löst aber nichts aus. Wer selbst mitspielt, tritt wie alle anderen mit dem Code bei.
 
 ## Oberflächen
@@ -40,6 +42,10 @@ Die Spielleitung sieht keine Handkarten, denn sie spielt oft selbst mit.
 3. Spielplan mit eigenem Besitz, Handkarten, Mitspielern und Logbuch
 4. Dialoge: Karte, Kampf, Zweikampf, Hafen, Tausch
 5. Endstand
+
+**Übersicht für alle im Raum (`/viewgame`)**
+
+Code eingeben, dann Wartebereich, Karte mit allen Spielern und Endstand. Zu bedienen gibt es nur die Kamera, siehe [10-app.md](10-app.md#übersicht-am-fernseher).
 
 ## HTTP-API
 
@@ -63,6 +69,7 @@ Alle Antworten sind JSON. Fehler haben immer die Form `{ "error": "<kennung>" }`
 | `POST /api/join/check` | offen, begrenzt | Code prüfen, freie Plätze und Farben liefern |
 | `POST /api/join` | offen, begrenzt | Platz belegen, liefert `{ seat, token }` |
 | `GET /api/play/ws` | Spieler | WebSocket öffnen |
+| `GET /api/watch/ws` | Einladungscode, begrenzt | WebSocket zum Zuschauen |
 | `GET /healthz` | offen | Zustand des Servers |
 
 Kennungen: `invalid`, `login_required`, `login_failed`, `rate_limited`, `origin`, `not_found`, `too_few_players`, `not_in_lobby`, `not_running`, `game_over`, beim Beitritt `code_invalid`, `name_taken`, `color_taken`, `seat_taken`, `already_joined`.
@@ -76,7 +83,7 @@ Das `token` aus `POST /api/join` ist der einzige Ausweis für den Platz. Der Ser
 - **WebSocket:** Unterprotokolle `sindbad` und das Token, in dieser Reihenfolge. Browser können beim WebSocket keine Kopfzeilen setzen, und in der Adresse stünde das Token in Logs.
 - **Erneuter Beitritt:** Kopfzeile `Authorization: Bearer <token>`, damit niemand eine Partie mit mehreren Plätzen füllt (`already_joined`).
 
-`/api/server`, `/api/join…` und `/api/play…` sind von jeder Herkunft erreichbar (`Access-Control-Allow-Origin: *`), denn die App verbindet sich aus der Serverliste mit beliebigen Servern. Alles unter `/api/admin` bleibt auf die eigene Adresse beschränkt.
+`/api/server`, `/api/join…`, `/api/play…` und `/api/watch…` sind von jeder Herkunft erreichbar (`Access-Control-Allow-Origin: *`), denn die App verbindet sich aus der Serverliste mit beliebigen Servern. Alles unter `/api/admin` bleibt auf die eigene Adresse beschränkt.
 
 `protocol` steigt, wenn ältere Apps den Server nicht mehr verstehen. Die App zeigt solche Server als unpassend an.
 
@@ -89,6 +96,14 @@ POST /api/admin/games
 201
 { "id": 12, "code": "K7MP4XQT", "status": "lobby", … }
 ```
+
+### Zuschauen
+
+`GET /api/watch/ws` nimmt die Unterprotokolle `sindbad` und den Einladungscode. Anders als beim Beitritt muss kein Platz frei sein. Zuschauer bekommen dieselben Nachrichten wie Spieler, aber mit `you: null`, `hand: null` und leeren `options`. Wer selbst etwas schickt, wird getrennt.
+
+Der Server prüft den Code erst nach dem Verbinden und nennt den Grund in `closed`: `code_invalid`, `rate_limited` oder `watch_full`. Einen abgelehnten Verbindungsaufbau könnte ein Browser nicht von einem Netzausfall unterscheiden, er versuchte es mit dem falschen Code immer weiter. Ein erneuerter Code trennt alle Zuschauer (`code_renewed`), am Ende der Partie bleibt der Endstand stehen.
+
+Zuschauer gelten nicht als verbunden: Sie stehen nicht in `presence`, und die Uhr einer Partie ohne Spieler läuft für sie nicht weiter.
 
 ## Rückkehr in eine Partie
 
