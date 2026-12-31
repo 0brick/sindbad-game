@@ -3,11 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../app.dart';
 import '../game/director.dart';
 import '../model.dart';
+import '../net/updates.dart';
 import '../world/stage.dart' show Quality;
 import 'kit.dart';
 
 void showSettings(BuildContext context, {VoidCallback? onLeave}) {
-  final app = App.of(context), s = app.settings;
+  final app = App.of(context), s = app.settings, below = context;
   showBoard<void>(
     context,
     heading: 'Einstellungen',
@@ -47,6 +48,11 @@ void showSettings(BuildContext context, {VoidCallback? onLeave}) {
             ],
           ),
           if (app.connection != null) const Hint('Die Grafikstufe lässt sich nur auf dem Startbildschirm ändern.'),
+          if (app.updates.found case final update? when app.connection == null)
+            GameButton('Update auf ${update.version}', icon: 'runter', tone: Tone.green, onPressed: () {
+              Navigator.pop(context);
+              showUpdate(below);
+            }),
           if (onLeave != null)
             GameButton(app.viewing ? 'Andere Partie ansehen' : 'Zum Startbildschirm', icon: 'startseite', sub: app.viewing ? null : 'Dein Platz bleibt gemerkt', onPressed: () {
               Navigator.pop(context);
@@ -60,6 +66,54 @@ void showSettings(BuildContext context, {VoidCallback? onLeave}) {
       ),
     ),
   );
+}
+
+/// Bietet eine neue Fassung an, lädt sie und stößt die Installation an. Wer ablehnt, wird erst zur nächsten Fassung wieder gefragt.
+Future<void> showUpdate(BuildContext context) async {
+  final u = App.of(context).updates, version = u.found!.version;
+  await showBoard<void>(
+    context,
+    heading: 'Update verfügbar',
+    width: 440,
+    builder: (context) => ListenableBuilder(
+      listenable: u,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Text('Sindbad $version ist da, du spielst mit ${u.installed}. ${switch (u.step) {
+            UpdateStep.offered => 'Der Download ist ${(u.found!.size / 1e6).ceil()} MB groß.',
+            UpdateStep.loading => 'Du kannst inzwischen weiterspielen.',
+            UpdateStep.ready => 'Das Update ist geladen. Android fragt noch, ob es installiert werden darf.',
+          }}', style: body),
+          if (u.failure case final failure?) Semantics(liveRegion: true, child: Hint(failure, icon: 'warnung')),
+          if (u.step == UpdateStep.loading)
+            Semantics(
+              label: 'Update wird geladen',
+              value: '${(u.progress * 100).floor()} %',
+              child: ExcludeSemantics(
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(value: u.progress, minHeight: 14, color: wine, backgroundColor: const Color(0x552a1710)),
+                      ),
+                    ),
+                    SizedBox(width: 48, child: Text('${(u.progress * 100).floor()} %', textAlign: TextAlign.end, style: strong)),
+                  ],
+                ),
+              ),
+            )
+          else
+            GameButton(u.step == UpdateStep.ready ? 'Installieren' : 'Herunterladen', icon: 'runter', tone: Tone.green, autofocus: true, onPressed: u.step == UpdateStep.ready ? u.install : u.load),
+          GameButton(u.step == UpdateStep.loading ? 'Im Hintergrund laden' : 'Später', icon: 'warten', onPressed: () => Navigator.pop(context)),
+        ],
+      ),
+    ),
+  );
+  if (u.step == UpdateStep.offered && u.failure == null) await u.postpone();
 }
 
 class _Switch extends StatelessWidget {

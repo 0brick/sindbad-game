@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show AppExitResponse;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_scene/scene.dart' show RenderView, SceneView;
 import 'package:material_ui/material_ui.dart';
@@ -12,8 +12,10 @@ import 'audio/sound.dart';
 import 'game/director.dart';
 import 'net/connection.dart';
 import 'net/servers.dart';
+import 'net/updates.dart';
 import 'settings.dart';
 import 'ui/cards.dart';
+import 'ui/dialogs.dart';
 import 'ui/game_screen.dart';
 import 'ui/home.dart';
 import 'ui/kit.dart';
@@ -35,7 +37,7 @@ class App extends InheritedWidget {
 }
 
 class AppState extends ChangeNotifier {
-  AppState(this.settings, this.servers) {
+  AppState(this.settings, this.servers, this.updates) {
     sound
       ..music = settings.music
       ..effects = settings.effects;
@@ -49,7 +51,7 @@ class AppState extends ChangeNotifier {
   static Future<AppState> open() async {
     final prefs = await SharedPreferences.getInstance();
     await CardArt.load();
-    return AppState(Settings(prefs), Servers(prefs));
+    return AppState(Settings(prefs), Servers(prefs), Updates(prefs));
   }
 
   /// Unter /viewgame zeigt die Webfassung nur die Übersicht einer Partie für alle im Raum.
@@ -57,6 +59,7 @@ class AppState extends ChangeNotifier {
 
   final Settings settings;
   final Servers servers;
+  final Updates updates;
   final sound = Sound();
   Stage? stage;
   late Effects effects;
@@ -216,12 +219,20 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      app.loadStage();
+      final loaded = app.loadStage();
+      if (!kDebugMode) _offerUpdate(loaded);
       app.servers
         ..pingAll()
         ..addOrigin();
     });
     HardwareKeyboard.instance.addHandler(_wake);
+  }
+
+  /// Fragt beim Start nach einer neuen Fassung. Wer schon spielt, wird nicht unterbrochen und findet sie in den Einstellungen.
+  Future<void> _offerUpdate(Future<void> loaded) async {
+    final wanted = await app.updates.check();
+    await loaded;
+    if (wanted && mounted && app.connection == null) await showUpdate(context);
   }
 
   bool _wake([Object? _]) {
