@@ -4,7 +4,10 @@ import 'dart:typed_data';
 ///
 /// Die Musik liegt als WebM in packages/music, denn so spielt sie jeder Browser. SoLoud liest nur Ogg.
 /// Umpacken beim Laden kostet Millisekunden und erspart 50 MB doppelter Dateien.
-Uint8List webmToOgg(Uint8List webm) {
+///
+/// Mit `loop` und `from`, beide in Sekunden, beginnt eine Schleife dieser Länge erst bei `from` und läuft am Ende vorn weiter.
+/// Springen könnte SoLoud auch selbst, dekodiert dafür aber alles davor und hält so lange den Ton an.
+Uint8List webmToOgg(Uint8List webm, {double from = 0, int loop = 0}) {
   final packets = <Uint8List>[];
   Uint8List? head;
   var discard = 0;
@@ -55,6 +58,14 @@ Uint8List webmToOgg(Uint8List webm) {
   }
   final opusHead = head;
   if (opusHead == null || packets.isEmpty) throw const FormatException('kein Opus in WebM');
+  if (from > 0) {
+    final step = _samples(packets.first), skip = (from * 48000 / step).round(), turn = loop * 48000 ~/ step, all = [...packets];
+    // Hinter dem Schleifenende liegt derselbe Klang wie vorn. Die Naht liegt mitten darin, damit der Decoder eingeschwungen ist
+    final seam = turn + (all.length - turn) ~/ 2;
+    for (var i = 0; i < all.length - 1; i++) {
+      packets[i] = all[i + skip < seam ? i + skip : i + skip - turn];
+    }
+  }
 
   final out = BytesBuilder(copy: false);
   var sequence = 0;
