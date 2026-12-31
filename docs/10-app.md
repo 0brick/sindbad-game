@@ -186,6 +186,17 @@ Mehr ist nicht nötig. `.github/workflows/veroeffentlichen.yml` prüft die App, 
 
 Bei jedem Push auf `main` laufen über `pruefen.yml` nur Analyse und Tests. Das Backend wird weder gebaut noch veröffentlicht, die Tests lesen aber seine Regeln.
 
+### Updates auf Android
+
+Beim Start fragt die Android-App GitHub nach dem neuesten Release (`net/updates.dart`). Gibt es eine höhere Version, erscheint eine Tafel. Nach dem Download übergibt die App die Datei an Android, das vor der Installation selbst noch einmal fragt. Beim ersten Mal muss man Sindbad dort das Installieren erlauben.
+
+- **Verschieben:** „Später“ gilt für diese eine Version. Von allein meldet sich die App erst wieder zur nächsten, in den Einstellungen steht das Update weiter bereit.
+- **In einer Partie** erscheint die Tafel nicht. Ohne Netz oder ohne passendes Release passiert nichts.
+- **Echtheit:** Android nimmt ein Update nur an, wenn es mit demselben Schlüssel signiert ist. Eine selbst gebaute App mit Debug-Schlüssel muss man deshalb einmal deinstallieren.
+- **Voraussetzung:** Das Repo ist öffentlich, und das Release enthält eine Datei, die auf `-android.apk` endet. Vorabversionen und Entwürfe zählen nicht.
+
+`flutter run` im Debug-Modus fragt nicht nach Updates.
+
 ### Einmalig einrichten
 
 1. **DNS:** `CNAME` von `sindbad.servergedoens.de` auf `0brick.github.io`.
@@ -204,7 +215,7 @@ Bei jedem Push auf `main` laufen über `pruefen.yml` nur Analyse und Tests. Das 
 
 - Pages setzt keine eigenen Kopfzeilen. Flutter zeichnet dort deshalb nur mit einem Thread, also langsamer als auf dem eigenen Server (Messung unter [Bauen](#bauen)).
 - Die Seite kommt über HTTPS und erreicht nur Spielserver, die ebenfalls HTTPS sprechen.
-- `noindex` in `web/index.html` hält Suchmaschinen fern. Ein Zugriffsschutz ist das nicht, die Seite ist öffentlich, auch wenn das Repo privat ist.
+- `noindex` in `web/index.html` hält Suchmaschinen fern. Ein Zugriffsschutz ist das nicht, die Seite ist öffentlich.
 
 ## Prüfen
 
@@ -222,5 +233,6 @@ fvm flutter run -d chrome -t tool/schaukasten.dart # Karte, Figuren und Tageszei
 | `wege_test` | Die gezeigten Wege enden dort, wo die Fahrt enden kann, und passen ganz ins Bild, die Kamera zielt auf die freie Fläche |
 | `panels_test` | Jede von 60 echten Lagen ist bedienbar, auch am kleinen Handy, jede Aktion versteht der Server, jedes Ereignis hat einen Satz |
 | `address_test`, `servers_test` | Adressen, Serverliste, Beitritt und Fehlermeldungen |
+| `updates_test` | Updates: Versionsvergleich, Verschieben, abgebrochene Downloads, Ablehnung durch Android |
 | `watch_test` | Zuschauen: Verbindung, falscher Code, Endstand, Größe auf Fernseher und Handy |
 | `webm_test` | Musik wird unverändert umgepackt, kaputte Dateien werden abgewiesen |

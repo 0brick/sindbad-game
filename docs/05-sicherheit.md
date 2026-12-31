@@ -67,7 +67,8 @@ Die IP stammt nur dann aus dem Proxy-Header, wenn `PUBLIC_URL` mit `https://` be
 | IP-Adresse | Versuchsgrenze, nur im Arbeitsspeicher | nach 15 Minuten |
 | Spielstand und Journal | Fortsetzen, Logbuch | 30 Tage nach Ende, 90 Tage nach letzter Aktivität |
 
-- Keine E-Mail-Adressen, kein Tracking, keine Drittanbieter, keine Weitergabe
+- Keine E-Mail-Adressen, kein Tracking, keine Weitergabe
+- Einziger Drittanbieter im Spiel: Die Android-App fragt beim Start GitHub nach Updates, GitHub sieht dabei die IP-Adresse. Die Webfassung liegt ebenfalls bei GitHub (Pages).
 - Die Server-Logs enthalten keine IP-Adressen. Logs des Reverse-Proxys sind gesondert einzustellen.
 - Speicherort: `[[PLATZHALTER: Server und Domain für den Betrieb – Projektinhaber]]`
 - Rechtsgrundlage: `[[PLATZHALTER: privat unter Freunden oder im Namen einer Organisation betrieben? – Projektinhaber]]`. Rein private Nutzung kann unter die Haushaltsausnahme der DSGVO fallen (Art. 2 Abs. 2 lit. c). Bei einer Organisation braucht es Rechtsgrundlage und Datenschutzhinweis.
