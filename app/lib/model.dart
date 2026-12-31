@@ -83,13 +83,16 @@ class Snapshot {
     : version = j['version'] as int,
       status = j['status'] as String,
       title = j['title'] as String,
-      you = j['you'] as int,
+      you = j['you'] as int?,
       seats = [for (final s in j['seats'] as List) SeatInfo(s as Json)],
       game = j['game'] == null ? null : GameView(j['game'] as Json),
       options = [for (final o in j['options'] as List) o as Json],
       deadline = (j['deadline'] as num?)?.toInt(),
       events = [for (final e in j['events'] as List) e as Json];
-  final int version, you;
+  final int version;
+
+  /// Eigener Platz, `null` beim Zuschauen
+  final int? you;
   final String status, title;
   final List<SeatInfo> seats;
   final GameView? game;
@@ -105,5 +108,5 @@ class Snapshot {
   bool get myDecision => options.isNotEmpty;
 
   /// Die Wege, zwischen denen der eigene Platz gerade wählt, in der Reihenfolge der Aktionen
-  List<Course> courses(Plan plan) => [for (final o in all('chooseRoute')) plan.course(game!.player(you).node, o['node'] as String, game!.phase.json['steps'] as int)];
+  List<Course> courses(Plan plan) => [for (final o in all('chooseRoute')) plan.course(game!.player(you!).node, o['node'] as String, game!.phase.json['steps'] as int)];
 }

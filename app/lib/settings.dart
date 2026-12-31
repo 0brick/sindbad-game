@@ -17,6 +17,9 @@ class Settings extends ChangeNotifier {
 
   /// Weniger Bewegung: keine Kameraflüge, kein Ruckeln, keine Blitze. Ohne eigene Wahl gilt die des Systems.
   bool? get calm => _prefs.getBool('ruhig');
+
+  /// Zuletzt unter /viewgame eingegebener Code. Nach dem Neuladen muss ihn niemand noch einmal mit der Fernbedienung tippen.
+  String get watchCode => _prefs.getString('zuschauercode') ?? '';
   String get name => _prefs.getString('name') ?? '';
 
   Future<void> _set(Future<bool> write) async {
@@ -30,5 +33,6 @@ class Settings extends ChangeNotifier {
   set quality(Quality v) => _set(_prefs.setString('guete', v.name));
   set calm(bool? v) => _set(_prefs.setBool('ruhig', v ?? false));
   set narrator(bool v) => _set(_prefs.setBool('erzaehler', v));
+  set watchCode(String v) => _set(_prefs.setString('zuschauercode', v));
   set name(String v) => _set(_prefs.setString('name', v));
 }

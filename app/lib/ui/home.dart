@@ -34,14 +34,14 @@ class HomeScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SizedBox(width: 440, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [logo, if (app.stageFailed) const _No3d(), const Spacer(), ?seats])),
+                          SizedBox(width: 440, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [logo, if (app.stageFailed) const No3d(), const Spacer(), ?seats])),
                           const Spacer(),
                           SizedBox(width: 520, child: Padding(padding: const EdgeInsets.only(top: 62), child: Align(alignment: Alignment.topCenter, child: list))),
                         ],
                       ),
                     )
                   else
-                    ListView(padding: const EdgeInsets.fromLTRB(12, 60, 12, 20), children: [Center(child: logo), const SizedBox(height: 8), if (app.stageFailed) const _No3d(), if (seats != null) ...[seats, const SizedBox(height: 12)], list]),
+                    ListView(padding: const EdgeInsets.fromLTRB(12, 60, 12, 20), children: [Center(child: logo), const SizedBox(height: 8), if (app.stageFailed) const No3d(), if (seats != null) ...[seats, const SizedBox(height: 12)], list]),
                   Positioned(
                     right: 14,
                     top: 10,
@@ -57,8 +57,8 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _No3d extends StatelessWidget {
-  const _No3d();
+class No3d extends StatelessWidget {
+  const No3d({super.key});
 
   @override
   Widget build(BuildContext context) => const Padding(
@@ -361,7 +361,7 @@ class _JoinFormState extends State<_JoinForm> {
         spacing: 13,
         children: [
           const Text('Den Einladungscode bekommst du von der Spielleitung.', style: body),
-          Field('Einladungscode', _code, key: const ValueKey('code'), hint: 'ABCD-EFGH', autofocus: true, error: _error, spacing: 3, maxLength: 9, capitals: TextCapitalization.characters, formatters: [_CodeFormat()], onSubmitted: (_) => _check()),
+          Field('Einladungscode', _code, key: const ValueKey('code'), hint: 'ABCD-EFGH', autofocus: true, error: _error, spacing: 3, maxLength: 9, capitals: TextCapitalization.characters, formatters: [CodeFormat()], onSubmitted: (_) => _check()),
           if (widget.base.scheme == 'http') const Hint('Die Verbindung zu diesem Server ist unverschlüsselt. Im eigenen Heimnetz ist das üblich.'),
           GameButton(_busy ? 'Wird geprüft …' : 'Weiter', icon: 'weiter', tone: Tone.green, onPressed: _busy ? null : _check),
         ],
@@ -421,12 +421,16 @@ class _Choice extends StatelessWidget {
 }
 
 /// Großbuchstaben und Ziffern, mit Bindestrich nach vier Zeichen
-class _CodeFormat extends TextInputFormatter {
+class CodeFormat extends TextInputFormatter {
+  static String show(String code) {
+    var s = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    if (s.length > 8) s = s.substring(0, 8);
+    return s.length > 4 ? '${s.substring(0, 4)}-${s.substring(4)}' : s;
+  }
+
   @override
   TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue next) {
-    var s = next.text.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
-    if (s.length > 8) s = s.substring(0, 8);
-    if (s.length > 4) s = '${s.substring(0, 4)}-${s.substring(4)}';
+    final s = show(next.text);
     return TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
   }
 }

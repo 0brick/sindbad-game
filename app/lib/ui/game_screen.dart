@@ -75,7 +75,7 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = d.shown ?? c.snapshot!, g = s.game;
+    final s = d.shown ?? c.snapshot!, g = s.game, me = s.you!;
     if (g == null || !d.boardReady) return Waiting('Die Karte dieser Partie wird gezeichnet …', onCancel: widget.app.leave);
     final mine = d.steady && s.myDecision && c.link == Link.open, free = mine && !d.busy, over = g.phase.type == 'over' && !d.busy;
     return LayoutBuilder(
@@ -86,21 +86,21 @@ class _GameScreenState extends State<GameScreen> {
           key: const ValueKey('schale'),
           width: double.infinity,
           height: wide ? math.min(320, box.maxHeight * .40) : flat ? box.maxHeight * .44 : math.min(270, box.maxHeight * .32),
-          child: _Tray(d, s),
+          child: DiceBox(d, s),
         );
-        final fork = g.phase.type == 'route' ? (g.turnNo, g.player(s.you).node, g.phase.json['steps']) : null, folded = fork != null && fork == _folded;
+        final fork = g.phase.type == 'route' ? (g.turnNo, g.player(me).node, g.phase.json['steps']) : null, folded = fork != null && fork == _folded;
         final panel = !mine || over
             ? null
             : folded
             ? GameButton('Weg auswählen', key: const ValueKey('klappe'), icon: 'hoch', autofocus: true, onPressed: () => setState(() => _folded = null))
-            : ActionPanel(s, key: const ValueKey('tafel'), plan: d.plan, from: d.stage.ships[s.you]?.at ?? Offset.zero, act: _act, enabled: !d.busy, onFold: fork == null
+            : ActionPanel(s, key: const ValueKey('tafel'), plan: d.plan, from: d.stage.ships[me]?.at ?? Offset.zero, act: _act, enabled: !d.busy, onFold: fork == null
                   ? null
                   : () {
                       setState(() => _folded = fork);
                       d.showWays();
                     });
         final hand = Hand(cards: [for (final id in g.hand) if (!d.played.contains(id)) id], width: wide ? math.max(260, box.maxWidth - 250 - 410 - 60) : box.maxWidth - (flat ? 370 : 24), card: wide ? (box.maxHeight > 760 ? 104 : 84) : flat ? 50 : 62, glow: free ? {for (final o in s.all('playMoveCard')) o['cardId'] as int} : const {}, onTap: (id) => _showCard(id, s));
-        final top = _TopBar(s: s, d: d, c: c, wide: wide);
+        final top = TopBar(s: s, d: d, c: c, wide: wide);
         // Von unten herein, damit Schale und Tafel aus derselben Richtung kommen wie die Handkarten
         Widget rise(Widget? child) => Morph(from: const Offset(0, .07), child: child);
         if (d.opening) {
@@ -109,8 +109,8 @@ class _GameScreenState extends State<GameScreen> {
         return Morph(ms: 600, child: Stack(
           key: const ValueKey('partie'),
           children: [
-            Positioned.fill(child: _MapInput(widget.app, onPick: free ? (node) => _act({'type': g.phase.type == 'target' ? 'chooseTarget' : 'chooseRoute', 'node': node}) : null)),
-            Positioned.fill(child: _MapLabels(widget.app, d, s)),
+            Positioned.fill(child: MapInput(widget.app, onPick: free ? (node) => _act({'type': g.phase.type == 'target' ? 'chooseTarget' : 'chooseRoute', 'node': node}) : null)),
+            Positioned.fill(child: MapLabels(widget.app, d, s)),
             if (wide) ...[
               Positioned(
                 left: 12,
@@ -120,15 +120,15 @@ class _GameScreenState extends State<GameScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Tools(widget.app, d, s),
+                    Tools(widget.app, d, s),
                     const Spacer(),
                     for (final x in s.seats)
-                      if (!x.removed) Padding(padding: const EdgeInsets.only(top: 6), child: _Plaque(s, x, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat))),
+                      if (!x.removed) Padding(padding: const EdgeInsets.only(top: 6), child: Plaque(s, x, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat))),
                   ],
                 ),
               ),
-              Positioned(right: 12, top: 12, child: _Camera(widget.app, d, s)),
-              Positioned(left: 270, right: 420, bottom: 8, child: Column(mainAxisSize: MainAxisSize.min, children: [hand, const SizedBox(height: 2), _Cargo(g.player(s.you))])),
+              Positioned(right: 12, top: 12, child: CameraButtons(widget.app, d, s)),
+              Positioned(left: 270, right: 420, bottom: 8, child: Column(mainAxisSize: MainAxisSize.min, children: [hand, const SizedBox(height: 2), _Cargo(g.player(me))])),
               Positioned(
                 right: 12,
                 bottom: 12,
@@ -144,12 +144,12 @@ class _GameScreenState extends State<GameScreen> {
                     Expanded(
                       child: Column(
                         children: [
-                          Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 0), child: Row(children: [_Tools(widget.app, d, s, small: true), const Spacer(), _Camera(widget.app, d, s, small: true)])),
-                          _Crew(s, d, c),
+                          Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 0), child: Row(children: [Tools(widget.app, d, s, small: true), const Spacer(), CameraButtons(widget.app, d, s, small: true)])),
+                          Crew(s, d, c),
                           top,
                           const Spacer(),
                           hand,
-                          _Cargo(g.player(s.you), small: true),
+                          _Cargo(g.player(me), small: true),
                         ],
                       ),
                     ),
@@ -172,40 +172,18 @@ class _GameScreenState extends State<GameScreen> {
               SafeArea(
                 child: Column(
                   children: [
-                    Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 0), child: Row(children: [_Tools(widget.app, d, s, small: true), const Spacer(), _Camera(widget.app, d, s, small: true)])),
-                    _Crew(s, d, c),
+                    Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 0), child: Row(children: [Tools(widget.app, d, s, small: true), const Spacer(), CameraButtons(widget.app, d, s, small: true)])),
+                    Crew(s, d, c),
                     top,
                     Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [rise(tray ? trayBox : null), Flexible(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: rise(panel)))])),
                     // Auf kleinen Bildschirmen weicht die Hand der Entscheidung; Kombinationen stehen ohnehin in der Tafel
                     rise(panel == null || g.phase.type == 'turn' || box.maxHeight > 760 ? KeyedSubtree(key: const ValueKey('hand'), child: hand) : null),
-                    _Cargo(g.player(s.you), small: true),
+                    _Cargo(g.player(me), small: true),
                   ],
                 ),
               ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Morph(at: Alignment.center, scale: .9, child: switch (d.card) {
-                  null => null,
-                  final card => Center(
-                    key: ValueKey((card.id, s.version)),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CardReveal(card.id, width: wide ? 230 : 180, still: widget.app.calm),
-                        const SizedBox(height: 10),
-                        Container(
-                          constraints: const BoxConstraints(maxWidth: 440),
-                          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-                          decoration: BoxDecoration(color: const Color(0xe62a1710), borderRadius: BorderRadius.circular(12), border: Border.all(color: gold, width: 1.6)),
-                          child: Semantics(liveRegion: true, child: Text(cardById(card.id).type.text, textAlign: TextAlign.center, style: strong.copyWith(color: cream, fontSize: 18))),
-                        ),
-                      ],
-                    ),
-                  ),
-                }),
-              ),
-            ),
-            Positioned.fill(child: Morph(ms: 500, child: over && !_resultClosed ? _Result(s, key: const ValueKey('ergebnis'), onClose: () => setState(() => _resultClosed = true), onLeave: widget.app.leave) : null)),
+            Positioned.fill(child: DrawnCard(d, s, width: wide ? 230 : 180)),
+            Positioned.fill(child: Morph(ms: 500, child: over && !_resultClosed ? Result(s, key: const ValueKey('ergebnis'), onClose: () => setState(() => _resultClosed = true), onLeave: widget.app.leave) : null)),
           ],
         ));
       },
@@ -213,9 +191,40 @@ class _GameScreenState extends State<GameScreen> {
   }
 }
 
+/// Gerade gezogene Karte mit ihrem Text, groß über allem
+class DrawnCard extends StatelessWidget {
+  const DrawnCard(this.d, this.s, {super.key, required this.width});
+  final Director d;
+  final Snapshot s;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Morph(at: Alignment.center, scale: .9, child: switch (d.card) {
+      null => null,
+      final card => Center(
+        key: ValueKey((card.id, s.version)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CardReveal(card.id, width: width, still: App.of(context).calm),
+            const SizedBox(height: 10),
+            Container(
+              constraints: const BoxConstraints(maxWidth: 440),
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+              decoration: BoxDecoration(color: const Color(0xe62a1710), borderRadius: BorderRadius.circular(12), border: Border.all(color: gold, width: 1.6)),
+              child: Semantics(liveRegion: true, child: Text(cardById(card.id).type.text, textAlign: TextAlign.center, style: strong.copyWith(color: cream, fontSize: 18))),
+            ),
+          ],
+        ),
+      ),
+    }),
+  );
+}
+
 /// Mitspieler als Leiste auf kleinen Bildschirmen
-class _Crew extends StatelessWidget {
-  const _Crew(this.s, this.d, this.c);
+class Crew extends StatelessWidget {
+  const Crew(this.s, this.d, this.c, {super.key});
   final Snapshot s;
   final Director d;
   final Connection c;
@@ -228,15 +237,15 @@ class _Crew extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       children: [
         for (final x in s.seats)
-          if (!x.removed) Padding(padding: const EdgeInsets.only(right: 6), child: _Plaque(s, x, small: true, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat))),
+          if (!x.removed) Padding(padding: const EdgeInsets.only(right: 6), child: Plaque(s, x, small: true, connected: c.connected.contains(x.seat), onTap: () => d.look(x.seat))),
       ],
     ),
   );
 }
 
 /// Würfelschale mit Beschriftung
-class _Tray extends StatelessWidget {
-  const _Tray(this.d, this.s);
+class DiceBox extends StatelessWidget {
+  const DiceBox(this.d, this.s, {super.key});
   final Director d;
   final Snapshot s;
 
@@ -264,8 +273,8 @@ class _Tray extends StatelessWidget {
   );
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.s, required this.d, required this.c, required this.wide});
+class TopBar extends StatelessWidget {
+  const TopBar({super.key, required this.s, required this.d, required this.c, required this.wide});
   final Snapshot s;
   final Director d;
   final Connection c;
@@ -369,11 +378,14 @@ class _ClockState extends State<_Clock> {
 }
 
 /// Mitspieler am linken Rand
-class _Plaque extends StatelessWidget {
-  const _Plaque(this.s, this.info, {required this.connected, required this.onTap, this.small = false});
+class Plaque extends StatelessWidget {
+  const Plaque(this.s, this.info, {super.key, required this.connected, required this.onTap, this.small = false, this.road = false});
   final Snapshot s;
   final SeatInfo info;
   final bool connected, small;
+
+  /// Zeigt zusätzlich, wie weit es noch bis zur Million ist
+  final bool road;
   final VoidCallback onTap;
 
   @override
@@ -415,15 +427,20 @@ class _Plaque extends StatelessWidget {
                     state == null ? Count(p.money, show: number, style: body.copyWith(fontSize: 14.5)) : Text(state, maxLines: 1, style: body.copyWith(fontSize: 14.5))
                   else ...[
                     state == null ? Count(p.money, show: (n) => '${number(n)}${p.vault > 0 ? ' + ${number(p.vault)}' : ''}', style: body.copyWith(fontSize: 15.5)) : Text(state, maxLines: 1, overflow: TextOverflow.ellipsis, style: body.copyWith(fontSize: 15.5)),
-                    Row(
-                      children: [
-                        const Sym('handkarten', size: 17),
-                        Text(' ${p.cards}  ', style: strong.copyWith(fontSize: 14)),
-                        for (final g in Good.values)
-                          if (p.goods[g]! > 0) ...[Sym('waren/${goodArt[g]}-1', size: 17), Text('${p.goods[g]} ', style: strong.copyWith(fontSize: 14))],
-                        if (p.trophies.isNotEmpty) ...[const Sym('trophaee', size: 17), Text('${p.trophies.length}', style: strong.copyWith(fontSize: 14))],
-                      ],
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Sym('handkarten', size: 17),
+                          Text(' ${p.cards}  ', style: strong.copyWith(fontSize: 14)),
+                          for (final g in Good.values)
+                            if (p.goods[g]! > 0) ...[Sym('waren/${goodArt[g]}-1', size: 17), Text('${p.goods[g]} ', style: strong.copyWith(fontSize: 14))],
+                          if (p.trophies.isNotEmpty) ...[const Sym('trophaee', size: 17), Text('${p.trophies.length}', style: strong.copyWith(fontSize: 14))],
+                        ],
+                      ),
                     ),
+                    if (road) Padding(padding: const EdgeInsets.fromLTRB(0, 3, 6, 2), child: _Road(p.money + p.vault, height: 7)),
                   ],
                 ],
               ),
@@ -470,7 +487,7 @@ class _Cargo extends StatelessWidget {
           const SizedBox(height: 5),
           Semantics(
             label: 'Auf dem Weg zur Million: ${number(sum)} von ${number(goal)} Miskhals',
-            child: ClipRRect(borderRadius: BorderRadius.circular(4), child: SizedBox(width: small ? double.infinity : 420, height: small ? 5 : 7, child: Stack(fit: StackFit.expand, children: [const ColoredBox(color: Color(0xff1c100b)), AnimatedFractionallySizedBox(duration: pace(context, 700), curve: Curves.easeOutCubic, alignment: Alignment.centerLeft, widthFactor: (sum / goal).clamp(.004, 1), child: const ColoredBox(color: gold))]))),
+            child: _Road(sum, width: small ? double.infinity : 420, height: small ? 5 : 7),
           ),
         ],
       ),
@@ -478,8 +495,18 @@ class _Cargo extends StatelessWidget {
   }
 }
 
-class _Tools extends StatelessWidget {
-  const _Tools(this.app, this.d, this.s, {this.small = false});
+/// Balken auf dem Weg zur Million
+class _Road extends StatelessWidget {
+  const _Road(this.sum, {this.width = double.infinity, required this.height});
+  final int sum;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(borderRadius: BorderRadius.circular(4), child: SizedBox(width: width, height: height, child: Stack(fit: StackFit.expand, children: [const ColoredBox(color: Color(0xff1c100b)), AnimatedFractionallySizedBox(duration: pace(context, 700), curve: Curves.easeOutCubic, alignment: Alignment.centerLeft, widthFactor: (sum / goal).clamp(.004, 1), child: const ColoredBox(color: gold))])));
+}
+
+class Tools extends StatelessWidget {
+  const Tools(this.app, this.d, this.s, {super.key, this.small = false});
   final AppState app;
   final Director d;
   final Snapshot s;
@@ -498,8 +525,8 @@ class _Tools extends StatelessWidget {
   );
 }
 
-class _Camera extends StatelessWidget {
-  const _Camera(this.app, this.d, this.s, {this.small = false});
+class CameraButtons extends StatelessWidget {
+  const CameraButtons(this.app, this.d, this.s, {super.key, this.small = false});
   final AppState app;
   final Director d;
   final Snapshot s;
@@ -508,8 +535,8 @@ class _Camera extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rig = d.stage.rig, buttons = [
-      RoundButton('zentrieren', 'Zur eigenen Feluke', size: small ? 46 : 48, onPressed: () => d.look(s.you)),
-      RoundButton('ansehen', 'Ganze Karte', size: small ? 46 : 48, onPressed: () => rig.flyTo(Offset.zero, distance: 60, yaw: 0, seconds: app.calm ? 0 : 1.3)),
+      if (s.you case final me?) RoundButton('zentrieren', 'Zur eigenen Feluke', size: small ? 46 : 48, onPressed: () => d.look(me)),
+      RoundButton('ansehen', 'Ganze Karte', size: small ? 46 : 48, onPressed: d.overview),
       if (!small) RoundButton('vergroessern', 'Näher heran', size: 48, onPressed: () => rig.zoom(.72)),
       if (!small) RoundButton('verkleinern', 'Weiter weg', size: 48, onPressed: () => rig.zoom(1.4)),
     ];
@@ -518,16 +545,16 @@ class _Camera extends StatelessWidget {
 }
 
 /// Karte schieben, zoomen, drehen und Felder antippen
-class _MapInput extends StatefulWidget {
-  const _MapInput(this.app, {this.onPick});
+class MapInput extends StatefulWidget {
+  const MapInput(this.app, {super.key, this.onPick});
   final AppState app;
   final void Function(String node)? onPick;
 
   @override
-  State<_MapInput> createState() => _MapInputState();
+  State<MapInput> createState() => _MapInputState();
 }
 
-class _MapInputState extends State<_MapInput> {
+class _MapInputState extends State<MapInput> {
   Offset? _last;
   double _scale = 1, _turn = 0;
   final _keys = FocusNode(debugLabel: 'Karte');
@@ -602,8 +629,8 @@ class _MapInputState extends State<_MapInput> {
 }
 
 /// Namen über den Schiffen und aufsteigende Gewinne und Verluste
-class _MapLabels extends StatelessWidget {
-  const _MapLabels(this.app, this.d, this.s);
+class MapLabels extends StatelessWidget {
+  const MapLabels(this.app, this.d, this.s, {super.key});
   final AppState app;
   final Director d;
   final Snapshot s;
@@ -655,14 +682,14 @@ class _MapLabels extends StatelessWidget {
   );
 }
 
-class _Result extends StatelessWidget {
-  const _Result(this.s, {super.key, required this.onClose, required this.onLeave});
+class Result extends StatelessWidget {
+  const Result(this.s, {super.key, required this.onClose, required this.onLeave});
   final Snapshot s;
   final VoidCallback onClose, onLeave;
 
   @override
   Widget build(BuildContext context) {
-    final winner = s.game!.phase.json['winner'] as int?, won = winner == s.you, ranks = [...s.game!.players]..sort((a, b) => a.seat == winner ? -1 : b.seat == winner ? 1 : b.worth - a.worth);
+    final winner = s.game!.phase.json['winner'] as int?, won = winner != null && (s.you == null || winner == s.you), ranks = [...s.game!.players]..sort((a, b) => a.seat == winner ? -1 : b.seat == winner ? 1 : b.worth - a.worth);
     return ColoredBox(
       color: const Color(0x88140a06),
       child: Center(
@@ -675,8 +702,9 @@ class _Result extends StatelessWidget {
                 spacing: 9,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Image(image: art(won ? 'ui/sieg' : 'ui/niederlage'), height: 150, excludeFromSemantics: true),
-                  Semantics(header: true, liveRegion: true, child: Text(winner == null ? 'Die Partie endet ohne Sieger' : won ? 'Du bist die Legende von Basra!' : '${s.name(winner)} gewinnt die Partie', textAlign: TextAlign.center, style: title.copyWith(fontSize: 30))),
+                  // Am Fernseher scrollt niemand, dort muss auch der Endstand von fünf Spielern ganz ins Bild
+                  Image(image: art(won ? 'ui/sieg' : 'ui/niederlage'), height: s.you == null ? 72 : 150, excludeFromSemantics: true),
+                  Semantics(header: true, liveRegion: true, child: Text(winner == null ? 'Die Partie endet ohne Sieger' : s.you == null ? '${s.name(winner)} ist die Legende von Basra!' : won ? 'Du bist die Legende von Basra!' : '${s.name(winner)} gewinnt die Partie', textAlign: TextAlign.center, style: title.copyWith(fontSize: 30))),
                   for (final (i, p) in ranks.indexed)
                     Row(
                       children: [
@@ -688,7 +716,7 @@ class _Result extends StatelessWidget {
                       ],
                     ),
                   Text('Gezählt sind Geld, Waren zu den Preisen von Basra und Trophäen.', style: body.copyWith(fontSize: 15)),
-                  GameButton('Zum Startbildschirm', icon: 'startseite', tone: Tone.red, onPressed: onLeave),
+                  GameButton(s.you == null ? 'Andere Partie ansehen' : 'Zum Startbildschirm', icon: 'startseite', tone: Tone.red, onPressed: onLeave),
                   GameButton('Karte ansehen', icon: 'ansehen', onPressed: onClose),
                 ],
               ),

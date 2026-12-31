@@ -424,7 +424,7 @@ class Ribbon extends StatelessWidget {
 }
 
 class Field extends StatefulWidget {
-  const Field(this.label, this.controller, {super.key, this.hint, this.error, this.onSubmitted, this.onChanged, this.autofocus = false, this.maxLength, this.formatters, this.capitals = TextCapitalization.none, this.keyboard, this.spacing = 0});
+  const Field(this.label, this.controller, {super.key, this.hint, this.error, this.onSubmitted, this.onChanged, this.autofocus = false, this.maxLength, this.formatters, this.capitals = TextCapitalization.none, this.keyboard, this.spacing = 0, this.stay = false});
   final String label;
   final String? hint, error;
   final TextEditingController controller;
@@ -435,6 +435,9 @@ class Field extends StatefulWidget {
   final TextCapitalization capitals;
   final TextInputType? keyboard;
   final double spacing;
+
+  /// Bleibt nach der Eingabetaste im Feld. So lässt sich ein Tippfehler ohne Maus verbessern.
+  final bool stay;
 
   @override
   State<Field> createState() => _FieldState();
@@ -496,6 +499,7 @@ class _FieldState extends State<Field> {
               hintText: widget.hint,
               hintStyle: body.copyWith(color: const Color(0xff765840), fontSize: 18),
             ),
+            onEditingComplete: widget.stay ? () {} : null,
             onSubmitted: widget.onSubmitted,
             onChanged: widget.onChanged,
           ),

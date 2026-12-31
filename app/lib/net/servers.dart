@@ -98,10 +98,13 @@ class Servers extends ChangeNotifier {
     return entry;
   }
 
+  /// Im Browser: Von hier kommt diese Seite.
+  static Uri get origin => Uri(scheme: Uri.base.scheme, host: Uri.base.host, port: Uri.base.hasPort ? Uri.base.port : null);
+
   /// Im Browser: Der Server, von dem diese Seite kommt, steht von selbst in der Liste.
   Future<void> addOrigin() async {
     if (!kIsWeb) return;
-    final here = Uri(scheme: Uri.base.scheme, host: Uri.base.host, port: Uri.base.hasPort ? Uri.base.port : null);
+    final here = origin;
     if (entries.any((e) => e.address == '$here' || e.resolved == here)) return;
     if ((await probe(here)).online) await add('Dieser Server', '$here', first: true);
   }

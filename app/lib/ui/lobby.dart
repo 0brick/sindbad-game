@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
+import '../model.dart';
 import '../net/connection.dart';
 import '../texts.dart';
 import 'dialogs.dart';
@@ -15,7 +16,7 @@ class LobbyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = connection.snapshot!, me = s.seat(s.you), ready = s.seats.where((x) => x.ready).length;
+    final s = connection.snapshot!, me = s.seat(s.you!), ready = s.seats.where((x) => x.ready).length;
     return ColoredBox(
       color: const Color(0x66140a06),
       child: SafeArea(
@@ -34,28 +35,7 @@ class LobbyScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     for (var i = 0; i < 5; i++) ...[
                       if (s.seats.where((x) => x.seat == i).firstOrNull case final x?)
-                        Semantics(
-                          label: '${x.name}, ${colorText[x.color]}, ${x.ready ? 'bereit' : 'noch nicht bereit'}${connection.connected.contains(i) ? '' : ', getrennt'}${i == s.you ? ', das bist du' : ''}',
-                          excludeSemantics: true,
-                          child: Container(
-                            height: 76,
-                            margin: const EdgeInsets.only(bottom: 7),
-                            padding: const EdgeInsets.fromLTRB(9, 6, 22, 8),
-                            decoration: sliced('sitz-besetzt', const Size(224, 88), const EdgeInsets.fromLTRB(92, 28, 28, 28)),
-                            child: Row(
-                              children: [
-                                Portrait(x.color, size: 60),
-                                const SizedBox(width: 22),
-                                Expanded(child: Text(i == s.you ? '${x.name} (du)' : x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong.copyWith(fontSize: 20))),
-                                if (!connection.connected.contains(i)) const Sym('getrennt', size: 26),
-                                const SizedBox(width: 8),
-                                Text(x.ready ? 'bereit' : 'wartet', style: body.copyWith(fontSize: 16)),
-                                const SizedBox(width: 6),
-                                Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: x.ready ? const Color(0xff1f5a35) : faded, borderRadius: BorderRadius.circular(7)), child: Sym(x.ready ? 'bestaetigen' : 'warten', size: 22)),
-                              ],
-                            ),
-                          ),
-                        ),
+                        SeatRow(x, mine: i == s.you, connected: connection.connected.contains(i)),
                     ],
                     const SizedBox(height: 6),
                     GameButton(me.ready ? 'Doch noch nicht bereit' : 'Ich bin bereit', icon: me.ready ? 'warten' : 'bestaetigen', tone: me.ready ? Tone.wood : Tone.green, autofocus: true, onPressed: connection.link == Link.open ? () => connection.setReady(!me.ready) : null),
@@ -71,6 +51,37 @@ class LobbyScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ein besetzter Platz im Wartebereich
+class SeatRow extends StatelessWidget {
+  const SeatRow(this.x, {super.key, this.mine = false, required this.connected});
+  final SeatInfo x;
+  final bool mine, connected;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '${x.name}, ${colorText[x.color]}, ${x.ready ? 'bereit' : 'noch nicht bereit'}${connected ? '' : ', getrennt'}${mine ? ', das bist du' : ''}',
+    excludeSemantics: true,
+    child: Container(
+      height: 76,
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.fromLTRB(9, 6, 22, 8),
+      decoration: sliced('sitz-besetzt', const Size(224, 88), const EdgeInsets.fromLTRB(92, 28, 28, 28)),
+      child: Row(
+        children: [
+          Portrait(x.color, size: 60),
+          const SizedBox(width: 22),
+          Expanded(child: Text(mine ? '${x.name} (du)' : x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong.copyWith(fontSize: 20))),
+          if (!connected) const Sym('getrennt', size: 26),
+          const SizedBox(width: 8),
+          Text(x.ready ? 'bereit' : 'wartet', style: body.copyWith(fontSize: 16)),
+          const SizedBox(width: 6),
+          Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: x.ready ? const Color(0xff1f5a35) : faded, borderRadius: BorderRadius.circular(7)), child: Sym(x.ready ? 'bestaetigen' : 'warten', size: 22)),
+        ],
+      ),
+    ),
+  );
 }
 
 class Waiting extends StatelessWidget {

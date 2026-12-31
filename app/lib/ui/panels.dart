@@ -26,7 +26,7 @@ class ActionPanel extends StatelessWidget {
 
   VoidCallback? _go(Json action) => enabled ? () => act(action) : null;
   GameView get g => s.game!;
-  PlayerState get me => g.player(s.you);
+  PlayerState get me => g.player(s.you!);
 
   @override
   Widget build(BuildContext context) {

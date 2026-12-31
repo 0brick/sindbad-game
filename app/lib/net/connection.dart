@@ -8,16 +8,28 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../model.dart';
 import 'servers.dart';
 
+typedef Connect = WebSocketChannel Function(Uri uri, List<String> protocols);
+
 enum Link { connecting, open, lost, ended }
 
-/// Verbindung zu einem Platz. Verbindet sich nach einem Abbruch von selbst neu.
+/// Verbindung zu einem Platz oder, mit dem Einladungscode, zum Zuschauen. Verbindet sich nach einem Abbruch von selbst neu.
 class Connection extends ChangeNotifier {
-  Connection(this.seat, {WebSocketChannel Function(Uri, List<String>)? connect}) : _connect = connect ?? ((uri, p) => WebSocketChannel.connect(uri, protocols: p)) {
+  Connection(SavedSeat this.seat, {this._connect = _dial}) : base = seat.base, pass = seat.token {
+    _open();
+  }
+  Connection.watch(this.base, String code, {this._connect = _dial}) : seat = null, pass = code {
     _open();
   }
 
-  final SavedSeat seat;
-  final WebSocketChannel Function(Uri, List<String>) _connect;
+  static WebSocketChannel _dial(Uri uri, List<String> protocols) => WebSocketChannel.connect(uri, protocols: protocols);
+
+  /// `null` beim Zuschauen
+  final SavedSeat? seat;
+  final Uri base;
+
+  /// Zugang zum Platz oder Einladungscode
+  final String pass;
+  final Connect _connect;
   WebSocketChannel? _channel;
   Timer? _retry;
   int _fails = 0, _nextId = 0;
@@ -44,11 +56,10 @@ class Connection extends ChangeNotifier {
   void Function(String reason)? onRejected;
 
   Future<void> _open() async {
-    final base = Servers.endpoint(seat.base, '/api/play/ws');
-    final uri = base.replace(scheme: base.scheme == 'https' ? 'wss' : 'ws');
+    final uri = Servers.endpoint(base, seat == null ? '/api/watch/ws' : '/api/play/ws').replace(scheme: base.scheme == 'https' ? 'wss' : 'ws');
     WebSocketChannel? mine;
     try {
-      mine = _channel = _connect(uri, ['sindbad', seat.token]);
+      mine = _channel = _connect(uri, ['sindbad', pass]);
       await mine.ready.timeout(const Duration(seconds: 10));
       if (_disposed || _channel != mine) {
         await mine.sink.close();
@@ -67,6 +78,8 @@ class Connection extends ChangeNotifier {
       debugPrint('Verbindung unterbrochen: ${e.runtimeType}');
     }
     if (_disposed || _channel != mine || link == Link.ended) return;
+    // Der Code gilt nur bis zum Ende der Partie. Der Endstand bleibt stehen, statt an einem neuen Versuch zu scheitern
+    if (seat == null && snapshot?.status == 'finished') return;
     link = Link.lost;
     waiting = false;
     _retry = Timer(Duration(milliseconds: math.min(15000, 800 * (1 << math.min(_fails, 5)))), _open);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_scene/scene.dart' show RenderView, SceneView;
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ import 'ui/game_screen.dart';
 import 'ui/home.dart';
 import 'ui/kit.dart';
 import 'ui/lobby.dart';
+import 'ui/watch.dart';
 import 'world/dice_tray.dart';
 import 'world/effects.dart';
 import 'world/plan.dart';
@@ -49,6 +51,9 @@ class AppState extends ChangeNotifier {
     await CardArt.load();
     return AppState(Settings(prefs), Servers(prefs));
   }
+
+  /// Unter /viewgame zeigt die Webfassung nur die Übersicht einer Partie für alle im Raum.
+  final viewing = kIsWeb && Uri.base.pathSegments.where((s) => s.isNotEmpty).lastOrNull == 'viewgame';
 
   final Settings settings;
   final Servers servers;
@@ -132,9 +137,20 @@ class AppState extends ChangeNotifier {
 
   /// Setzt sich an einen Platz.
   void enter(SavedSeat seat) {
+    if (stage != null) _open(Connection(seat));
+  }
+
+  /// Schaut einer Partie auf dem Server zu, von dem diese Seite kommt.
+  void watch(String code) {
     if (stage == null) return;
+    settings.watchCode = code;
+    _close();
+    _open(Connection.watch(Servers.origin, code));
+  }
+
+  void _open(Connection c) {
     _tour?.cancel();
-    final c = connection = Connection(seat);
+    connection = c;
     final d = director = Director(stage: stage!, effects: effects, sound: sound, dice: dice, calm: () => calm, tells: () => settings.narrator)..act = c.act;
     c
       ..onBoard = (json) {
@@ -151,21 +167,25 @@ class AppState extends ChangeNotifier {
 
   void _watch() {
     // Freigegebene, verlassene und gelöschte Plätze gelten nicht mehr
-    if (connection?.link == Link.ended) unawaited(servers.forget(connection!.seat.token));
+    if (connection case Connection(link: Link.ended, :final seat?)) unawaited(servers.forget(seat.token));
     notifyListeners();
   }
 
   /// Zurück zum Startbildschirm. Der Platz bleibt gemerkt.
   void leave() {
+    _close();
+    unawaited(sound.play('title', Mood.calm));
+    unawaited(_showTitleMap());
+    notifyListeners();
+  }
+
+  void _close() {
     connection
       ?..removeListener(_watch)
       ..dispose();
     director?.dispose();
     connection = null;
     director = null;
-    unawaited(sound.play('title', Mood.calm));
-    unawaited(_showTitleMap());
-    notifyListeners();
   }
 }
 
@@ -262,7 +282,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 RepaintBoundary(
                   child: Morph(
                     ms: 420,
-                    child: c == null
+                    child: app.viewing
+                        ? (stage != null || app.stageFailed ? WatchView(app, key: const ValueKey('zuschauen')) : null)
+                        : c == null
                         ? (stage != null || app.stageFailed ? const HomeScreen(key: ValueKey('start')) : null)
                         : PopScope(
                             key: ObjectKey(c),
@@ -276,7 +298,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                                 ms: 420,
                                 child: switch (c.snapshot?.status) {
                                   _ when c.link == Link.ended || c.neverOpened => Farewell(c, app.leave, key: const ValueKey('ende')),
-                                  null => Waiting('Verbinde mit ${c.seat.title} …', key: const ValueKey('warten'), onCancel: app.leave),
+                                  null => Waiting('Verbinde mit ${c.seat!.title} …', key: const ValueKey('warten'), onCancel: app.leave),
                                   'lobby' => LobbyScreen(c, app, key: const ValueKey('hafen')),
                                   _ => GameScreen(c, director!, app, key: const ValueKey('partie')),
                                 },

@@ -48,7 +48,7 @@ void showSettings(BuildContext context, {VoidCallback? onLeave}) {
           ),
           if (app.connection != null) const Hint('Die Grafikstufe lässt sich nur auf dem Startbildschirm ändern.'),
           if (onLeave != null)
-            GameButton('Zum Startbildschirm', icon: 'startseite', sub: 'Dein Platz bleibt gemerkt', onPressed: () {
+            GameButton(app.viewing ? 'Andere Partie ansehen' : 'Zum Startbildschirm', icon: 'startseite', sub: app.viewing ? null : 'Dein Platz bleibt gemerkt', onPressed: () {
               Navigator.pop(context);
               onLeave();
             }),
