@@ -1,0 +1,36 @@
+# Analyse und Tests der App. Läuft bei jedem Push und vor jeder Veröffentlichung.
+name: Prüfen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: app/.fvmrc
+          cache: true
+      # Die Tests gleichen Karten und Aktionen mit den Regeln des Servers ab
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        working-directory: backend
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze lib tool test
+      - run: flutter test
