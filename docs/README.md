@@ -35,7 +35,7 @@ Die Anleitung beschreibt die Regeln vollständig, verweist für Preise und Wege 
 2. `[[PLATZHALTER: Fotos der übrigen Karten, bisher 18 grüne und 12 gelbe – wer das Originalspiel besitzt]]`
 3. `[[PLATZHALTER: Server und Domain für den Betrieb – Projektinhaber]]`
 4. `[[PLATZHALTER: privat unter Freunden oder im Namen einer Organisation betrieben? – Projektinhaber]]` (entscheidet über die DSGVO-Pflichten)
-5. `[[PLATZHALTER: Signaturschlüssel für die Android-Fassung – Projektinhaber]]`
+5. `[[PLATZHALTER: Signaturschlüssel für die Android-Fassung erzeugen und als Secret hinterlegen – Projektinhaber]]`, siehe [Veröffentlichen](10-app.md#veröffentlichen)
 6. `[[PLATZHALTER: Apple-Entwicklerkonto und ein Mac zum Bauen der iOS-Fassung – Projektinhaber]]`
 7. `[[PLATZHALTER: gesprochene Erzählersätze aus ElevenLabs, Texte in app/assets/erzaehler/texte.json – Projektinhaber]]`
 

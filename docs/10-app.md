@@ -174,7 +174,37 @@ fvm flutter build ipa --release                              # nur unter macOS m
 
 Das Backend schickt dazu `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy`. Nur damit zeichnet Flutter im Browser mit mehreren Threads. Gemessen auf dem Startbildschirm mit einer Intel Iris Xe: 48 statt 29 Bilder je Sekunde. Wer die Dateien anders ausliefert, muss beide Kopfzeilen selbst setzen.
 
-Für Android fehlt noch ein eigener Signaturschlüssel, für iOS ein Entwicklerkonto, siehe [offene Punkte](README.md#offene-punkte).
+Für iOS fehlt noch ein Entwicklerkonto, siehe [offene Punkte](README.md#offene-punkte).
+
+## Veröffentlichen
+
+```bash
+git tag v1.2.3 && git push origin v1.2.3
+```
+
+Mehr ist nicht nötig. `.github/workflows/veroeffentlichen.yml` prüft die App, baut sie für Web, Windows, Linux und Android, hängt alles an ein neues Release und stellt die Webfassung auf [sindbad.servergedoens.de](https://sindbad.servergedoens.de). Schlägt eine Prüfung oder ein Build fehl, erscheint nichts. Der Tag bestimmt die Version, die Zahl in `pubspec.yaml` gilt nur für eigene Builds. Tags in anderer Form lösen nichts aus. Die Flutter-Version steht in `app/.fvmrc`.
+
+Bei jedem Push auf `main` laufen über `pruefen.yml` nur Analyse und Tests. Das Backend wird weder gebaut noch veröffentlicht, die Tests lesen aber seine Regeln.
+
+### Einmalig einrichten
+
+1. **DNS:** `CNAME` von `sindbad.servergedoens.de` auf `0brick.github.io`.
+2. **Pages** (Settings → Pages): Source „GitHub Actions“, Custom domain `sindbad.servergedoens.de`, nach der Zertifikatsprüfung „Enforce HTTPS“. Eine Datei `CNAME` im Repo hat bei dieser Quelle keine Wirkung.
+3. **Tags zulassen** (Settings → Environments → `github-pages`): unter „Deployment branches and tags“ eine Tag-Regel `*` ergänzen. Voreingestellt darf nur `main` auf die Seite.
+4. **Android-Schlüssel** erzeugen, der Alias muss `sindbad` heißen:
+
+   ```bash
+   keytool -genkeypair -storetype PKCS12 -keystore ~/sindbad.p12 -alias sindbad -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Sindbad"
+   base64 -w0 ~/sindbad.p12
+   ```
+
+   Unter Settings → Secrets and variables → Actions die Ausgabe als `ANDROID_KEYSTORE_BASE64` und das Passwort als `ANDROID_KEYSTORE_PASSWORD` eintragen. Datei und Passwort zusätzlich sicher aufbewahren: Ohne sie lässt sich die installierte App nicht mehr aktualisieren.
+
+### Grenzen der Webfassung auf GitHub Pages
+
+- Pages setzt keine eigenen Kopfzeilen. Flutter zeichnet dort deshalb nur mit einem Thread, also langsamer als auf dem eigenen Server (Messung unter [Bauen](#bauen)).
+- Die Seite kommt über HTTPS und erreicht nur Spielserver, die ebenfalls HTTPS sprechen.
+- `noindex` in `web/index.html` hält Suchmaschinen fern. Ein Zugriffsschutz ist das nicht, die Seite ist öffentlich, auch wenn das Repo privat ist.
 
 ## Prüfen
 
