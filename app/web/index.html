@@ -21,10 +21,18 @@
 
   <title>Sindbad</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="quer.css">
 </head>
 <body>
+  <div id="quer" role="alertdialog" aria-labelledby="quer-text">
+    <svg viewBox="0 0 120 120" width="130" height="130" aria-hidden="true"><rect x="12" y="12" width="42" height="74" rx="7" stroke-dasharray="1 9"/><rect x="12" y="66" width="80" height="42" rx="7"/><path d="M70 22a34 34 0 0 1 30 30m-9-7 9 8 7-10"/></svg>
+    <p id="quer-text">Dreh dein Handy quer</p>
+    <p>Sindbad spielt sich nur im Querformat. Dreht sich nichts, schalte die Ausrichtungssperre deines Handys aus.</p>
+    <button type="button" hidden>Quer im Vollbild spielen</button>
+  </div>
   <script src="assets/packages/flutter_soloud/web/init_soloud.js" defer></script>
   <script src="flutter_bootstrap.js" async></script>
   <script src="wach.js" defer></script>
+  <script src="quer.js" defer></script>
 </body>
 </html>

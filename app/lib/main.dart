@@ -11,5 +11,7 @@ Future<void> main() async {
       yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/schriften/$file-OFL.txt'));
     }
   });
+  // Quer ist die Höhe knapp, da stören Uhrzeit und Navigationsleiste
+  if (!kIsWeb && const [TargetPlatform.android, TargetPlatform.iOS].contains(defaultTargetPlatform)) await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(SindbadApp(await AppState.open()));
 }

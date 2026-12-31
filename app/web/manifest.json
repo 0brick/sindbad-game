@@ -7,7 +7,7 @@
     "background_color": "#1c100b",
     "theme_color": "#1c100b",
     "description": "Seefahrt, Handel und Abenteuer für zwei bis fünf Feluken",
-    "orientation": "any",
+    "orientation": "landscape",
     "prefer_related_applications": false,
     "icons": [
         {
