@@ -31,6 +31,8 @@ flowchart LR
 
 **Die Regie zeigt nie den neuesten Stand, sondern den gerade erzählten.** Ansichten kommen in eine Warteschlange. Der `Director` spielt zu jeder die Ereignisse nacheinander ab und gibt erst danach die Bedienung frei. Hängt er mehr als vier Ansichten hinterher, springt er direkt zum Stand. Der Knopf mit dem Doppelpfeil spult vor.
 
+Wechselt ein Handy das Netz, bleibt die alte Leitung oft scheinbar offen. Native Fassungen fragen den Server deshalb alle 15 Sekunden nach einem Lebenszeichen, und jede Aktion ohne Antwort baut nach 8 Sekunden eine neue Verbindung auf. Ging dabei ein Wurf verloren, liegt der Würfel danach wieder bereit.
+
 Handel im Hafen hält niemanden auf: Bleibt die Entscheidung beim eigenen Platz und bewegt sich auf der Karte nichts, gilt der neue Stand sofort (`Director._small`). Töne und aufsteigende Zahlen laufen nebenher, die Tafel bleibt stehen und bedienbar. Auch beim eigenen Wurf bleibt sie offen, gesperrt, bis der Würfel liegt.
 
 ## Übergänge
@@ -60,7 +62,8 @@ Damit die Welt auch auf gewöhnlichen Geräten flüssig bleibt:
 - Die Bildpunkte sind je Grafikstufe gedeckelt (`Stage.density`). Reicht das nicht, senkt die Bibliothek die Auflösung im laufenden Spiel bis auf 70 % (Einfach: 55 %).
 - Kleine Modelle werden mit gröberen Netzen gezeichnet (`-mittel.glb`, `-fern.glb`, Dreieckszahlen in `stufen.json`). `python3 spielmodelle.py --fern` erzeugt sie neu und braucht `meshoptimizer`. Was außerhalb des Bildes liegt, ruht.
 - Die Würfelschale zeichnet nur in Bewegung. Jeder gesetzte Materialwert weckt alle Szenen, deshalb Werte nur bei Änderung setzen.
-- Ungenutzte Lichtfunktionen sind in `pubspec.yaml` abgeschaltet.
+- Ungenutzte Lichtfunktionen sind in `pubspec.yaml` abgeschaltet. Tagsüber sind auch die Laternen aus dem Bild genommen.
+- Mehr als 60 Bilder je Sekunde zeichnet die App nie. Bewegt sich nichts außer Wellen, Möwen und schaukelnden Booten, sind es 30 (`ui/world_view.dart`, `Stage.lively`). Das spart auf dem Handy Strom, denn die meiste Zeit einer Partie überlegt jemand.
 
 Gemessen im Browser auf einer Intel Iris Xe bei 1360 × 800, Pixeldichte 1,5, Stufe „Schön“, neben einem zweiten laufenden Spiel: rund 49 Bilder je Sekunde am eigenen Zug, 34 in der Kartenübersicht, 26 während des Wurfs. In Handygröße (412 × 850) mit vierfach gedrosseltem Prozessor: 27, 16 und 11. Beim Wurf bremst noch, dass Karte und Schale sich im Browser eine Zeichenfläche verschiedener Größe teilen.
 
@@ -139,6 +142,16 @@ Der Browser braucht WebGL 2. Auf den eingebauten Browsern von Fernsehern ist die
 
 Die Musik aus `packages/music` ist als Assetpaket eingebunden und folgt der Tabelle in [07-musik.md](07-musik.md). Die Dateien liegen als Opus in WebM vor. Weil die Ton-Bibliothek [`flutter_soloud`](https://pub.dev/packages/flutter_soloud) kein WebM liest, verpackt `audio/webm.dart` sie beim Laden verlustfrei in Ogg um. Die Themen bleiben gepackt im Speicher und werden beim Spielen dekodiert, entpackt wären es rund 90 MB je Thema. Eine Aufnahme aus dem Browser hat gezeigt: Die Schleife schließt auf die Probe genau, alle vier Spuren bleiben deckungsgleich.
 
+Drei Dinge halten die Musik ruhig:
+
+- **Nie in ein Thema springen.** SoLoud dekodiert bei jedem Sprung alles davor und hält so lange den ganzen Ton an. Geht ein Thema später weiter, beginnt schon die umgepackte Datei an dieser Stelle (`from` in `webmToOgg`).
+- **Eigener Thread im Browser.** Den gibt es nur auf einer abgeschirmten Seite, siehe [Bauen](#bauen). Sonst mischt der Haupt-Thread den Ton zwischen zwei Bildern.
+- **Wechsel auf dem Taktstrich.** Das alte Thema klingt aus, sobald das neue einsetzt. SoLoud zählt die Wartezeit bis dahin zur Position dazu, `_position` in `sound.dart` rechnet sie heraus.
+
+Gemessen in Chromium in einer laufenden Partie mit vierfach gedrosseltem Prozessor: Von 20 Sekunden bestanden vorher 8,3 aus wiederholten Tonblöcken, jetzt keine mehr. Es blieb eine Lücke von 43 ms.
+
+Im Hintergrund hält die App den Ton an, im Browser wird er nur stumm.
+
 31 Geräusche erzeugt `packages/sounds/klaenge.py` rein rechnerisch, ohne fremde Aufnahmen: Würfel in der Schale, Segel, Wellen, Donner, Münzen und die Stimmen der Ungeheuer.
 
 ```bash
@@ -172,7 +185,9 @@ fvm flutter build ipa --release                              # nur unter macOS m
 
 `--no-web-resources-cdn` ist Pflicht: Der Server verbietet dem Spiel, Dateien von fremden Rechnern zu laden. Den Ordner `app/build/web` liefert das Backend unter `/` aus.
 
-Das Backend schickt dazu `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy`. Nur damit zeichnet Flutter im Browser mit mehreren Threads. Gemessen auf dem Startbildschirm mit einer Intel Iris Xe: 48 statt 29 Bilder je Sekunde. Wer die Dateien anders ausliefert, muss beide Kopfzeilen selbst setzen.
+Das Backend schickt dazu `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy`. Nur damit zeichnet Flutter im Browser mit mehreren Threads. Auch die Musik braucht dafür einen eigenen Thread. Gemessen auf dem Startbildschirm mit einer Intel Iris Xe: 48 statt 29 Bilder je Sekunde.
+
+Fehlen die Kopfzeilen, trägt `web/abschirmen.js` sie als Service Worker nach und lädt die Seite beim ersten Besuch einmal neu. Er speichert nichts zwischen. `web/flutter_bootstrap.js` startet Flutter ohne dessen eigenen Service Worker, der ihn sonst verdrängen würde.
 
 Für iOS fehlt noch ein Entwicklerkonto, siehe [offene Punkte](README.md#offene-punkte).
 
@@ -213,7 +228,7 @@ Beim Start fragt die Android-App GitHub nach dem neuesten Release (`net/updates.
 
 ### Grenzen der Webfassung auf GitHub Pages
 
-- Pages setzt keine eigenen Kopfzeilen. Flutter zeichnet dort deshalb nur mit einem Thread, also langsamer als auf dem eigenen Server (Messung unter [Bauen](#bauen)).
+- Pages setzt keine eigenen Kopfzeilen, das übernimmt `web/abschirmen.js` (siehe [Bauen](#bauen)). Verbietet ein Browser Service Worker, etwa in manchen privaten Fenstern, läuft das Spiel mit einem Thread, also langsamer und mit weniger sauberem Ton.
 - Die Seite kommt über HTTPS und erreicht nur Spielserver, die ebenfalls HTTPS sprechen.
 - `noindex` in `web/index.html` hält Suchmaschinen fern. Ein Zugriffsschutz ist das nicht, die Seite ist öffentlich.
 
@@ -235,4 +250,5 @@ fvm flutter run -d chrome -t tool/schaukasten.dart # Karte, Figuren und Tageszei
 | `address_test`, `servers_test` | Adressen, Serverliste, Beitritt und Fehlermeldungen |
 | `updates_test` | Updates: Versionsvergleich, Verschieben, abgebrochene Downloads, Ablehnung durch Android |
 | `watch_test` | Zuschauen: Verbindung, falscher Code, Endstand, Größe auf Fernseher und Handy |
-| `webm_test` | Musik wird unverändert umgepackt, kaputte Dateien werden abgewiesen |
+| `connection_test` | Bleibt eine Antwort 8 Sekunden aus, verbindet sich die App neu, die alte Leitung zählt dann nicht mehr |
+| `webm_test` | Musik wird unverändert umgepackt, Schleifen beginnen an jedem Takt, kaputte Dateien werden abgewiesen |
