@@ -102,6 +102,25 @@ Die App fragt `/api/server` ab, zeigt Antwortzeit und Verschlüsselung und merkt
 
 **Grenze des Browsers:** Eine über HTTPS geladene Seite darf keine unverschlüsselten Server ansprechen. Die App erkennt das und sagt es. Die installierten Fassungen haben diese Grenze nicht. Liefert ein Sindbad-Server die Webfassung selbst aus, steht er von allein als „Dieser Server“ in der Liste.
 
+## Auf dem Handy
+
+Auf dem Handy läuft Sindbad nur im Querformat. `_flat` in `ui/game_screen.dart` ordnet die Spielansicht dafür eigens an, `isFlat` entscheidet, wann sie gilt: unter 900 × 540 Punkten und deutlich breiter als hoch.
+
+- **Links** stehen die Mitspieler mit Geld, Handkarten, Waren, Trophäen und dem Weg zur Million. Antippen führt zu ihrer Feluke.
+- **Unten** liegen Runde, eigene Ladung und dahinter die Handkarten. Ein Schild zeigt Wert und Taube, mehr zählt auf der Hand nicht.
+- **Rechts** kommen Würfelschale und Tafel herein. `Dense` verkleinert die Tafel und rückt ihre Bausteine zusammen, sodass jede Ware mit ihren Knöpfen in eine Zeile passt.
+- **Kamera:** `Rig.free` nennt ihr den Teil des Bildes, den nichts verdeckt. Schiffe und Wege stehen in dessen Mitte statt in der Bildmitte.
+
+So wird das Querformat erzwungen:
+
+| Fassung | Stelle |
+|---|---|
+| Android | `AndroidManifest.xml`, `screenOrientation` |
+| iOS | `Info.plist`, `UISupportedInterfaceOrientations` |
+| Browser | `web/quer.css` und `web/quer.js` |
+
+Ein Browser lässt sich nicht einfach drehen. Hochkant erscheint deshalb nur die Bitte, das Handy zu drehen. Unter Android dreht ein Knopf die Seite im Vollbild selbst, auch bei eingeschalteter Ausrichtungssperre. Auf dem iPhone fehlt diese Möglichkeit, dort muss die Sperre aus sein. Schmale Fenster am Rechner sind nicht betroffen.
+
 ## Übersicht am Fernseher
 
 Unter `/viewgame` zeigt die Webfassung eine Partie für alle im Raum: Code eingeben, fertig. Gespielt wird weiter auf den eigenen Geräten. `ui/watch.dart` setzt dafür die Bausteine der Spielansicht neu zusammen.
@@ -170,8 +189,8 @@ fvm flutter run -d chrome -t tool/schaukasten.dart # Karte, Figuren und Tageszei
 |---|---|
 | `dice_physics_test` | Der Würfel bleibt in der Schale, liegt flach und zeigt die Zahl des Servers |
 | `rules_test` | Kartentabelle und Bildrezepte stimmen mit dem Server überein |
-| `wege_test` | Die gezeigten Wege enden dort, wo die Fahrt enden kann, und passen ganz ins Bild |
-| `panels_test` | Jede von 60 echten Lagen ist bedienbar, jede Aktion versteht der Server, jedes Ereignis hat einen Satz |
+| `wege_test` | Die gezeigten Wege enden dort, wo die Fahrt enden kann, und passen ganz ins Bild, die Kamera zielt auf die freie Fläche |
+| `panels_test` | Jede von 60 echten Lagen ist bedienbar, auch am kleinen Handy, jede Aktion versteht der Server, jedes Ereignis hat einen Satz |
 | `address_test`, `servers_test` | Adressen, Serverliste, Beitritt und Fehlermeldungen |
 | `watch_test` | Zuschauen: Verbindung, falscher Code, Endstand, Größe auf Fernseher und Handy |
 | `webm_test` | Musik wird unverändert umgepackt, kaputte Dateien werden abgewiesen |
