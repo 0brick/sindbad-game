@@ -135,11 +135,16 @@ class Actor {
   late String _current;
   double _left = double.infinity;
 
+  /// Läuft gerade ein einmaliger Ablauf, etwa ein Angriff?
+  bool get acting => _acting;
+  bool _acting = false;
+
   /// Wechselt in den Dauerablauf `name`.
   void loop(String name) {
     final clip = _clip(name);
     if (clip == null) return;
     _current = name;
+    _acting = false;
     _left = double.infinity;
     clip.loop = true;
   }
@@ -153,6 +158,7 @@ class Actor {
       ..seek(0)
       ..play();
     _current = name;
+    _acting = true;
     _left = hold ? double.infinity : 1.15;
   }
 

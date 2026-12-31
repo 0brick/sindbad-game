@@ -88,6 +88,12 @@ class Rig {
     return math.min(d, far);
   }
 
+  /// Bewegt sich der Ausschnitt so, dass man es sieht? Das letzte unmerkliche Nachlaufen zählt nicht.
+  bool get moving {
+    final far = distance * .002;
+    return _from != null || shake > 0 || (target - _wantTarget).distance > far || (distance - _wantDistance).abs() > far || (yaw - _wantYaw).abs() > .002 || (_shift - free.at).distance > .004;
+  }
+
   void update(double dt) {
     _time += dt;
     _shift = Offset.lerp(_shift, free.at, 1 - math.exp(-dt * 5))!;

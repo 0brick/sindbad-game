@@ -4,7 +4,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/services.dart';
-import 'package:flutter_scene/scene.dart' show RenderView, SceneView;
+import 'package:flutter_scene/scene.dart' show RenderView;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,6 +21,7 @@ import 'ui/home.dart';
 import 'ui/kit.dart';
 import 'ui/lobby.dart';
 import 'ui/watch.dart';
+import 'ui/world_view.dart';
 import 'world/dice_tray.dart';
 import 'world/effects.dart';
 import 'world/plan.dart';
@@ -275,17 +276,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   // Die Welt ändert sich in jedem Bild. Eigene Ebenen ersparen es, dabei alle Tafeln neu aufzuzeichnen
                   RepaintBoundary(
                     child: ExcludeSemantics(
-                      child: SceneView(
-                        stage.scene,
-                        pixelRatio: density,
-                        cameraBuilder: (_) => stage.rig.camera,
-                        onTick: (_, dt) {
-                          stage.tick(dt);
-                          app.effects.tick(dt);
-                          app.sound.seaNear = ((40 - stage.rig.distance) / 32).clamp(0, 1);
-                          app.frame.value++;
-                        },
-                      ),
+                      child: WorldView(app, stage, density: density!, key: ObjectKey(stage)),
                     ),
                   ),
                 // Blendet über der fertigen Karte aus

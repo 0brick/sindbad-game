@@ -44,6 +44,7 @@ class Ship {
   void Function()? _arrived;
   Node get node => actor.node;
   bool get sailing => _path != null;
+  bool get moving => sailing || _spin != 0 || (shown - showTo).abs() > .001 || (sunk - sinkTo).abs() > .001;
 
   /// Fahrt von 0 bis 1
   double way = 0;
@@ -83,7 +84,7 @@ class Stage {
   final _rings = <(Node, double)>[];
   final _treasures = <String, Node>{};
   final _actors = <Actor>[];
-  final _lamps = <PointLight>[];
+  final _lamps = <(Node, PointLight)>[];
   late final Geometry _ringGeometry, _gemGeometry, _poleGeometry;
   late final Node _gem;
 
@@ -225,8 +226,8 @@ class Stage {
   Future<void> setPlan(Plan next, {bool grow = false, void Function(double)? onProgress}) async {
     plan = next;
     markFields(const []);
-    _map.removeAll();
     models.release(_map);
+    _map.removeAll();
     _sprites.clear();
     _drifters.clear();
     _treasures.clear();
@@ -265,12 +266,11 @@ class Stage {
             // Nachts brennt in Städten und kleinen Häfen Licht
             if (s.model.startsWith(RegExp('stadt-|insel-gelb|hafen-klein'))) {
               final city = s.model.startsWith('stadt-'), lamp = PointLight(color: vm.Vector3(1, .58, .22), intensity: 0, range: city ? 9 : 5);
-              _lamps.add(lamp);
-              _map.add(
-                Node(name: 'licht')
-                  ..position = vm.Vector3(p.dx, city ? 2.6 : 1.9, p.dy + (city ? .6 : .9))
-                  ..addComponent(PointLightComponent(lamp)),
-              );
+              final light = Node(name: 'licht')
+                ..position = vm.Vector3(p.dx, city ? 2.6 : 1.9, p.dy + (city ? .6 : .9))
+                ..addComponent(PointLightComponent(lamp));
+              _lamps.add((light, lamp));
+              _map.add(light);
             }
             if (s.model.startsWith('schiff-') || s.model == 'wal' || s.model == 'fische') {
               _drifters.add(_Drifter(node, s.model.split('-').first, node.position, random.nextDouble() * 20));
@@ -527,6 +527,15 @@ class Stage {
     }
   }
 
+  /// Bewegt sich gerade etwas, dem das Auge folgt? Wellen, Möwen und schaukelnde Boote zählen nicht.
+  bool get lively => _grown < 1 || rig.moving || _diving.isNotEmpty || ships.values.any((s) => s.moving) || _actors.any((a) => a.acting);
+
+  /// In Ruhe kommen weniger Bilder. Der Regler für die Auflösung darf das nicht für ein überfordertes Gerät halten,
+  /// und die geschenkte Zeit soll das Bild auch nicht schärfer stellen, um es bei der nächsten Fahrt zurückzunehmen.
+  set resting(bool on) => scene.renderQuality
+    ..targetFrameRate = on ? 25 : 50
+    ..maxRenderScale = on ? scene.adaptiveRenderScale : 1;
+
   void tick(double dt) {
     dt = math.min(dt, .1);
     time += dt;
@@ -597,7 +606,9 @@ class Stage {
       ..environmentIntensity = .62 - .47 * dark
       ..exposure = 1.02;
     _lantern.intensity = (120 + 520 * dark) * (1 + .05 * math.sin(time * 11) + .04 * math.sin(time * 17.3));
-    for (final (i, lamp) in _lamps.indexed) {
+    for (final (i, (node, lamp)) in _lamps.indexed) {
+      // Auch ein Licht der Stärke 0 rechnet die Grafikkarte für jeden Bildpunkt mit, ein unsichtbares nicht
+      node.visible = dark > 0;
       lamp.intensity = (lamp.range > 6 ? 26 : 9) * dark * (1 + .10 * math.sin(time * 9 + i * 1.7) * math.sin(time * 5.3 + i));
     }
     scene.postProcess.colorGrading.temperature = -.10 * dark;

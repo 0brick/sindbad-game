@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Size;
+import 'dart:ui' show Offset, Size;
 
 import 'package:flutter_scene/scene.dart' show Mesh, Node;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sindbad/world/models.dart';
+import 'package:sindbad/world/rig.dart';
 import 'package:sindbad/world/stage.dart';
 
 void main() {
@@ -33,6 +34,29 @@ void main() {
     final body = Node(), truhe = Node()..add(Node()..add(body)), taube = Node();
     final detail = Detail(body, const <Mesh>[], const [], 1);
     expect((detail.under(truhe), detail.under(body), detail.under(taube)), (true, true, false));
+  });
+
+  test('die Kamera meldet Bewegung, bis sie sichtbar steht', () {
+    final rig = Rig()..flyTo(const Offset(5, 3), distance: 20, seconds: 1);
+    expect(rig.moving, isTrue);
+    void run(double seconds) {
+      for (var t = 0.0; t < seconds; t += 1 / 60) {
+        rig.update(1 / 60);
+      }
+    }
+
+    run(.5);
+    expect(rig.moving, isTrue);
+    run(1);
+    expect(rig.moving, isFalse);
+    rig.pan(const Offset(2, 0));
+    expect(rig.moving, isTrue);
+    run(1);
+    expect(rig.moving, isFalse);
+    rig.shake = 1;
+    expect(rig.moving, isTrue);
+    run(1);
+    expect(rig.moving, isFalse);
   });
 
   test('zu jeder gröberen Fassung gibt es die Datei', () {

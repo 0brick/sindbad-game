@@ -251,14 +251,16 @@ class Effects {
     );
   }
 
+  bool get running => _running.isNotEmpty;
+
   void tick(double dt) {
     _wake.spawner.rate = 46.0 * stage.ships.values.fold(0.0, (n, s) => n + s.way);
     for (final r in [..._running]) {
       if (r.$2(dt) > 0) continue;
       _running.remove(r);
+      stage.models.release(r.$1);
       _root.remove(r.$1);
       r.$3?.call();
-      stage.models.release(r.$1);
     }
   }
 }
