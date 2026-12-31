@@ -226,6 +226,7 @@ class Stage {
     plan = next;
     markFields(const []);
     _map.removeAll();
+    models.release(_map);
     _sprites.clear();
     _drifters.clear();
     _treasures.clear();
@@ -235,7 +236,6 @@ class Stage {
     _diving.clear();
     _actors.clear();
     _lamps.clear();
-    models.details.clear();
     rig.limit = next.half;
     final f = fields = Fields(next, _outlines);
     onProgress?.call(.2);
@@ -350,7 +350,7 @@ class Stage {
     figures.remove(id);
     for (final node in _figureNodes.remove(id) ?? const <Node>[]) {
       _actors.removeWhere((a) => a.node == node);
-      _map.remove(node);
+      _drop(node);
       _diving.remove(node);
     }
   }
@@ -381,7 +381,13 @@ class Stage {
     final ship = ships.remove(seat);
     if (ship == null) return;
     _actors.remove(ship.actor);
-    _map.remove(ship.node);
+    _drop(ship.node);
+  }
+
+  /// Nimmt ein Modell samt seinen Netzen von der Karte.
+  void _drop(Node node) {
+    models.release(node);
+    _map.remove(node);
   }
 
   /// Fährt den Seeweg ab. `arrived` kommt am Ziel.
@@ -422,7 +428,7 @@ class Stage {
 
   Future<void> setTreasures(Iterable<String> at) async {
     for (final id in [..._treasures.keys]) {
-      if (!at.contains(id)) _map.remove(_treasures.remove(id)!);
+      if (!at.contains(id)) _drop(_treasures.remove(id)!);
     }
     for (final id in at) {
       if (_treasures.containsKey(id)) continue;

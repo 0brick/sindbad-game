@@ -49,6 +49,9 @@ class Models {
       ..add(node);
   }
 
+  /// Vergisst die Netze unter einem Knoten, der von der Karte verschwindet. Sonst wüchse die Liste mit jeder Truhe und Taube.
+  void release(Node gone) => details.removeWhere((d) => d.under(gone));
+
   /// Der Knoten, an dem das Netz hängt
   static Node? _body(Node node) => node.mesh != null ? node : node.children.map(_body).nonNulls.firstOrNull;
 
@@ -77,6 +80,13 @@ class Detail {
 
   /// Bildpunkte, die ein Dreieck im Schnitt mindestens füllen darf, bevor ein feineres Netz lohnt
   static const _dots = 11.0;
+
+  bool under(Node node) {
+    for (Node? n = _node; n != null; n = n.parent) {
+      if (n == node) return true;
+    }
+    return false;
+  }
 
   /// `focal` ist die Größe einer Welteinheit in Bildpunkten bei Abstand 1.
   void update(vm.Vector3 eye, double focal) {

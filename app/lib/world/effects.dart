@@ -258,6 +258,7 @@ class Effects {
       _running.remove(r);
       _root.remove(r.$1);
       r.$3?.call();
+      stage.models.release(r.$1);
     }
   }
 }

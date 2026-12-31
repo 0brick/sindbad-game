@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Size;
 
+import 'package:flutter_scene/scene.dart' show Mesh, Node;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sindbad/world/models.dart';
 import 'package:sindbad/world/stage.dart';
@@ -26,6 +27,12 @@ void main() {
     expect(Detail.pick(steps, 2400, 0), 0);
     expect(Detail.pick(steps, 2400, 1), 1);
     expect(Detail.pick(steps, 3000, 1), 0);
+  });
+
+  test('ein Netz gehört zu dem Modell, unter dem es hängt', () {
+    final body = Node(), truhe = Node()..add(Node()..add(body)), taube = Node();
+    final detail = Detail(body, const <Mesh>[], const [], 1);
+    expect((detail.under(truhe), detail.under(body), detail.under(taube)), (true, true, false));
   });
 
   test('zu jeder gröberen Fassung gibt es die Datei', () {
