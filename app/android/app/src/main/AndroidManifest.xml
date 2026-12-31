@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Für Updates aus den GitHub-Releases, siehe MainActivity.kt. Android fragt trotzdem vor jeder Installation. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Server im Heimnetz haben kein Zertifikat, deshalb ist unverschlüsseltes HTTP erlaubt. Die App weist vor dem Beitritt darauf hin. -->
     <application
         android:usesCleartextTraffic="true"
