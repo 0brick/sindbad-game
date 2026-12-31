@@ -177,6 +177,99 @@ test('Zeitlimit: Der Server handelt für den Säumigen, Hin und Her verlängert 
   assert.equal((await back.first('view')).deadline, now + 120_000)
 })
 
+const watcher = (server: Server, code: string) => new Client(server.app, code, {}, '/api/watch/ws')
+
+test('Zuschauen: mit dem Code auch bei vollem Tisch, vom Wartebereich bis ins Spiel, nur Öffentliches', async (t) => {
+  const { server, admin, id, code, clients: [a] } = await running(t, 2, {}, { maxSeats: 2 })
+  const tv = watcher(server, code.toLowerCase())
+  const waiting = await tv.first('view')
+  assert.deepEqual([waiting.status, waiting.you, waiting.game, waiting.options], ['lobby', null, null, []])
+  a!.send({ action: { type: 'setReady', ready: true } })
+  await tv.until(() => tv.view!.seats[0]!.ready)
+  await admin('POST', `/games/${id}/start`)
+  await tv.until(() => tv.view!.status === 'running')
+  assert.deepEqual((await tv.first('board')).plan, (await a!.first('board')).plan)
+  assert.ok(tv.messages.findIndex((m) => m.type === 'board') < tv.messages.findIndex((m) => m.type === 'view' && m.game), 'der Plan kommt vor der Ansicht')
+  assert.ok(tv.view!.events.some((e) => e.type === 'started'))
+
+  // Alle sehen dasselbe, bis auf Handkarten und Entscheidungen
+  const { you: _you, options: _options, game, ...seen } = a!.view!
+  const { you, options, game: open, ...shown } = tv.view!
+  assert.deepEqual([you, options, open!.hand], [null, [], null])
+  assert.deepEqual({ ...shown, game: open }, { ...seen, game: { ...game, hand: null } })
+
+  // Wer mitten in der Partie dazukommt, sieht die Zahl der Handkarten, aber nicht welche
+  const state = stateOf(server, id)
+  for (const p of state.players) p.hand = state.decks.green.splice(0, 3)
+  server.db.prepare('UPDATE games SET state = ? WHERE id = ?').run(JSON.stringify(state), id)
+  const late = watcher(server, code), { game: later } = await late.first('view')
+  assert.equal(late.messages[0]!.type, 'board')
+  assert.deepEqual([later!.hand, later!.players.map((p) => p.cards)], [null, [3, 3]])
+  assert.ok(!JSON.stringify(later!.players).includes('hand'))
+})
+
+test('Zuschauen: wer etwas schickt, fliegt raus und ändert nichts', async (t) => {
+  const { server, admin, id, code, clients: [a] } = await running(t, 2)
+  await admin('POST', `/games/${id}/start`)
+  await a!.until(() => a!.view!.status === 'running')
+  const before = JSON.stringify(stateOf(server, id)), tv = watcher(server, code)
+  const { version } = await tv.first('view')
+  tv.send({ id: 'x', version, action: { type: 'rollMove' } })
+  assert.equal((await tv.until(() => tv.closed)).code, 1008)
+  assert.equal(JSON.stringify(stateOf(server, id)), before)
+  assert.equal(a!.closed, undefined)
+})
+
+test('Zuschauen endet mit erneuertem Code, Abbruch und Löschen, der Platz am Tisch bleibt', async (t) => {
+  const { server, admin, id, code, clients: [a] } = await running(t, 2)
+  const first = watcher(server, code)
+  await first.first('view')
+  const next = (await admin('POST', `/games/${id}/code`)).body.code as string
+  assert.equal((await first.first('closed')).reason, 'code_renewed')
+  assert.equal(a!.closed, undefined)
+  const old = watcher(server, code)
+  assert.equal((await old.first('closed')).reason, 'code_invalid')
+  assert.equal(old.messages.length, 1)
+  const second = watcher(server, next)
+  await second.first('view')
+  await admin('POST', `/games/${id}/abort`)
+  assert.equal((await second.first('closed')).reason, 'aborted')
+
+  const other = await lobby(server, 0), third = watcher(server, other.code)
+  await third.first('view')
+  await admin('DELETE', `/games/${other.id}`)
+  assert.equal((await third.first('closed')).reason, 'deleted')
+})
+
+test('Zuschauen: Codes raten zählt wie beim Beitritt, höchstens zehn je Partie', async (t) => {
+  const { server, code } = await running(t, 1)
+  const all = Array.from({ length: 10 }, () => watcher(server, code))
+  for (const c of all) await c.first('view')
+  const extra = watcher(server, code)
+  assert.equal((await extra.first('closed')).reason, 'watch_full')
+  all[0]!.close()
+  await all[0]!.until(() => all[0]!.closed)
+  await watcher(server, code).first('view')
+
+  for (const guess of ['AAAAAAAA', 'x', ...Array(8).fill('BBBBBBBB')]) assert.equal((await watcher(server, guess).first('closed')).reason, 'code_invalid')
+  assert.equal((await watcher(server, code).first('closed')).reason, 'rate_limited')
+  assert.equal((await server.call('POST', '/api/join/check', { code })).status, 429)
+})
+
+test('Zuschauer halten die Uhr einer verlassenen Partie nicht am Laufen', async (t) => {
+  let now = 1_000_000
+  const { server, admin, id, code, clients } = await running(t, 2, { now: () => now }, { turnMinutes: 2 })
+  await admin('POST', `/games/${id}/start`)
+  const tv = watcher(server, code)
+  assert.equal((await tv.first('view')).deadline, now + 120_000)
+  for (const c of clients) c.close()
+  await tv.until(() => tv.messages.some((m) => m.type === 'presence' && m.connected.length === 0))
+  const before = JSON.stringify(stateOf(server, id))
+  now += 10_000_000
+  server.games.playTimeouts()
+  assert.equal(JSON.stringify(stateOf(server, id)), before)
+})
+
 test('vollständige Partie über das Netz mit Serverneustart, keine Nachricht verrät fremde Karten', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'sindbad-'))
   t.after(() => rmSync(dir, { recursive: true }))
@@ -221,7 +314,7 @@ test('vollständige Partie über das Netz mit Serverneustart, keine Nachricht ve
     for (const other of clients) {
       const latest = other.view!
       if (latest.version !== version + 1 || !latest.game) continue
-      assert.deepEqual(latest.game.hand, after.players[latest.you]!.hand)
+      assert.deepEqual(latest.game.hand, after.players[latest.you!]!.hand)
       assert.ok(!JSON.stringify(latest.game.players).includes('hand'))
       assert.ok(latest.options.length === 0 || after.phase.seat === latest.you)
     }

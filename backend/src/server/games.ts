@@ -87,7 +87,8 @@ export type ServerMessage =
       version: number
       status: Status
       title: string
-      you: number
+      /** Eigener Platz, `null` für Zuschauer */
+      you: number | null
       seats: SeatInfo[]
       game: View | null
       options: Option[]
@@ -98,7 +99,10 @@ export type ServerMessage =
   | { type: 'board'; plan: Plan }
   | { type: 'presence'; connected: number[] }
   | { type: 'rejected'; id: string | null; reason: 'stale' | 'illegal' | 'invalid' }
-  | { type: 'closed'; reason: 'aborted' | 'deleted' | 'released' | 'removed' | 'left' }
+  | { type: 'closed'; reason: 'aborted' | 'deleted' | 'released' | 'removed' | 'left' | WatchEnd }
+
+/** Warum jemand nicht oder nicht mehr zuschauen darf */
+export type WatchEnd = 'code_invalid' | 'code_renewed' | 'rate_limited' | 'watch_full'
 
 export interface NewGame {
   title: string
@@ -111,6 +115,7 @@ export type JoinRequest = { code: string } & ({ name: string; color: Color } | {
 
 const DAY = 24 * 60 * 60_000
 const MAX_SOCKETS_PER_SEAT = 3
+const MAX_WATCHERS = 10
 
 /**
  * Verwaltet alle Partien. Jede Änderung läuft synchron durch: laden, Regeln anwenden, in einer
@@ -121,6 +126,8 @@ export class Games {
   #now: () => number
   /** Offene Verbindungen je Partie und Platz */
   #sockets = new Map<number, Map<number, Set<WebSocket>>>()
+  /** Zuschauer je Partie. Sie zählen nicht als anwesend, sonst liefe die Uhr einer verlassenen Partie vor dem Fernseher weiter. */
+  #watchers = new Map<number, Set<WebSocket>>()
   /** Seit wann die Partie auf denselben Platz im selben Zug wartet. Beginnt nach einem Neustart von vorn. */
   #clocks = new Map<number, { key: string; since: number }>()
   /** Eingerichtete Pläne laufender Partien. Sie folgen aus dem Startwert und werden nicht gespeichert. */
@@ -165,6 +172,7 @@ export class Games {
     const { status } = this.#game(id)
     if (status !== 'lobby' && status !== 'running') throw new ApiError(409, 'game_over')
     this.#withNewCode((code) => this.#db.prepare('UPDATE games SET code = ? WHERE id = ?').run(code, id))
+    this.#dismiss(id, 'code_renewed')
     return this.#summary(this.#game(id))
   }
 
@@ -301,9 +309,31 @@ export class Games {
     if (own.size === 0) game.delete(seat)
     if (game.size === 0) {
       this.#sockets.delete(gameId)
-      this.#plans.delete(gameId)
+      this.#forgetPlan(gameId)
     }
     this.#presence(gameId)
+  }
+
+  /**
+   * Lässt jemanden mit dem Einladungscode zuschauen, auch wenn alle Plätze besetzt sind. Zu sehen ist nur,
+   * was ohnehin alle am Tisch sehen. Liefert die Partie, der Code gilt nur bis zu ihrem Ende.
+   */
+  watch(code: string, socket: WebSocket): number {
+    const row = this.#db.prepare('SELECT * FROM games WHERE code = ?').get(code) as unknown as GameRow | undefined
+    if (!row) throw new ApiError(404, 'code_invalid')
+    const watchers = this.#watchers.get(row.id) ?? new Set()
+    if (watchers.size >= MAX_WATCHERS) throw new ApiError(409, 'watch_full')
+    this.#watchers.set(row.id, watchers.add(socket))
+    this.#sendPlan(socket, row.id, parseState(row))
+    this.#send(socket, row.id, null, [])
+    return row.id
+  }
+
+  unwatch(gameId: number, socket: WebSocket) {
+    const watchers = this.#watchers.get(gameId)
+    if (!watchers?.delete(socket) || watchers.size > 0) return
+    this.#watchers.delete(gameId)
+    this.#forgetPlan(gameId)
   }
 
   /**
@@ -362,9 +392,11 @@ export class Games {
     for (const [seat, sockets] of this.#sockets.get(gameId) ?? []) {
       for (const socket of sockets) this.#send(socket, gameId, seat, events)
     }
+    for (const socket of this.#watchers.get(gameId) ?? []) this.#send(socket, gameId, null, events)
   }
 
-  #send(socket: WebSocket, gameId: number, seat: number, events: GameEvent[]) {
+  /** `seat = null` für Zuschauer */
+  #send(socket: WebSocket, gameId: number, seat: number | null, events: GameEvent[]) {
     const row = this.#game(gameId)
     const state = parseState(row)
     send(socket, {
@@ -375,7 +407,7 @@ export class Games {
       you: seat,
       seats: this.#seatInfos(row, state),
       game: state && viewFor(state, seat),
-      options: state ? legalActions(state, seat) : [],
+      options: state && seat !== null ? legalActions(state, seat) : [],
       deadline: this.#deadline(row, state),
       events,
     })
@@ -388,26 +420,37 @@ export class Games {
     send(socket, { type: 'board', plan })
   }
 
+  #forgetPlan(gameId: number) {
+    if (!this.#sockets.has(gameId) && !this.#watchers.has(gameId)) this.#plans.delete(gameId)
+  }
+
   #presence(gameId: number) {
     const connected = [...this.#sockets.get(gameId)?.keys() ?? []].sort()
     this.#eachSocket(gameId, (socket) => send(socket, { type: 'presence', connected }))
   }
 
   #eachSocket(gameId: number, run: (socket: WebSocket) => void) {
-    for (const sockets of this.#sockets.get(gameId)?.values() ?? []) for (const socket of sockets) run(socket)
+    for (const sockets of [...this.#sockets.get(gameId)?.values() ?? [], this.#watchers.get(gameId) ?? []]) for (const socket of sockets) run(socket)
   }
 
   #disconnect(gameId: number, seat: number, reason: Extract<ServerMessage, { type: 'closed' }>['reason']) {
     for (const socket of this.#sockets.get(gameId)?.get(seat) ?? []) {
-      send(socket, { type: 'closed', reason })
-      socket.close(4001, reason)
+      sendOff(socket, reason)
       this.detach(gameId, seat, socket)
     }
   }
 
   #disconnectAll(gameId: number, reason: 'aborted' | 'deleted') {
     for (const seat of [...(this.#sockets.get(gameId)?.keys() ?? [])]) this.#disconnect(gameId, seat, reason)
+    this.#dismiss(gameId, reason)
     this.#clocks.delete(gameId)
+  }
+
+  #dismiss(gameId: number, reason: 'aborted' | 'deleted' | 'code_renewed') {
+    for (const socket of this.#watchers.get(gameId) ?? []) {
+      sendOff(socket, reason)
+      this.unwatch(gameId, socket)
+    }
   }
 
   // Hilfen
@@ -503,6 +546,12 @@ const parseState = (row: GameRow): State | null => {
 
 /** Ändert sich, sobald jemand anderes entscheiden muss oder ein neuer Zug beginnt. Bloßes Hin und Her im Hafen verlängert nichts. */
 const clockKey = (state: State) => `${state.turnNo}:${state.phase.seat}`
+
+/** Nennt den Grund und trennt. */
+export function sendOff(socket: WebSocket, reason: Extract<ServerMessage, { type: 'closed' }>['reason']) {
+  send(socket, { type: 'closed', reason })
+  socket.close(4001, reason)
+}
 
 export function send(socket: WebSocket, message: ServerMessage) {
   // Zwei Nachkommastellen reichen für jede Lage auf dem Plan und halbieren seine Größe.

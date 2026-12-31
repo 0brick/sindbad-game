@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { readConfig } from '../src/server/config.ts'
 import { lobby, PASSWORD, startServer } from './server-helpers.ts'
@@ -97,6 +98,16 @@ test('Spielerwege sind von jeder Herkunft erreichbar, das Dashboard nicht', asyn
   assert.deepEqual(server.games.seatOf(joined.body.token), { gameId: 1, seat: 0 })
   assert.equal(joined.headers['set-cookie'], undefined)
   for (const url of ['/api/admin/me', '/api/adminserver', '/admin/']) assert.equal((await server.call('GET', url, undefined, { origin })).headers['access-control-allow-origin'], undefined, url)
+})
+
+test('die Übersicht unter /viewgame ist dieselbe App', { skip: !existsSync(new URL('../../app/build/web/index.html', import.meta.url)) && 'Webfassung nicht gebaut' }, async (t) => {
+  const { call } = await startServer(t)
+  const home = await call('GET', '/')
+  for (const url of ['/viewgame', '/viewgame/']) {
+    const r = await call('GET', url)
+    assert.deepEqual([r.status, r.body], [200, home.body], url)
+    assert.match(String(r.headers['content-security-policy']), /wasm-unsafe-eval/)
+  }
 })
 
 test('zu viele Anfragen einer Adresse werden gebremst', async (t) => {

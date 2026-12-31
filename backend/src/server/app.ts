@@ -10,7 +10,7 @@ import type { WebSocket } from 'ws'
 import { z } from 'zod'
 import { actionSchema, IllegalAction } from '../rules/index.ts'
 import type { Config } from './config.ts'
-import { ApiError, COLORS, send, type Games } from './games.ts'
+import { ApiError, COLORS, send, sendOff, type Games, type WatchEnd } from './games.ts'
 import { FailLimiter, hash, newToken, sameText } from './secrets.ts'
 
 const LOGIN_MS = 12 * 60 * 60_000
@@ -27,7 +27,7 @@ export const SUBPROTOCOL = 'sindbad'
  * Wege der Spieler. Die App kann von überall kommen: als Programm oder im Browser von einem anderen Server.
  * Sie brauchen keinen Herkunftsschutz, weil der Zugang nie von selbst mitgeschickt wird wie ein Cookie.
  */
-const isPlayerPath = (url: string) => /^\/api\/(server|join|play)\b/.test(url)
+const isPlayerPath = (url: string) => /^\/api\/(server|join|play|watch)\b/.test(url)
 
 const DASHBOARD_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 /** Flutter übersetzt WebAssembly und verbindet sich mit den Servern, die jemand in seine Liste einträgt. */
@@ -228,10 +228,12 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
     return reply.code(201).send(guardCode(request, () => games.join(body, current)))
   })
 
-  const seatOf = (request: FastifyRequest) => {
-    const [name, token = ''] = (request.headers['sec-websocket-protocol'] ?? '').split(',').map((part) => part.trim())
-    return name === SUBPROTOCOL ? games.seatOf(token) : null
+  /** Zugang oder Code aus dem WebSocket-Unterprotokoll, leer ohne das eigene */
+  const passOf = (request: FastifyRequest) => {
+    const [name, pass = ''] = (request.headers['sec-websocket-protocol'] ?? '').split(',').map((part) => part.trim())
+    return name === SUBPROTOCOL ? pass : ''
   }
+  const seatOf = (request: FastifyRequest) => games.seatOf(passOf(request))
 
   app.get('/api/play/ws', {
     websocket: true,
@@ -260,6 +262,21 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
     games.attach(place.gameId, place.seat, socket)
   })
 
+  /**
+   * Zuschauen, etwa am Fernseher. Der Code wird erst nach dem Verbinden geprüft: Einen abgelehnten
+   * Verbindungsaufbau kann ein Browser nicht von einem Netzausfall unterscheiden und versuchte es endlos.
+   */
+  app.get('/api/watch/ws', { websocket: true }, (socket: WebSocket, request) => {
+    try {
+      const gameId = guardCode(request, () => games.watch(passOf(request).toUpperCase(), socket))
+      socket.on('close', () => games.unwatch(gameId, socket))
+      socket.on('message', () => socket.close(1008, 'read_only'))
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      sendOff(socket, error.message as WatchEnd)
+    }
+  })
+
   function receive(socket: WebSocket, { gameId, seat }: { gameId: number; seat: number }, data: string) {
     let json: unknown
     try {
@@ -283,8 +300,11 @@ export async function buildApp(config: Config, games: Games, logger: FastifyServ
 
   if (existsSync(DASHBOARD)) await app.register(fastifyStatic, { root: DASHBOARD, prefix: '/admin/' })
   app.get('/admin', async (_request, reply) => reply.redirect('/admin/'))
-  if (existsSync(`${GAME}/index.html`)) await app.register(fastifyStatic, { root: GAME, prefix: '/', decorateReply: !existsSync(DASHBOARD) })
-  else app.get('/', async (_request, reply) => reply.redirect('/admin/'))
+  if (existsSync(`${GAME}/index.html`)) {
+    await app.register(fastifyStatic, { root: GAME, prefix: '/', decorateReply: !existsSync(DASHBOARD) })
+    // Übersicht für alle im Raum. Dieselbe App, sie erkennt den Weg an der Adresse.
+    for (const url of ['/viewgame', '/viewgame/']) app.get(url, async (_request, reply) => reply.sendFile('index.html', GAME))
+  } else app.get('/', async (_request, reply) => reply.redirect('/admin/'))
 
   // Regelmäßige Aufgaben
 

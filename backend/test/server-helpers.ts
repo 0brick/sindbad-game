@@ -63,11 +63,12 @@ export class Client {
   socket: WebSocket
   #waiting: (() => void)[] = []
 
-  constructor(app: FastifyInstance, token: string, headers: Record<string, string> = {}) {
+  /** `token` ist beim Zuschauen der Einladungscode. */
+  constructor(app: FastifyInstance, token: string, headers: Record<string, string> = {}, path = '/api/play/ws') {
     const address = app.server.address()
     assert.ok(address && typeof address === 'object', 'Server lauscht nicht')
     // Node erlaubt hier anders als der Browser eigene Kopfzeilen.
-    this.socket = new WebSocket(`ws://127.0.0.1:${address.port}/api/play/ws`, { protocols: ['sindbad', token], headers } as never)
+    this.socket = new WebSocket(`ws://127.0.0.1:${address.port}${path}`, { protocols: ['sindbad', token], headers } as never)
     this.socket.onmessage = ({ data }) => {
       this.messages.push(JSON.parse(String(data)))
       this.#wake()
